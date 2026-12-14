@@ -671,7 +671,7 @@ const UI = {
     UI.html('#gOverlay', `<div class="playbook">
       <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
       <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
-      ${d.down === 4 ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
+      ${d.down === 4 && !d.conv ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
       <div class="pbtabs">${[['COACH', '★ Coach'], ...PLAY_CATS].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
       <div class="pbgrid">${list.map(card).join('') || '<p class="small muted">Or pick a play from the tabs to go for it.</p>'}</div></div>`);
   },
@@ -709,7 +709,7 @@ const UI = {
     if (P.pa) s += `<text x="4" y="10" font-size="8" font-weight="900" fill="#FACC15">PA</text>`;
     return s + '</svg>';
   },
-  gamePreSnap() { UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = false; $('#jukeBtn').hidden = true; UI.hint(UI.tipFor('presnap')); },
+  gamePreSnap() { UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').textContent = 'SNAP'; $('#snapBtn').hidden = false; $('#jukeBtn').hidden = true; UI.hint(UI.tipFor('presnap')); },
   gameLive() { $('#snapBtn').hidden = true; $('#jukeBtn').hidden = false; UI.gameActions(); },
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
