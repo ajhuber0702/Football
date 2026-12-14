@@ -1,0 +1,824 @@
+/* =====================================================================
+   18. MANAGEMENT UI (DOM)
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const UI = {
+  tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
+  /* ---------- helpers ---------- */
+  html(el, h) { (typeof el === 'string' ? $(el) : el).innerHTML = h; },
+  toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || ''); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.className = '', 1800); },
+  theme() {
+    const t = S && S.teams[S.user]; if (!t) return;
+    const r = document.documentElement.style;
+    r.setProperty('--team-primary', t.primary); r.setProperty('--team-secondary', t.secondary); r.setProperty('--team-accent', t.accent);
+    r.setProperty('--on-primary', contrast(t.primary, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A');
+    const dark = contrast(t.primary, '#111827') < 1.8, bb = dark ? t.accent : t.primary;
+    r.setProperty('--btn-bg', bb); r.setProperty('--btn-fg', contrast(bb, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A');
+    r.setProperty('--accent-safe', contrast(t.accent, '#111827') >= 3 ? t.accent : '#FACC15');
+  },
+  money(x) { return `<span class="num ${x < 0 ? 'neg' : ''}">${fmtM(x)}</span>`; },
+  ovrBadge(v, range) {
+    const cls = v >= 85 ? 'gold' : v >= 75 ? 'green' : v >= 65 ? 'gray' : 'red';
+    return range ? `<span class="ovr range ${cls}">${range[0]}–${range[1]}</span>` : `<span class="ovr ${cls}">${v}</span>`;
+  },
+  bar(v, max = 99, color) { return `<span class="bar" role="meter" aria-valuenow="${Math.round(v)}" aria-valuemax="${max}"><i style="width:${clamp(v / max * 100, 0, 100)}%;${color ? 'background:' + color : ''}"></i></span>`; },
+  autosave() { if (!S || S.exhibition) return; S.slot = UI.slot; if (!saveGame(UI.slot)) UI.toast('Could not save on this device (storage full?)', 'bad'); cloudQueue(UI.slot); },
+  cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.' : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
+  cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
+  sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
+  closeSheet() { $('#modal').className = ''; $('#modal').innerHTML = ''; },
+  confirm(title, body, okLabel, fn) { UI._confirmFn = fn; UI.sheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="row gap"><button class="btn ghost" onclick="UI.closeSheet()">Cancel</button><button class="btn primary" onclick="UI.closeSheet();UI._confirmFn()">${okLabel}</button></div>`); },
+
+  /* ---------- title & setup ---------- */
+  title() {
+    UI.stopGame(); document.body.classList.add('dark-title'); UI._onTitle = true;
+    const hasAny = [1, 2, 3].some(s => slotBest(s));
+    UI.html('#app', `<div class="title-screen"><div class="stripes"></div>
+      <div class="title-inner">
+        <div class="logo-big">CGL</div>
+        <h1 class="banner-text">CONTINENTAL <span class="y">GRIDIRON</span> LEAGUE</h1>
+        <p class="muted">Arcade football · Franchise management</p>
+        <div class="col gap">
+          <button class="btn primary big" onclick="UI.newFranchise()">New Franchise</button>
+          ${hasAny ? `<button class="btn big" onclick="UI.continueGame()">Continue</button>` : ''}
+          ${hasAny ? `<button class="btn ghost big" onclick="UI.loadScreen()">Load</button>` : ''}
+          <button class="btn ghost big" onclick="UI.exhibitionSetup()">Exhibition</button>
+          <button class="btn ghost big" onclick="UI.howTo()">How to Play</button>
+        </div>
+        <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
+        <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
+        <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
+      </div></div>`);
+  },
+  toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
+  continueGame() {
+    let best = +(localStorage.getItem('cgl_last_slot') || 0), bt = -1;
+    for (const s of [1, 2, 3]) { const b = slotBest(s); if (b && (b.last || 0) > bt) { bt = b.last || 0; best = s; } }
+    if (best) UI.loadSlot(best); else UI.loadScreen();
+  },
+  loadScreen() {
+    const rows = [1, 2, 3].map(s => {
+      const i = slotBest(s);
+      if (!i) return `<div class="card slot empty"><b>Slot ${s}</b><span class="muted">Empty</span></div>`;
+      const t = TEAMS_DATA.find(x => x.abbr === i.abbr);
+      return `<div class="card slot" onclick="UI.loadSlot(${s})">${logoSVG(t, 44)}<div class="grow"><b>${esc(i.team)}</b><div class="muted">Season ${i.season} · ${i.rec} · ${i.phase}</div><div class="muted small">${new Date(i.last).toLocaleString()}${i.cloud ? ' · ☁ in your account' : ' · this device only'}</div></div><button class="chip" onclick="event.stopPropagation();UI.deleteSlot(${s})">Delete</button></div>`;
+    }).join('');
+    UI._onTitle = false;
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Load Franchise</h2></div>${rows}<p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p></div>`);
+  },
+  async loadSlot(s) {
+    const b = slotBest(s);
+    if (b && b.src === 'cloud') {
+      UI.toast('Loading from your Claude account…');
+      try { await cloudLoad(s); saveGame(s); UI.slot = s; UI.enterHub(); UI.checkAlerts(); return; }
+      catch (e) { if (!loadGame(s)) { UI.toast(e.message || 'Cloud save could not be loaded.', 'bad'); return; } UI.toast('Loaded the copy on this device instead.', 'bad'); UI.slot = s; UI.enterHub(); return; }
+    }
+    if (loadGame(s)) { UI.slot = s; UI.enterHub(); UI.checkAlerts(); cloudQueue(s); } else UI.toast('Save could not be loaded.', 'bad');
+  },
+  deleteSlot(s) { UI.confirm('Delete save?', `Slot ${s} will be erased from this device and from your Claude account. This can't be undone.`, 'Delete', async () => { localStorage.removeItem(CONFIG.SAVE_PREFIX + s); await cloudDelete(s); UI.loadScreen(); }); },
+  importPrompt() {
+    UI.sheet(`<h3>Import Save</h3><p class="muted">Paste an exported save below.</p><textarea id="imp" rows="6" class="input"></textarea>
+      <label class="muted">Into slot <select id="impSlot" class="input">${[1, 2, 3].map(s => `<option>${s}</option>`).join('')}</select></label>
+      <button class="btn primary" onclick="UI.doImport()">Import</button>`);
+  },
+  doImport() {
+    try { importSave($('#imp').value.trim()); UI.slot = +$('#impSlot').value; UI.autosave(); UI.closeSheet(); UI.enterHub(); UI.toast('Save imported!'); }
+    catch (e) { UI.toast('Import failed: ' + e.message, 'bad'); }
+  },
+  howTo() {
+    UI._onTitle = false;
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>How to Play</h2></div>
+      <div class="card"><h3>On the field</h3><ul>
+      <li><b>Pick a play</b> from the playbook tabs: Run, Short, Deep, or Option (trick plays). Your OC suggests a play every down based on the situation and the defense. Tap <b>Run it</b> to take his advice.</li>
+      <li><b>Snap</b> the ball when you're ready.</li>
+      <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
+      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Drag anywhere on the lower part of the screen to steer him yourself, and let go to hand control back.</li>
+      <li><b>JUKE</b> gives a burst of speed and a moment where you can't be tackled. Max 2 per play.</li>
+      <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
+      <li>4 downs to gain 10 yards. Touchdowns are worth 7. When your drive ends, the opponent's drive is simulated against <b>your defense and your DC</b>.</li></ul></div>
+      <div class="card"><h3>Running the franchise</h3><ul>
+      <li><b>Salary cap</b> limits player salaries. <b>Team funds</b> (cash) pay coaches, signing bonuses, scouting trips and facilities.</li>
+      <li><b>Scout</b> players with Scout Points to reveal their real ratings. Unscouted players only show ranges.</li>
+      <li>Hire an <b>OC and DC</b>. Their scheme changes your playbook and how the league plays.</li>
+      <li>14-game season, top 4 make the playoffs, winner lifts the <b>Continental Cup</b>.</li>
+      <li>If team funds fall below −$10M at season end, the owner fires you.</li></ul></div>
+      <div class="card"><h3>Keyboard (desktop)</h3><p class="muted">WASD/arrows move · Space snap/juke · 1–4 throw · P pause</p></div></div>`);
+  },
+  newFranchise() {
+    UI._onTitle = false;
+    const slot = [1, 2, 3].find(s => !slotBest(s)) || 1;
+    UI.newSlot = slot;
+    const tmpRatings = UI.previewLeague();
+    const cards = TEAMS_DATA.map(t => {
+      const r = tmpRatings[t.abbr];
+      return `<div class="team-card" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">
+        <div class="tc-top">${logoSVG(t, 96)}<div class="tc-city">${esc(t.city)}</div>${wordmark(t, 30)}</div>
+        <div class="tc-body"><div class="slogan">“${esc(t.slogan)}”</div>
+        <div class="kv"><span>Stadium</span><b>${esc(t.stadium)}</b></div>
+        <div class="kv"><span>Division</span><b>${t.div}</b></div>
+        <div class="kv"><span>Fans</span><b>${t.fans}</b></div>
+        <div class="kv"><span>Team overall</span><b>${r.ovr}</b></div>
+        <div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>
+        <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(t.name)}</button></div></div>`;
+    }).join('');
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
+      <p class="muted">Swipe to browse. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>
+      <div class="carousel">${cards}</div></div>`);
+  },
+  previewLeague() {
+    if (UI._preview) return UI._preview;
+    const seed = (Date.now() ^ 0x9e3779b9) >>> 0; UI._previewSeed = seed;
+    newLeague('IVF', seed);
+    const out = {}; for (const t of Object.values(S.teams)) out[t.abbr] = { ovr: teamRatings(t).overall, space: capSpace(t) };
+    S = null; UI._preview = out; return out;
+  },
+  pickTeam(abbr) {
+    const t = TEAMS_DATA.find(x => x.abbr === abbr);
+    UI.sheet(`<div class="center">${logoSVG(t, 80)}</div><h3 class="center">Name your franchise</h3>
+      <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
+      <label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>
+      <p class="muted small">Colors and logo stay the same.</p>
+      <button class="btn primary big" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
+  },
+  createFranchise(abbr) {
+    const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName').value || '').trim().slice(0, 16);
+    newLeague(abbr, UI._previewSeed || (Date.now() >>> 0), { city, name });
+    UI._preview = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
+    UI.toast(`Welcome to ${S.teams[abbr].city}!`);
+  },
+  enterHub() { UI._onTitle = false; document.body.classList.remove('dark-title'); UI.stopGame(); UI.theme(); UI.render(); },
+
+  /* ---------- hub frame ---------- */
+  render() {
+    const t = S.teams[S.user];
+    const rec = `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`;
+    const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs && S.playoffs.round === 1 ? 'Cup Final' : 'Semifinals', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
+    const body = UI['tab_' + UI.tab]();
+    UI.html('#app', `<div class="hub">
+      <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
+      <div class="tb-money"><div><span class="small muted">Funds</span>${UI.money(t.cash)}</div><div><span class="small muted">Cap space</span>${UI.money(capSpace(t))}</div></div>
+      <button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
+      <main class="content" id="content">${body}</main>
+      <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
+        .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
+    </div>`);
+  },
+  go(tab, sub) { UI.tab = tab; if (sub) UI.sub[tab] = sub; UI.render(); const c = $('#content'); if (c) c.scrollTop = 0; },
+  subtabs(tab, list) { const cur = UI.sub[tab] || list[0][0]; return `<div class="subtabs">${list.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" onclick="UI.go('${tab}','${k}')">${l}</button>`).join('')}</div>`; },
+  menu() {
+    UI.sheet(`<h3>Menu</h3><div class="col gap">
+      <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
+      <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
+      <button class="btn" onclick="UI.alertHistory()">Recent alerts</button>
+      ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
+      <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
+      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+      <button class="btn" onclick="UI.toggleMute();UI.closeSheet()">${AUDIO.muted ? 'Turn sound on' : 'Turn sound off'}</button>
+      <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
+      <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);
+  },
+  howTo2() { UI.howTo(); setTimeout(() => { const b = document.querySelector('.pagehead .chip'); if (b) b.setAttribute('onclick', 'UI.enterHub()'); }, 0); },
+  standalone() { return !(window.claude && typeof window.claude.use === 'function'); },
+  downloadSave() {
+    try {
+      const t = S.teams[S.user], name = `gridiron-${S.user.toLowerCase()}-season${S.season}-${new Date().toISOString().slice(0, 10)}.json`;
+      const url = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); UI.toast('Save file downloaded.');
+    } catch (e) { UI.toast('Download failed. Use Export save instead.', 'bad'); }
+  },
+  pickSaveFile() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,text/plain';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      try { importSave(await f.text()); UI.slot = [1, 2, 3].find(s => !slotBest(s)) || 1; UI.autosave(); UI.enterHub(); UI.toast('Save file loaded into slot ' + UI.slot + '.'); }
+      catch (e) { UI.toast('That file is not a valid save: ' + e.message, 'bad'); }
+    };
+    inp.click();
+  },
+  exportSaveUI() {
+    const txt = exportSave();
+    const done = () => UI.toast('Save copied to clipboard.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => UI.sheet(`<h3>Export</h3><textarea class="input" rows="8">${esc(txt)}</textarea>`));
+    else UI.sheet(`<h3>Export</h3><p class="muted">Copy this text:</p><textarea class="input" rows="8">${esc(txt)}</textarea>`);
+  },
+
+  /* ---------- HOME ---------- */
+  tab_home() {
+    const t = S.teams[S.user];
+    let main = '';
+    if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') {
+      const g = userGame();
+      if (g && !g.played) {
+        const opp = S.teams[g.home === S.user ? g.away : g.home], ur = teamRatings(t), or = teamRatings(opp);
+        main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
+          <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vs">VS</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
+          ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
+          <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">▶ PLAY</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
+      } else if (S.phase === 'PLAYOFFS' && !g) {
+        main = `<div class="card"><h3>${S.playoffs.round === 1 ? 'Continental Cup' : 'Semifinals'}</h3><p class="muted">Your season is over. Watch the rest of the playoffs.</p><button class="btn primary big" onclick="UI.simWeekOnly()">Sim ${S.playoffs.round === 1 ? 'the Cup final' : 'the semifinals'}</button></div>`;
+      }
+    } else if (S.phase === 'PRESEASON') {
+      const iss = rosterIssues(t);
+      main = `<div class="card"><h3>Preseason · Season ${S.season}</h3><p class="muted">Set your depth chart, sign free agents and hire your coordinators. When you're ready, kick off Week 1.</p>
+        ${iss.length ? `<div class="warn">${iss.map(esc).join('<br>')}</div>` : ''}
+        ${capHit(t) < S.cap * CONFIG.CAP_FLOOR_PCT ? `<div class="warn">You're below the cap floor (${fmtM(S.cap * CONFIG.CAP_FLOOR_PCT)}). The league will charge you ${fmtM(S.cap * CONFIG.CAP_FLOOR_PCT - capHit(t))} at kickoff.</div>` : ''}
+        <button class="btn primary big" onclick="UI.startSeason()">Start the season</button></div>`;
+    } else if (S.phase === 'AWARDS') {
+      const a = S.lastAwards, P = S.playoffs;
+      const ch = P && S.teams[P.champion];
+      main = `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+        ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
+        <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details>
+        <button class="btn primary big" onclick="UI.toOffseason()">Begin the offseason</button></div>`;
+    } else if (S.phase === 'RESIGN') {
+      const exp = teamPlayers(t).filter(p => p.expiring);
+      const rep = S.offseasonReport || {};
+      main = `<div class="card"><h3>Offseason: Re-sign your players</h3>
+        ${rep.retired && rep.retired.length ? `<p><b>Retired:</b> ${rep.retired.map(esc).join(', ')}</p>` : ''}
+        ${rep.progressed && rep.progressed.length ? `<p><b>Big changes:</b> ${rep.progressed.map(esc).join(', ')}</p>` : ''}
+        <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(S.cap)}.</p>
+        <div class="row gap"><button class="btn grow" onclick="UI.go('market','resign')">Re-sign (${exp.length})</button><button class="btn primary grow" onclick="UI.finishResign()">To the draft →</button></div></div>`;
+    } else if (S.phase === 'DRAFT') {
+      main = `<div class="card"><h3>The Draft</h3><p class="muted">48 prospects, 3 rounds. Scout them in the SCOUT tab, then head to the Draft Room.</p><div class="row gap"><button class="btn grow" onclick="UI.go('scout','prospects')">Scout prospects</button><button class="btn primary grow" onclick="UI.draftRoom()">Enter Draft Room</button></div></div>`;
+    } else if (S.phase === 'FA') {
+      main = `<div class="card"><h3>Free Agency · Day ${S.faDay} of ${CONFIG.FA_DAYS}</h3><p class="muted">Make offers in MARKET. Other teams bid each time you advance a day.</p>
+        <div class="row gap"><button class="btn grow" onclick="UI.go('market','fa')">Free agents</button><button class="btn primary grow" onclick="UI.advanceFA()">${S.faDay >= CONFIG.FA_DAYS ? 'Finish →' : 'Next day →'}</button></div></div>`;
+    }
+    const ur = teamRatings(t), warns = depthWarnings(t);
+    const tools = warns.length ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+      <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
+    return `${main}${tools}
+      <div class="grid2">
+        <div class="card stat"><span class="muted small">Fan hype</span>${UI.bar((t.fanHype - 0.5) * 100, 100, t.accent)}<b>${Math.round((t.fanHype - 0.5) * 100)}/100</b><span class="muted small">${t.fans} fans · gate ×${t.fanHype.toFixed(2)}</span></div>
+        <div class="card stat"><span class="muted small">Owner confidence</span>${UI.bar(t.owner, 100, t.owner < 35 ? '#EF4444' : '#16A34A')}<b>${t.owner}/100</b><span class="muted small">${t.owner < 35 ? 'On the hot seat' : t.owner > 70 ? 'Very happy' : 'Watching closely'}</span></div>
+        <div class="card stat"><span class="muted small">Team overall</span><b class="huge">${ur.overall}</b><span class="muted small">OFF ${Math.round(ur.offense)} · DEF ${Math.round(ur.defense)}</span></div>
+        <div class="card stat" onclick="UI.go('scout')"><span class="muted small">Scout Points</span><b class="huge">${t.sp}</b><span class="muted small">+${CONFIG.SP_WEEKLY + [0, 4, 8, 12][t.facilities.scout]}/week</span></div>
+      </div>
+      ${UI.financeCard(t)}
+      <div class="card"><h3>League news</h3>${S.news.slice(0, 6).map(n => `<div class="news">${esc(n.text)}<span class="muted small"> S${n.season}</span></div>`).join('')}</div>`;
+  },
+  autoFill() { const r = autoFillRoster(S.teams[S.user]); UI.toast(r.length ? 'Signed ' + r.length + ' player(s).' : 'No affordable free agents fit.', r.length ? '' : 'bad'); UI.autosave(); UI.render(); },
+  toFloor() { const n = restructureToFloor(S.teams[S.user]); UI.toast(n ? `Added ${fmtM(n)} to starters' salaries. No floor penalty.` : 'Already above the floor.'); UI.autosave(); UI.render(); },
+  financeCard(t) {
+    const hit = capHit(t), byPos = {}; for (const p of teamPlayers(t)) byPos[p.pos] = (byPos[p.pos] || 0) + p.contract.salary;
+    const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E' };
+    const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
+    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const left = S.phase === 'REGULAR' ? CONFIG.WEEKS - S.week + 1 : 0;
+    const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
+    return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
+      <div class="capbar">${segs}</div>
+      <div class="legend">${POS.map(p => `<span><i style="background:${cols[p]}"></i>${p} ${fmtM(byPos[p] || 0)}</span>`).join('')}${t.deadCap[0] ? `<span><i style="background:#64748B"></i>Dead ${fmtM(t.deadCap[0])}</span>` : ''}</div>
+      <div class="kv"><span>Salary cap</span><b>${fmtM(S.cap)}</b></div><div class="kv"><span>Cap used</span><b>${fmtM(hit)}</b></div><div class="kv"><span>Cap space</span><b>${UI.money(S.cap - hit)}</b></div>
+      <div class="kv"><span>Team funds</span><b>${UI.money(t.cash)}</b></div><div class="kv"><span>Coach salaries</span><b>${fmtM(coachCost)}/season</b></div>
+      ${left ? `<div class="kv"><span>Projected funds</span><b>${UI.money(proj)}</b></div>` : ''}</div>`;
+  },
+  ledgerSheet() {
+    const t = S.teams[S.user];
+    UI.sheet(`<h3>Ledger</h3><div class="list">${t.ledger.slice(0, 120).map(l => `<div class="lrow"><span class="grow">${esc(l.label)}<div class="muted small">S${l.season} W${l.week}</div></span>${UI.money(l.amount)}<span class="muted small num" style="width:72px;text-align:right">${fmtM(l.bal)}</span></div>`).join('') || '<p class="muted">No entries yet.</p>'}</div>`);
+  },
+
+  /* ---------- game flow ---------- */
+  playGame() {
+    const t = S.teams[S.user], iss = rosterIssues(t).filter(s => !s.startsWith('Over the salary'));
+    if (iss.length) { UI.toast(iss[0], 'bad'); return; }
+    const g = userGame();
+    UI._snap = snapshotStats(g);
+    startLiveGame({ game: g, onEnd: res => UI.boxScore(g, res) });
+  },
+  simGame() {
+    const g = userGame(); UI._snap = snapshotStats(g);
+    const r = simGame(g, S.phase === 'PLAYOFFS');
+    UI.boxScore(g, { hs: r.hs, as: r.as, userTDs: null, simmed: true });
+  },
+  simWeekOnly() { advanceWeek(null); UI.afterWeek(); },
+  boxScore(g, res) {
+    UI.stopGame(); document.body.classList.remove('dark-title');
+    const home = S.teams[g.home], away = S.teams[g.away];
+    const perf = statDiff(UI._snap);
+    const lines = perf.filter(x => x.line).sort((a, b) => b.score - a.score).slice(0, 8);
+    const userWon = (g.home === S.user ? res.hs > res.as : res.as > res.hs);
+    UI.html('#app', `<div class="page"><div class="card box">
+      <div class="ng-label center">${g.label || 'Week ' + S.week} · FINAL${res.simmed ? ' (simulated)' : ''}</div>
+      <div class="ng-teams"><div>${logoSVG(away, 64)}<b>${away.abbr}</b><span class="score">${res.as}</span></div><div class="vs">@</div><div>${logoSVG(home, 64)}<b>${home.abbr}</b><span class="score">${res.hs}</span></div></div>
+      <div class="center"><span class="badge ${res.hs === res.as ? 'tie' : userWon ? 'win' : 'loss'}">${res.hs === res.as ? 'TIE' : userWon ? 'WIN' : 'LOSS'}</span></div>
+      ${res.stats ? `<div class="grid2 mt"><div class="kv"><span>Pass yds</span><b>${Math.round(res.stats.passYds)}</b></div><div class="kv"><span>Rush yds</span><b>${Math.round(res.stats.rushYds)}</b></div><div class="kv"><span>Longest play</span><b>${Math.round(res.stats.longest)}</b></div><div class="kv"><span>Interceptions</span><b>${res.stats.ints}</b></div><div class="kv"><span>First downs</span><b>${res.stats.firstDowns}</b></div><div class="kv"><span>Plays</span><b>${res.stats.plays}</b></div></div>` : ''}
+      <h3>Top performers</h3>${lines.map(x => `<div class="lrow"><span class="pos">${x.p.pos}</span><span class="grow">${esc(playerName(x.p, true))} <span class="muted small">${x.p.teamId}</span></span><span class="small">${x.line}</span></div>`).join('') || '<p class="muted">—</p>'}
+      <button class="btn primary big" onclick="UI.finishGameFlow()">Continue</button></div></div>`);
+    UI._pendingResult = res;
+  },
+  finishGameFlow() {
+    const res = UI._pendingResult; UI._pendingResult = null;
+    if (S.exhibition) { UI.endExhibition(); return; }
+    advanceWeek({ hs: res.hs, as: res.as, userTDs: res.userTDs != null ? res.userTDs : undefined });
+    UI.afterWeek();
+  },
+  afterWeek() {
+    UI.tab = 'home'; UI.enterHub();
+    if (S.phase === 'AWARDS') UI.toast('The season is over! See the awards.');
+    UI.checkAlerts(); UI.autosave();
+  },
+  // Front-office popup between games and at phase changes
+  checkAlerts() {
+    if (!S || S.exhibition) return;
+    const list = collectAlerts(); if (!list.length) return;
+    markAlertsSeen(list); UI.autosave();
+    const when = S.phase === 'REGULAR' ? 'Before week ' + S.week : S.phase === 'PLAYOFFS' ? 'Playoffs' : { PRESEASON: 'Preseason', RESIGN: 'Offseason', DRAFT: 'Draft', FA: 'Free agency · Day ' + S.faDay, AWARDS: 'Season review' }[S.phase] || '';
+    UI._alertActs = list.map(a => a.action ? a.action.go : null);
+    UI.sheet(`<div class="alerthead"><b>Front office update</b><span class="small muted">${when}</span></div>
+      <div class="alerts">${list.map((a, i) => `<div class="alert ${a.level}"><div class="aicon">${a.level === 'critical' ? '!' : a.level === 'warn' ? '⚠' : 'i'}</div><div class="grow"><b>${esc(a.title)}</b><p>${esc(a.text)}</p>${a.action ? `<button class="chip" onclick="UI.closeSheet();setTimeout(()=>{${a.action.go}},30)">${esc(a.action.label)} →</button>` : ''}</div></div>`).join('')}</div>
+      <button class="btn primary big" onclick="UI.closeSheet()">Got it</button>`);
+  },
+  alertHistory() {
+    const log = (S.alertLog || []);
+    UI.sheet(`<h3>Recent alerts</h3>${log.length ? `<div class="alerts">${log.map(a => `<div class="alert ${a.level}"><div class="aicon">${a.level === 'critical' ? '!' : a.level === 'warn' ? '⚠' : 'i'}</div><div class="grow"><b>${esc(a.title)}</b><p>${esc(a.text)}</p><span class="small muted">Season ${a.season}${a.phase === 'REGULAR' ? ' · week ' + a.week : ''}</span></div></div>`).join('')}</div>` : '<p class="muted">No alerts yet.</p>'}`);
+  },
+  startSeason() {
+    const r = startRegularSeason();
+    if (!r.ok) { UI.toast(r.issues[0], 'bad'); return; }
+    UI.autosave(); UI.render(); UI.toast('Season ' + S.season + ' kicks off!'); UI.checkAlerts();
+  },
+  toOffseason() {
+    runOffseasonProcessing();
+    if (S.fired) { UI.fired(); return; }
+    UI.autosave(); UI.render(); UI.checkAlerts();
+  },
+  fired() {
+    const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
+    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of the ${esc(S.teams[S.user].city)} ${esc(S.teams[S.user].name)} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
+      <p class="muted">The ${esc(worst.city + ' ' + worst.name)} are offering you a job.</p>
+      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(worst.name)} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
+  },
+  takeJob(abbr) { S.user = abbr; S.fired = false; for (const p of Object.values(S.players)) { p.scout = 0; } const t = S.teams[abbr]; t.userDepth = false; t.cash = Math.max(t.cash, 5); for (const p of teamPlayers(t)) p.expiring = p.contract.yearsLeft <= 0; UI.autosave(); UI.enterHub(); },
+  finishResign() {
+    const exp = teamPlayers(S.teams[S.user]).filter(p => p.expiring).length;
+    const go = () => { finishResign(); UI.autosave(); UI.render(); UI.draftRoom(); };
+    if (exp) UI.confirm('Let players walk?', `${exp} player(s) with expiring contracts will become free agents.`, 'Go to draft', go); else go();
+  },
+  advanceFA() {
+    advanceFADay(); UI.autosave();
+    if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast('Day ' + S.faDay + ' of free agency.');
+    UI.render(); UI.checkAlerts();
+  },
+
+  /* ---------- ROSTER ---------- */
+  tab_roster() {
+    const sub = UI.sub.roster || 'list';
+    return UI.subtabs('roster', [['list', 'Roster'], ['depth', 'Depth Chart'], ['staff', 'Staff']]) + (sub === 'depth' ? UI.depthChart() : sub === 'staff' ? UI.staffView() : UI.rosterList());
+  },
+  rosterList() {
+    const t = S.teams[S.user], k = UI.sort.key, dir = UI.sort.dir;
+    const val = p => k === 'pos' ? POS.indexOf(p.pos) : k === 'salary' ? p.contract.salary : k === 'name' ? p.lastName : p[k];
+    const list = teamPlayers(t).sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir || b.ovr - a.ovr);
+    const hdr = [['pos', 'Pos'], ['name', 'Name'], ['ovr', 'OVR'], ['age', 'Age'], ['salary', 'Salary'], ['morale', 'Mood']].map(([kk, l]) => `<button class="${k === kk ? 'on' : ''}" onclick="UI.setSort('${kk}')">${l}${k === kk ? (dir > 0 ? '▲' : '▼') : ''}</button>`).join('');
+    return `<div class="sortbar">${hdr}</div><p class="muted small">${t.roster.length}/${CONFIG.ROSTER_MAX} players · tap a player for details</p><div class="list">${list.map(p => UI.playerRow(p)).join('')}</div>`;
+  },
+  setSort(k) { if (UI.sort.key === k) UI.sort.dir *= -1; else UI.sort = { key: k, dir: k === 'name' || k === 'pos' ? 1 : -1 }; UI.render(); },
+  playerRow(p, extra) {
+    const v = scoutView(p);
+    return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">#${p.jersey ?? '–'}</span>
+      <span class="grow"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}${p.expiring ? ' <span class="tag">expiring</span>' : ''}<div class="muted small">Age ${p.age} · ${p.teamId ? fmtM(p.contract.salary) + ' × ' + Math.max(p.contract.yearsLeft, 0) + 'y' : 'Asks ~' + fmtM(marketValueEst(p))}${extra ? ' · ' + extra : ''}</div></span>
+      ${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`;
+  },
+  depthChart() {
+    const t = S.teams[S.user]; refreshDepth(t);
+    return `<p class="muted small">Use the arrows to set your starters. Starters are above the line. Injured players are skipped on game day.</p>` + POS.map(pos => {
+      const ids = t.depth[pos];
+      return `<div class="card depth"><h4>${pos} <span class="muted small">${CONFIG.STARTERS[pos]} starter${CONFIG.STARTERS[pos] > 1 ? 's' : ''}</span></h4>${ids.map((id, i) => { const p = S.players[id]; return `${i === CONFIG.STARTERS[pos] ? '<div class="divider"></div>' : ''}<div class="drow"><span class="grow" onclick="UI.playerCard('${id}')"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚</span>' : ''}</span>${UI.ovrBadge(p.ovr)}<button class="iconbtn sm" ${i === 0 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},-1)">▲</button><button class="iconbtn sm" ${i === ids.length - 1 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},1)">▼</button></div>`; }).join('')}</div>`;
+    }).join('') + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
+  },
+  moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); },
+  resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); },
+  staffView() {
+    const t = S.teams[S.user];
+    return ['oc', 'dc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
+      if (!c) return `<div class="card"><h3>${role}: vacant</h3><p class="muted">You need a ${role} before kickoff (the cheapest candidate is hired automatically).</p><button class="btn primary" onclick="UI.go('market','coaches')">Hire a ${role}</button></div>`;
+      return UI.coachCard(c, `<button class="btn ghost" onclick="UI.fireCoachUI('${c.id}')">Fire (${fmtM(c.salary * c.yearsLeft * 0.5)} buyout)</button>`);
+    }).join('');
+  },
+  coachCard(c, actions) {
+    const schemes = c.role === 'OC' ? OC_SCHEMES : DC_SCHEMES;
+    return `<div class="card coach"><div class="row between"><div><span class="pos">${c.role}</span> <b>${esc(c.firstName + ' ' + c.lastName)}</b><div class="muted small">Age ${c.age} · Career ${c.record.w}-${c.record.l}</div></div>${UI.ovrBadge(c.rating)}</div>
+      <div class="kv"><span>Scheme</span><b>${c.scheme}</b></div><p class="muted small">${schemes[c.scheme].d}</p>
+      ${c.trait ? `<div class="kv"><span>Trait</span><b>${c.trait}</b></div><p class="muted small">${COACH_TRAITS[c.trait]}</p>` : ''}
+      <div class="kv"><span>${c.teamId ? 'Salary' : 'Asking'}</span><b>${fmtM(c.teamId ? c.salary : c.asking)}/yr${c.teamId ? ' · ' + c.yearsLeft + ' yr left' : ''}</b></div>${actions || ''}</div>`;
+  },
+  fireCoachUI(id) { const c = S.coaches[id], t = S.teams[S.user]; UI.confirm(`Fire ${c.lastName}?`, `You'll pay a ${fmtM(c.salary * c.yearsLeft * 0.5)} buyout from team funds.`, 'Fire', () => { fireCoach(t, c); UI.autosave(); UI.render(); }); },
+
+  /* ---------- Player card ---------- */
+  playerCard(id) {
+    const p = S.players[id]; if (!p) return;
+    const v = scoutView(p), mine = p.teamId === S.user, t = p.teamId ? S.teams[p.teamId] : null;
+    const st = p.stats.season, cr = p.stats.career;
+    const statLine = s => p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
+    const ratingRows = RAT.filter(k => v.ratings[k] || v.exact).sort((a, b) => (WEIGHTS[p.pos][b] || 0) - (WEIGHTS[p.pos][a] || 0)).map(k => {
+      const [lo, hi] = v.ratings[k]; const key = WEIGHTS[p.pos][k];
+      return `<div class="rrow ${key ? 'key' : ''}"><span>${RAT_NAMES[k]}</span><span class="rbar">${lo === hi ? `<i style="left:0;width:${lo / 99 * 100}%"></i>` : `<i style="left:${lo / 99 * 100}%;width:${Math.max(1.5, (hi - lo) / 99 * 100)}%;opacity:.7"></i>`}</span><b class="num">${lo === hi ? lo : lo + '–' + hi}</b></div>`;
+    }).join('');
+    const cb = combine(p);
+    let actions = '';
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>`;
+    else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
+    if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
+    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(t.city + ' ' + t.name) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
+      <div class="center">${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}<div class="small">POT ${v.exact ? p.potential : v.potGrade}</div></div></div>
+      ${!v.exact ? `<div class="scoutlvl">Scouting level ${p.scout}/3 ${'●'.repeat(p.scout)}${'○'.repeat(3 - p.scout)}</div>` : ''}
+      <div class="chips">${v.traits.map(tr => `<span class="chip trait" title="${esc(TRAITS[tr].d)}">${tr}</span>`).join('')}${!v.exact && v.traits.length < p.traits.length ? '<span class="chip muted">? hidden traits</span>' : ''}</div>
+      ${v.traits.length ? `<p class="muted small">${v.traits.map(tr => `<b>${tr}:</b> ${TRAITS[tr].d}`).join(' · ')}</p>` : ''}
+      <div class="ratings">${ratingRows || '<p class="muted">Scout him to reveal ratings.</p>'}</div>
+      <div class="grid4 combine"><div><b>${cb.forty}</b><span>40-yd</span></div><div><b>${cb.bench}</b><span>Bench</span></div><div><b>${cb.vert}"</b><span>Vertical</span></div><div><b>${cb.shuttle}</b><span>Shuttle</span></div></div>
+      ${p.teamId ? `<div class="kv"><span>Contract</span><b>${fmtM(p.contract.salary)}/yr · ${Math.max(0, p.contract.yearsLeft)} yr left</b></div>` : ''}
+      ${mine ? `<div class="kv"><span>Morale</span><b>${p.morale}</b></div>` : ''}
+      ${!p.prospect ? `<div class="kv stack"><span>This season</span><b class="small">${statLine(st)}</b></div><div class="kv stack"><span>Career</span><b class="small">${statLine(cr)}</b></div>` : ''}
+      <div class="col gap mt">${actions}</div>`);
+  },
+  releaseUI(id) {
+    const p = S.players[id], t = S.teams[S.user], dc = deadCapFor(p);
+    UI.confirm(`Release ${playerName(p, true)}?`, `Dead cap: ${fmtM(dc[0])} this season${dc[1] ? `, ${fmtM(dc[1])} per year after` : ''}. He becomes a free agent.`, 'Release', () => { releasePlayer(t, p); UI.autosave(); UI.render(); UI.toast(playerName(p, true) + ' released.'); });
+  },
+
+  /* ---------- Offers ---------- */
+  offerSheet(id, resign) {
+    const p = S.players[id], t = S.teams[S.user];
+    const ask = resign ? p.resignAsk : marketValueEst(p), maxS = m05(S.cap * CONFIG.MAX_SALARY_PCT);
+    UI._offer = { id, resign, sal: ask, yrs: p.age >= 30 ? 3 : 2, bonus: 0 };
+    UI.sheet(`<h3>${resign ? 'Re-sign' : 'Offer'}: ${esc(playerName(p))}</h3><p class="muted small">${p.pos} · Age ${p.age} · ${resign ? 'Asking' : 'Probably asking (scout him for a better read)'} about ${fmtM(ask)}/yr · Offers left: ${CONFIG.MAX_OFFERS - (p.offers || 0)}</p>
+      <label class="slider"><span>Salary <b id="oSal"></b></span><input type="range" min="${CONFIG.MIN_SALARY}" max="${maxS}" step="0.05" value="${ask}" oninput="UI._offer.sal=+this.value;UI.offerUpd()"></label>
+      <label class="slider"><span>Years <b id="oYrs"></b></span><input type="range" min="1" max="5" step="1" value="${UI._offer.yrs}" oninput="UI._offer.yrs=+this.value;UI.offerUpd()"></label>
+      <label class="slider"><span>Signing bonus (cash) <b id="oBon"></b></span><input type="range" min="0" max="${Math.max(0, Math.min(15, Math.floor(t.cash)))}" step="0.25" value="0" oninput="UI._offer.bonus=+this.value;UI.offerUpd()"></label>
+      <div class="kv"><span>Cap space after</span><b id="oCap"></b></div><div class="kv"><span>Team funds after</span><b id="oCash"></b></div>
+      <div class="interest"><span>Interest</span><div id="oInt" class="meter"></div><b id="oIntL"></b></div>
+      <button class="btn primary big" onclick="UI.submitOffer()">Submit offer</button><div id="oMsg" class="muted center"></div>`);
+    UI.offerUpd();
+  },
+  offerUpd() {
+    const o = UI._offer, p = S.players[o.id], t = S.teams[S.user];
+    $('#oSal').textContent = fmtM(o.sal); $('#oYrs').textContent = o.yrs; $('#oBon').textContent = fmtM(o.bonus);
+    const space = o.resign ? capSpace(t) + p.contract.salary - o.sal : capSpace(t) - o.sal;
+    $('#oCap').innerHTML = UI.money(space); $('#oCash').innerHTML = UI.money(t.cash - o.bonus);
+    // noisy interest estimate (±5) so it's not an exact readout
+    const sc = offerScore(t, p, o.sal, o.yrs, o.bonus).score + (p.noise.ovr || 0) * 1.6;
+    const lvl = sc >= 74 ? 5 : sc >= 68 ? 4 : sc >= 62 ? 3 : sc >= 55 ? 2 : 1;
+    $('#oInt').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= lvl ? 'on l' + lvl : ''}"></i>`).join('');
+    $('#oIntL').textContent = ['', 'Cold', 'Cool', 'Lukewarm', 'Warm', 'Hot'][lvl];
+  },
+  submitOffer() {
+    const o = UI._offer, p = S.players[o.id], t = S.teams[S.user];
+    const r = makeOffer(t, p, o.sal, o.yrs, o.bonus, o.resign);
+    if (r.result === 'accept') { AUDIO.init(); AUDIO.catch(); UI.closeSheet(); UI.autosave(); UI.render(); UI.toast(r.msg); return; }
+    $('#oMsg').innerHTML = `<span class="${r.result === 'counter' ? 'warnText' : 'neg'}">${esc(r.msg)}</span>${r.counter ? ` <button class="chip" onclick="UI.acceptCounter(${r.counter})">Offer ${fmtM(r.counter)}</button>` : ''}`;
+    UI.autosave();
+  },
+  acceptCounter(v) { UI._offer.sal = v; document.querySelector('.slider input').value = v; UI.offerUpd(); UI.submitOffer(); },
+
+  /* ---------- SCOUT ---------- */
+  tab_scout() {
+    const t = S.teams[S.user], sub = UI.sub.scout || (S.phase === 'DRAFT' || S.phase === 'RESIGN' ? 'prospects' : 'fa');
+    UI.sub.scout = sub;
+    let pool = Object.values(S.players).filter(p => p.teamId !== S.user && (sub === 'prospects' ? p.prospect : sub === 'fa' ? !p.teamId && !p.prospect : p.teamId));
+    if (UI.scoutPos !== 'ALL') pool = pool.filter(p => p.pos === UI.scoutPos);
+    if (UI.scoutLvl !== 'ALL') pool = pool.filter(p => p.scout === +UI.scoutLvl);
+    if (sub === 'prospects' && UI.scoutCollege !== 'ALL') pool = pool.filter(p => p.college === UI.scoutCollege);
+    pool.sort((a, b) => { const va = scoutView(a), vb = scoutView(b); return (vb.ovr[0] + vb.ovr[1]) - (va.ovr[0] + va.ovr[1]); });
+    const colleges = [...new Set(Object.values(S.players).filter(p => p.prospect).map(p => p.college))].sort();
+    return UI.subtabs('scout', [['prospects', 'Draft Prospects'], ['fa', 'Free Agents'], ['league', 'League Players']]) +
+      `<div class="card sp"><b>${t.sp} SP</b><span class="muted small">Level 1: ${CONFIG.SCOUT_COST[0]} · Level 2: ${CONFIG.SCOUT_COST[1]} · Level 3: ${CONFIG.SCOUT_COST[2]} SP (+1 for non-prospects)</span></div>
+      <div class="filters"><select class="input" onchange="UI.scoutPos=this.value;UI.render()">${['ALL', ...POS].map(p => `<option ${UI.scoutPos === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
+      <select class="input" onchange="UI.scoutLvl=this.value;UI.render()">${['ALL', '0', '1', '2', '3'].map(l => `<option value="${l}" ${UI.scoutLvl === l ? 'selected' : ''}>${l === 'ALL' ? 'Any level' : 'Level ' + l}</option>`).join('')}</select>
+      ${sub === 'prospects' ? `<select class="input" onchange="UI.scoutCollege=this.value;UI.render()"><option value="ALL">All colleges</option>${colleges.map(c => `<option ${UI.scoutCollege === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div>
+      ${sub === 'prospects' && UI.scoutCollege !== 'ALL' ? `<button class="btn" onclick="UI.tripUI()">Scouting trip to ${esc(UI.scoutCollege)} (${fmtM(CONFIG.SCOUT_TRIP)})</button>` : ''}
+      ${!pool.length ? `<p class="muted">${sub === 'prospects' ? 'The draft class is announced after the season.' : 'Nobody here.'}</p>` : ''}
+      <div class="list">${pool.slice(0, 80).map(p => UI.scoutRow(p)).join('')}</div>`;
+  },
+  scoutRow(p) {
+    const v = scoutView(p), cb = combine(p);
+    return `<div class="prow"><span class="pos">${p.pos}</span><span class="grow" onclick="UI.playerCard('${p.id}')"><b>${esc(playerName(p, true))}</b> <span class="muted small">${p.teamId || esc(p.college)}</span>
+      <div class="muted small">Age ${p.age} · 40: ${cb.forty} · Bench ${cb.bench} · POT ${v.exact ? p.potential : v.potGrade}</div>
+      <div class="rangebar" title="Overall ${v.ovr[0]}–${v.ovr[1]}"><i style="left:${v.ovr[0] / 99 * 100}%;width:${Math.max(1.5, (v.ovr[1] - v.ovr[0]) / 99 * 100)}%"></i></div></span>
+      ${v.exact ? UI.ovrBadge(p.ovr) : `<button class="chip" onclick="UI.scoutUI('${p.id}')">Scout L${p.scout + 1}<br><span class="small">${scoutCost(p)} SP</span></button>`}</div>`;
+  },
+  scoutUI(id, card) { const r = scoutPlayer(S.players[id]); UI.toast(r.msg, r.result === 'accept' ? '' : 'bad'); if (r.result === 'accept') { UI.autosave(); UI.render(); if (card) UI.playerCard(id); } },
+  tripUI() { const r = scoutingTrip(UI.scoutCollege); UI.toast(r.msg, r.result === 'accept' ? '' : 'bad'); UI.autosave(); UI.render(); },
+
+  /* ---------- MARKET ---------- */
+  tab_market() {
+    const sub = UI.sub.market || (S.phase === 'RESIGN' ? 'resign' : 'fa'), t = S.teams[S.user];
+    UI.sub.market = sub;
+    let body = '';
+    if (sub === 'fa') {
+      const open = ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase);
+      let pool = Object.values(S.players).filter(p => !p.teamId && !p.prospect);
+      if (UI.scoutPos !== 'ALL') pool = pool.filter(p => p.pos === UI.scoutPos);
+      pool.sort((a, b) => { const va = scoutView(a), vb = scoutView(b); return (vb.ovr[0] + vb.ovr[1]) - (va.ovr[0] + va.ovr[1]); });
+      body = `${open ? '' : '<div class="warn">Free agent signings are closed during the playoffs and draft.</div>'}
+        <div class="filters"><select class="input" onchange="UI.scoutPos=this.value;UI.render()">${['ALL', ...POS].map(p => `<option ${UI.scoutPos === p ? 'selected' : ''}>${p}</option>`).join('')}</select><span class="muted small">Cap space ${fmtM(capSpace(t))} · Roster ${t.roster.length}/${CONFIG.ROSTER_MAX}</span></div>
+        <div class="list">${pool.slice(0, 80).map(p => UI.playerRow(p, `Interest ${p.spurned && p.spurnedBy === S.user ? 'soured' : 'open'}`)).join('')}</div>`;
+    } else if (sub === 'resign') {
+      const exp = teamPlayers(t).filter(p => p.expiring);
+      body = S.phase !== 'RESIGN' ? '<p class="muted">Re-signing happens at the start of the offseason. Contracts with 0 years left show up here.</p>' :
+        `<p class="muted small">Re-signing asks: market value ×1.05 if morale ≥ 70, ×1.20 if morale < 50. Loyalty gives +10 interest.</p><div class="list">${exp.map(p => `<div class="prow" onclick="UI.offerSheet('${p.id}',true)"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · Morale ${p.morale} · Asks ${fmtM(p.resignAsk)}/yr</div></span>${UI.ovrBadge(p.ovr)}</div>`).join('') || '<p class="muted">Nobody left to re-sign.</p>'}</div>`;
+    } else if (sub === 'coaches') {
+      body = `<p class="muted small">Coaches are paid from team funds, not the cap. Offers ≥95% of asking are accepted; 80–95% is a gamble; below 80% they walk for 2 weeks.</p>` +
+        ['OC', 'DC'].map(role => `<h3>${role} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
+    } else if (sub === 'facilities') {
+      body = Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
+        return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>
+        <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">Upgrade for ${fmtM(f.cost[lvl])}</button>` : '<p class="small">Max level</p>'}</div>`; }).join('');
+    }
+    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
+  },
+  coachOfferSheet(id) {
+    const c = S.coaches[id];
+    UI._coffer = { id, sal: c.asking, yrs: 2 };
+    UI.sheet(`${UI.coachCard(c)}<label class="slider"><span>Salary <b id="cSal">${fmtM(c.asking)}</b></span><input type="range" min="0.4" max="3.5" step="0.05" value="${c.asking}" oninput="UI._coffer.sal=+this.value;$('#cSal').textContent=fmtM(+this.value)"></label>
+      <label class="slider"><span>Years <b id="cYrs">2</b></span><input type="range" min="1" max="4" step="1" value="2" oninput="UI._coffer.yrs=+this.value;$('#cYrs').textContent=this.value"></label>
+      ${S.teams[S.user][c.role.toLowerCase()] ? `<p class="warnText small">Hiring him replaces your current ${c.role}, with a buyout.</p>` : ''}
+      <button class="btn primary big" onclick="UI.submitCoach()">Offer the job</button>`);
+  },
+  submitCoach() { const o = UI._coffer, r = coachOffer(S.teams[S.user], S.coaches[o.id], o.sal, o.yrs); UI.closeSheet(); UI.toast(r.msg, r.result === 'accept' ? '' : 'bad'); UI.autosave(); UI.render(); },
+  buyFac(k) { const r = buyFacility(S.teams[S.user], k); UI.toast(r.msg, r.result === 'accept' ? '' : 'bad'); UI.autosave(); UI.render(); },
+
+  /* ---------- LEAGUE ---------- */
+  tab_league() {
+    const sub = UI.sub.league || 'standings';
+    let body = '';
+    if (sub === 'standings') {
+      body = ['East', 'West'].map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(t.city)}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
+        (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span><b>${g.played ? g.as + '–' + g.hs : ''}</b></div>`).join('')).join('')}</div>` : '');
+    } else if (sub === 'schedule') {
+      body = `<div class="card">${S.schedule.map((wk, i) => { const g = wk.find(x => x.home === S.user || x.away === S.user); const opp = S.teams[g.home === S.user ? g.away : g.home];
+        const res = g.played ? (() => { const us = g.home === S.user ? g.hs : g.as, them = g.home === S.user ? g.as : g.hs; return `<b class="${us > them ? 'pos-t' : us < them ? 'neg' : ''}">${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}–${them}</b>`; })() : '';
+        return `<div class="lrow ${i + 1 === S.week && S.phase === 'REGULAR' ? 'me' : ''}"><span class="muted" style="width:44px">Wk ${i + 1}</span><span class="grow">${g.home === S.user ? 'vs' : '@'} ${logoSVG(opp, 20)} ${esc(opp.city)}</span>${res}</div>`; }).join('')}</div>
+        <div class="card"><h3>Last week's scores</h3>${(S.results.filter(r => r.season === S.season && r.week === (S.phase === 'REGULAR' ? S.week - 1 : CONFIG.WEEKS))).map(r => `<div class="lrow"><span class="grow">${r.away} @ ${r.home}</span><b>${r.as}–${r.hs}</b></div>`).join('') || '<p class="muted">No games yet.</p>'}</div>`;
+    } else if (sub === 'leaders') {
+      const all = Object.values(S.players).filter(p => p.teamId);
+      const cats = [['passYds', 'Passing yards'], ['passTD', 'Passing TDs'], ['rushYds', 'Rushing yards'], ['recYds', 'Receiving yards'], ['recTD', 'Receiving TDs'], ['tkl', 'Tackles'], ['sacks', 'Sacks'], ['defInt', 'Interceptions']];
+      body = cats.map(([k, l]) => `<div class="card"><h4>${l}</h4>${all.slice().sort((a, b) => b.stats.season[k] - a.stats.season[k]).slice(0, 5).map((p, i) => `<div class="lrow" onclick="UI.playerCard('${p.id}')"><span class="muted" style="width:18px">${i + 1}</span><span class="grow">${esc(playerName(p, true))} <span class="muted small">${p.pos} · ${p.teamId}</span></span><b class="num">${p.stats.season[k]}</b></div>`).join('')}</div>`).join('');
+    } else if (sub === 'teams') {
+      body = `<div class="teamgrid">${Object.values(S.teams).map(t => `<div class="card tg" onclick="UI.teamPage('${t.abbr}')" style="border-top:4px solid ${t.primary}">${logoSVG(t, 54)}<b>${esc(t.city)}</b>${wordmark(t, 16)}<span class="muted small">${t.rec.w}-${t.rec.l} · OVR ${teamRatings(t).overall}</span></div>`).join('')}</div>`;
+    } else if (sub === 'history') {
+      body = `<div class="card"><h3>Champions</h3>${S.history.champions.slice().reverse().map(c => `<div class="lrow"><span class="muted" style="width:60px">S${c.season}</span><span class="grow">${logoSVG(S.teams[c.champ], 22)} ${esc(S.teams[c.champ].city)} def. ${c.runner}</span><b>${c.score}</b></div>`).join('') || '<p class="muted">No champions yet.</p>'}</div>` +
+        S.history.awards.slice().reverse().map(a => `<div class="card"><h4>Season ${a.season} awards</h4>${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${k}</span><b>${esc(a[k])}</b></div>`).join('')}</div>`).join('') +
+        `<div class="card"><h4>Developer tools</h4><p class="muted small">Runs a 10-season auto-sim on a copy of this league and checks the rules. Your save is not changed.</p><button class="btn ghost" onclick="UI.runTest()">Run 10-season test</button><div id="testOut" class="small mono"></div></div>`;
+    }
+    return UI.subtabs('league', [['standings', 'Standings'], ['schedule', 'Schedule'], ['leaders', 'Leaders'], ['teams', 'Teams'], ['history', 'History']]) + body;
+  },
+  teamPage(abbr) {
+    const t = S.teams[abbr], r = teamRatings(t), oc = S.coaches[t.oc], dc = S.coaches[t.dc];
+    UI.sheet(`<div class="team-hero" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">${logoSVG(t, 80)}<div><div class="small">${esc(t.city)}</div>${wordmark(t, 26)}<div class="small">“${esc(t.slogan)}” · ${esc(t.stadium)}</div></div></div>
+      <div class="grid2"><div class="kv"><span>Record</span><b>${t.rec.w}-${t.rec.l}-${t.rec.t}</b></div><div class="kv"><span>Overall</span><b>${r.overall}</b></div><div class="kv"><span>Offense</span><b>${Math.round(r.offense)}</b></div><div class="kv"><span>Defense</span><b>${Math.round(r.defense)}</b></div><div class="kv"><span>Fans</span><b>${t.fans}</b></div><div class="kv"><span>Prestige</span><b>${t.prestige}</b></div><div class="kv"><span>Cups</span><b>${t.cups.length ? t.cups.map(s => 'S' + s).join(', ') : '—'}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(capSpace(t))}</b></div></div>
+      <div class="kv stack"><span>Offensive coordinator</span><b>${oc ? esc(oc.firstName + ' ' + oc.lastName) + ' · ' + oc.scheme + ' · ' + oc.rating : 'Vacant'}</b></div>
+      <div class="kv stack"><span>Defensive coordinator</span><b>${dc ? esc(dc.firstName + ' ' + dc.lastName) + ' · ' + dc.scheme + ' · ' + dc.rating : 'Vacant'}</b></div>
+      <h4>Roster</h4><div class="list">${teamPlayers(t).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr).map(p => UI.playerRow(p)).join('')}</div>`);
+  },
+  runTest() {
+    const out = $('#testOut'); out.textContent = 'Running…';
+    setTimeout(() => {
+      const backup = exportSave(); const t0 = performance.now(); const res = { cap: true, legal: true, dup: 0, err: null, champs: [] };
+      try {
+        for (let i = 0; i < 10; i++) {
+          autoSimSeason();
+          const names = new Set(); for (const p of Object.values(S.players)) { const n = p.firstName + ' ' + p.lastName; if (names.has(n)) res.dup++; names.add(n); }
+          for (const t of Object.values(S.teams)) { if (capSpace(t) < -0.01) res.cap = false; if (rosterIssues(t).length) res.legal = false; }
+          res.champs.push(S.history.champions.at(-1).champ);
+        }
+      } catch (e) { res.err = e.message; }
+      const ms = Math.round(performance.now() - t0);
+      importSave(backup);
+      out.innerHTML = `Done in ${ms} ms<br>Errors: ${res.err || 'none'}<br>Cap never exceeded: ${res.cap ? '✔' : '✘'}<br>Rosters legal: ${res.legal ? '✔' : '✘'}<br>Duplicate names: ${res.dup}<br>Champions: ${res.champs.join(', ')}`;
+    }, 30);
+  },
+
+  /* ---------- DRAFT ROOM ---------- */
+  draftRoom() {
+    if (S.phase !== 'DRAFT') { UI.render(); return; }
+    const over = draftRunCPU(); UI.autosave();
+    if (over) { UI.enterHub(); UI.toast('The draft is complete. Free agency is open!'); UI.checkAlerts(); return; }
+    const D = S.draft, pk = D.picks[D.cur];
+    const pool = Object.values(S.players).filter(p => p.prospect).sort((a, b) => { const va = scoutView(a), vb = scoutView(b); return (vb.ovr[0] + vb.ovr[1] + (vb.potGrade === 'A' ? 8 : 0)) - (va.ovr[0] + va.ovr[1] + (va.potGrade === 'A' ? 8 : 0)); });
+    const recent = D.picks.slice(Math.max(0, D.cur - 6), D.cur).reverse();
+    clearInterval(UI._draftTimer); UI._draftLeft = 60;
+    UI.html('#app', `<div class="page draft"><div class="pagehead"><button class="chip" onclick="clearInterval(UI._draftTimer);UI.enterHub()">← Hub</button><h2>Draft Room</h2></div>
+      <div class="card onclock"><div>${logoSVG(S.teams[S.user], 48)}</div><div class="grow"><b>You're on the clock</b><div class="muted small">Round ${pk.round} · Pick ${pk.no} · Rookie deal ${fmtM(rookieSalary(pk.no))} × 3 yrs</div></div><div class="clock" id="dClock">60</div></div>
+      <div class="ticker">${recent.map(p => { const pl = S.players[p.player]; return `<span>#${p.no} ${p.team}: ${pl ? pl.pos + ' ' + esc(playerName(pl, true)) : ''}</span>`; }).join('')}</div>
+      <p class="muted small">★ = on your board (auto-picked if the clock runs out). SP: ${S.teams[S.user].sp}</p>
+      <div class="list">${pool.map(p => { const v = scoutView(p), cb = combine(p), onB = D.board.includes(p.id);
+        return `<div class="prow"><span class="pos">${p.pos}</span><span class="grow" onclick="UI.playerCard('${p.id}')"><b>${esc(playerName(p, true))}</b> <span class="muted small">${esc(p.college)}</span><div class="muted small">40: ${cb.forty} · POT ${v.potGrade} · Scout L${p.scout}</div></span>
+          ${UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.exact ? null : v.ovr)}<button class="chip ${onB ? 'on' : ''}" onclick="UI.toggleBoard('${p.id}')">★</button><button class="btn primary sm" onclick="UI.userPick('${p.id}')">Draft</button></div>`; }).join('')}</div></div>`);
+    UI._draftTimer = setInterval(() => { if ($('#modal').className === 'open') return; UI._draftLeft--; const c = $('#dClock'); if (c) c.textContent = UI._draftLeft; else clearInterval(UI._draftTimer); if (UI._draftLeft <= 0) { clearInterval(UI._draftTimer); const p = userDraftAuto(); if (p) UI.userPick(p.id, true); } }, 1000);
+  },
+  toggleBoard(id) { const b = S.draft.board; const i = b.indexOf(id); if (i >= 0) b.splice(i, 1); else b.push(id); UI.draftRoom(); },
+  userPick(id, auto) { clearInterval(UI._draftTimer); const p = draftPick(id); UI.toast(`${auto ? 'Auto-pick: ' : 'You drafted '}${p.pos} ${playerName(p)}!`); UI.draftRoom(); },
+
+  /* ---------- EXHIBITION ---------- */
+  exhibitionSetup() {
+    UI._onTitle = false;
+    UI._exh = { home: 'IVF', away: 'GCB' };
+    const sel = side => `<div class="teamrow">${TEAMS_DATA.map(t => `<button class="tpick ${UI._exh[side] === t.abbr ? 'on' : ''}" onclick="UI._exh.${side}='${t.abbr}';UI.exhibitionSetupRender()">${logoSVG(t, 40)}<span>${t.abbr}</span></button>`).join('')}</div>`;
+    UI.exhibitionSetupRender = () => UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Exhibition</h2></div>
+      <p class="muted">You play offense as the home team. One game, nothing is saved.</p><h3>Your team</h3>${sel('home')}<h3>Opponent</h3>${sel('away')}
+      <button class="btn primary big" onclick="UI.startExhibition()">Kick off</button></div>`);
+    UI.exhibitionSetupRender();
+  },
+  startExhibition() {
+    const { home, away } = UI._exh; if (home === away) { UI.toast('Pick two different teams.', 'bad'); return; }
+    UI.exhibitionBackup = S ? exportSave() : null;
+    newLeague(home, (Date.now() >>> 0)); S.exhibition = true; UI.theme();
+    const g = { home, away, week: 0, played: false, hs: 0, as: 0 };
+    UI._snap = snapshotStats(g);
+    startLiveGame({ game: g, exhibition: true, onEnd: res => UI.boxScore(g, res) });
+  },
+  endExhibition() { if (UI.exhibitionBackup) importSave(UI.exhibitionBackup); else S = null; UI.exhibitionBackup = null; UI.title(); },
+
+  /* ---------- GAME SCREEN ---------- */
+  showGame() {
+    $('#app').hidden = true; $('#gameUI').hidden = false; $('#cv').hidden = false;
+    gameResize(); VIEW.running = true; VIEW.last = 0; requestAnimationFrame(loop);
+    UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true;
+  },
+  stopGame() { VIEW.running = false; G = null; if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
+  gamePlaySelect() {
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
+    const sug = G.suggestion, avail = availablePlays(), d = G.drive;
+    const cat = UI.pbCat || 'COACH';
+    const oc = G.oc;
+    const card = n => {
+      const p = PLAYS[n], locked = !avail.includes(n);
+      return `<button class="playcard ${n === sug.name ? 'sug' : ''} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="choosePlay('${n}')"`}><span class="pdwrap">${UI.playDiagram(n)}</span><b>${n}</b><span class="small">${locked ? 'Needs ' + (/^[AEIOU]/.test(p.scheme) ? 'an ' : 'a ') + p.scheme + ' OC' : p.desc}</span>${p.scheme && !locked ? '<i class="star">★</i>' : ''}</button>`;
+    };
+    let list;
+    if (cat === 'COACH') list = sug.special ? [] : [sug.name, ...sug.alts];
+    else list = Object.keys(PLAYS).filter(n => PLAYS[n].cat === cat).sort((a, b) => avail.includes(b) - avail.includes(a));
+    const togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
+    UI.html('#gOverlay', `<div class="playbook">
+      <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
+      <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
+      ${d.down === 4 ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
+      <div class="pbtabs">${[['COACH', '★ Coach'], ...PLAY_CATS].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
+      <div class="pbgrid">${list.map(card).join('') || '<p class="small muted">Or pick a play from the tabs to go for it.</p>'}</div></div>`);
+  },
+  runSuggestion() { const s = G.suggestion; if (s.special) specialTeams(s.name); else choosePlay(s.name); },
+  // Defensive call before each simulated opponent drive
+  gameDefCall(adv) {
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
+    const opp = G.opp, oc = S.coaches[opp.oc], dc = S.coaches[G.user.dc];
+    UI.html('#gOverlay', `<div class="oppcard defcall"><div class="row gap">${logoSVG(opp, 44)}<div><div class="small muted">${esc(opp.city)} ball · ${oc ? esc(oc.scheme) + ' offense' : ''}</div><b class="big-t">CALL THE DEFENSE</b></div></div>
+      <div class="coachbox"><div class="grow"><div class="small muted">${dc ? 'DC ' + esc(dc.lastName) + ' (' + dc.rating + ')' : 'Your staff'} suggests <b>${adv.call}</b></div><div class="small">${esc(adv.text)}</div></div></div>
+      <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="UI.defPick('${k}')"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div>
+      <label class="small row gap"><input type="checkbox" ${UI.autoDef ? 'checked' : ''} onchange="UI.setAutoDef(this.checked)"> Let my DC call the defense automatically</label></div>`);
+  },
+  defPick(k) { AUDIO.init(); AUDIO.click(); UI.html('#gOverlay', ''); resolveOppDrive(k); },
+  setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); },
+  setLength(k) { try { localStorage.setItem('cgl_len', k); } catch (e) {} },
+  playDiagram(name) {
+    const P = PLAYS[name], F = LIVE.FORMATION, X = x => 50 + x * 2.2, Y = y => clamp(46 - y * 0.95, 4, 58);
+    const side = { WR1: -1, WR2: 1, WR3: 1, RB: 1 };
+    let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="46" y2="46" stroke="#3B82F6" stroke-width="1"/>`;
+    const R = P.run || {};
+    for (const [role, [x, y]] of Object.entries(F)) {
+      const r = P.routes[role];
+      if (r === 'block') s += `<path d="M${X(x)} ${Y(y)} L${X(x)} ${Y(y + 2.5)} M${X(x) - 3} ${Y(y + 2.5)} L${X(x) + 3} ${Y(y + 2.5)}" stroke="#CBD5E1" stroke-width="1.5"/>`;
+      else if (r) s += `<polyline points="${[[x, y], ...r.map(([dx, dy]) => [x - side[role] * dx, y + dy])].map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="${role === 'QB' ? '#FACC15' : '#F8FAFC'}"/>`;
+    }
+    const arrow = (pts, col) => `<polyline points="${pts.map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+    if (P.type === 'run') s += arrow(R.counter ? [[0, -7], [-3, -6], [R.hole, -1], [R.hole, 6]] : [[0, -7], [R.hole * (R.pitch ? 1 : 0.6), -2], [R.hole, 6]], '#FACC15');
+    if (P.type === 'qbrun') s += arrow(R.qbdraw ? [[0, -4.5], [0, -7], [0, 6]] : [[0, -4.5], [0, 5]], '#FACC15');
+    if (P.type === 'jet') s += arrow([[10, -1.5], [0, -2], [-14, -1], [-15, 7]], '#FACC15');
+    if (P.type === 'option') s += arrow([[0, -4.5], [4, 4]], '#FACC15') + arrow([[0, -7], [2, -2], [2, 6]], '#FDE68A');
+    if (P.type === 'pitchOption') s += arrow([[0, -4.5], [8, -1], [10, 6]], '#FACC15') + arrow([[0, -7], [12, -4]], '#FDE68A');
+    if (P.boot) s += arrow([[0, -4.5], [9, -5]], '#FACC15');
+    if (P.pa) s += `<text x="4" y="10" font-size="8" font-weight="900" fill="#FACC15">PA</text>`;
+    return s + '</svg>';
+  },
+  gamePreSnap() { UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = false; $('#jukeBtn').hidden = true; UI.hint(UI.tipFor('presnap')); },
+  gameLive() { $('#snapBtn').hidden = true; $('#jukeBtn').hidden = false; UI.gameActions(); },
+  // Bottom action bar: receivers to throw to, or option buttons
+  gameActions() {
+    if (!G || G.state !== 'LIVE') { UI.html('#actBar', ''); return; }
+    const p = G.play, qb = ent('QB');
+    let h = '';
+    if (p.type === 'pass' && G.canPass && !G.thrown) {
+      h = G.ents.filter(e => e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && !e.blocker).map(e => {
+        const n = e.role === 'RB' ? 4 : +e.role[2];
+        return `<button class="rcv" data-role="${e.role}" onpointerdown="event.preventDefault();throwTo(ent('${e.role}'))"><b>${n}</b><span>${e.pos} ${esc(e.p.lastName)}</span><i>—</i></button>`;
+      }).join('');
+      UI.hint(UI.tipFor('pass'));
+    } else if (p.type === 'option' && !G.optionDone && !G.handed) {
+      h = `<button class="rcv act" onpointerdown="event.preventDefault();throwTo(ent('RB'))"><b>⇄</b><span>HAND OFF</span><i>or wait to keep</i></button>`;
+      UI.hint('Tap HAND OFF to give it to the RB. Do nothing and the QB keeps it.');
+    } else if (p.type === 'pitchOption' && !G.handed && G.optionPitchOpen) {
+      h = `<button class="rcv act" onpointerdown="event.preventDefault();throwTo(ent('RB'))"><b>↗</b><span>PITCH</span><i>to the RB</i></button>`;
+      UI.hint('Pitch it before the defender gets to you. The QB runs on his own.');
+    } else {
+      UI.hint(G.carrier && G.carrier === G.ctrl && isRunner(G.carrier) ? UI.tipFor('run') : '');
+    }
+    UI.html('#actBar', h);
+    $('#jukeBtn').classList.toggle('raised', !!h);
+  },
+  gameHudTick() {
+    const ring = $('#jukeRing'); if (!ring || !G) return;
+    const frac = G.jukeCd > 0 && G.jukeCdMax ? G.jukeCd / G.jukeCdMax : 0;
+    ring.style.strokeDashoffset = ((1 - frac) * 226).toFixed(1);
+    $('#jukeBtn').classList.toggle('spent', G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier);
+    $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed);
+    if (G.state === 'LIVE' && G.canPass && (UI._tk = (UI._tk || 0) + 1) % 5 === 0) {
+      for (const b of document.querySelectorAll('#actBar .rcv[data-role]')) {
+        const e = ent(b.dataset.role); if (!e) continue; const sep = separation(e);
+        const st = sep > 3 ? 'open' : sep > 1.6 ? 'tight' : 'covered';
+        const qb = ent('QB'), spd = LIVE.PASS_SPEED[G.play.mode || 'short'] * 0.95, pp = predictPos(e, Math.hypot(e.x - qb.x, e.y - qb.y) / spd);
+        const depth = Math.round(pp[1] - G.drive.los), dtxt = (depth >= 0 ? '+' : '') + depth;
+        const label = (st === 'open' ? 'OPEN' : st === 'tight' ? 'TIGHT' : 'COVERED') + ' · ' + dtxt;
+        if (b.dataset.st !== st) { b.dataset.st = st; b.className = 'rcv ' + st; }
+        const i = b.querySelector('i'); if (i.textContent !== label) i.textContent = label;
+      }
+    }
+    if (G.state === 'LIVE' && !G.canPass && G.carrier && G.carrier === G.ctrl && isRunner(G.carrier) && !UI._runHinted) { UI._runHinted = true; UI.gameActions(); }
+    if (G.state !== 'LIVE') UI._runHinted = false;
+  },
+  // Contextual tips for the first few plays
+  tipFor(kind) {
+    let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {}
+    if ((n[kind] || 0) >= 4 || UI.tipsOff) return '';
+    n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
+    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer, tap JUKE to dodge.' }[kind];
+  },
+  hint(t) { const h = $('#hint'); if (!h) return; if (t) { h.textContent = t; h.hidden = false; clearTimeout(UI._hintT); UI._hintT = setTimeout(() => h.hidden = true, 4200); } else if (t === '') { h.hidden = true; } },
+  gameOppDrive(info) {
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
+    const t = info.team;
+    UI.html('#gOverlay', `<div class="oppcard" onclick="UI.oppContinue()"><div class="row gap">${logoSVG(t, 48)}<div><div class="small muted">${esc(t.city)} drive · simulated against your defense</div><b class="big-t ${info.pts ? 'neg' : 'pos-t'}">${info.label}${info.pts ? ' +' + info.pts : ''}</b></div></div>
+      <div class="small">${info.call ? 'Your call: <b>' + info.call + '</b> · ' : ''}${info.plays} plays, ${info.yds} yds${info.clockCost ? ' · ' + info.clockCost + ' s off the clock' : ''}</div><div class="small">${esc(info.line)}</div><div class="muted small mt">Tap to continue</div></div>`);
+    clearInterval(UI._oppTimer); UI._oppTimer = setTimeout(UI.oppContinue, 2600);
+  },
+  oppContinue() { clearTimeout(UI._oppTimer); if (!G || G.state !== 'OPP_DRIVE') return; G.state = 'BETWEEN'; UI.html('#gOverlay', ''); afterOppDrive(); },
+  gameMessage(title, sub, cb) {
+    UI._msgCb = cb; G.state = 'MESSAGE';
+    UI.html('#gOverlay', `<div class="oppcard center" onclick="UI.msgContinue()"><b class="banner-text big-t">${title}</b><div>${esc(sub)}</div><div class="muted small mt">Tap to continue</div></div>`);
+  },
+  msgContinue() { const cb = UI._msgCb; UI._msgCb = null; UI.html('#gOverlay', ''); if (cb) cb(); },
+  togglePause() {
+    if (!G) return;
+    G.paused = !G.paused;
+    const p = $('#pauseOverlay');
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button><button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button><button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button></div>`; }
+    else { p.hidden = true; }
+  },
+  simRest() {
+    $('#pauseOverlay').hidden = true; G.paused = false;
+    // finish quickly: alternate simulated drives until regulation ends
+    let clock = G.clock + (G.half === 1 ? G.halfLen : 0), off = 0;
+    while (clock > 0) { const a = simDrive(off ? G.opp : G.user, off ? G.user : G.opp, false, true); if (off) G.score.opp += a.pts; else { G.score.user += a.pts; if (a.result === 'TD') G.userTDs++; } clock -= ri(30, 55); off = 1 - off; }
+    while (G.score.user === G.score.opp && (G.isPlayoff)) { const a = simDrive(G.user, G.opp, false, true), b = simDrive(G.opp, G.user, false, true); G.score.user += a.pts; G.score.opp += b.pts; }
+    finishLiveGame();
+  },
+};
+function snapshotStats(g) {
+  const snap = {};
+  for (const ab of [g.home, g.away]) for (const p of teamPlayers(S.teams[ab])) snap[p.id] = Object.assign({}, p.stats.season);
+  return snap;
+}
+function statDiff(snap) {
+  const out = [];
+  for (const id in snap) {
+    const p = S.players[id]; if (!p) continue; const a = snap[id], b = p.stats.season, d = {};
+    for (const k in b) d[k] = b[k] - (a[k] || 0);
+    let line = '', score = 0;
+    if (d.att) { line = `${d.comp}/${d.att}, ${d.passYds} yds, ${d.passTD} TD${d.int ? ', ' + d.int + ' INT' : ''}`; score = d.passYds / 10 + d.passTD * 6; }
+    else if (d.rec || d.rushYds) { line = [d.rec ? `${d.rec} rec ${d.recYds} yds` : '', d.rushYds ? `${d.rushYds} rush yds` : '', d.recTD + d.rushTD ? `${d.recTD + d.rushTD} TD` : ''].filter(Boolean).join(', '); score = (d.recYds + d.rushYds) / 10 + (d.recTD + d.rushTD) * 6; }
+    else if (d.tkl || d.sacks || d.defInt) { line = [d.tkl ? d.tkl + ' tkl' : '', d.sacks ? d.sacks + ' sack' : '', d.defInt ? d.defInt + ' INT' : ''].filter(Boolean).join(', '); score = d.tkl + d.sacks * 4 + d.defInt * 6; }
+    if (line) out.push({ p, line, score });
+  }
+  return out;
+}
+
+/* =====================================================================
+   10. BOOTSTRAP
+   ===================================================================== */
+function boot() {
+  try { AUDIO.muted = localStorage.getItem('cgl_muted') === '1'; UI.autoDef = localStorage.getItem('cgl_autodef') === '1'; } catch (e) {}
+  VIEW.cv = $('#cv'); VIEW.ctx = VIEW.cv.getContext('2d');
+  setupGameInput(VIEW.cv);
+  $('#snapBtn').addEventListener('click', () => { AUDIO.init(); snap(); });
+  $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });
+  $('#pauseBtn').addEventListener('click', () => UI.togglePause());
+  for (const b of ['#snapBtn', '#jukeBtn', '#pauseBtn']) $(b).addEventListener('pointerdown', ev => { ev.currentTarget.classList.add('pressed'); vibrate(12); setTimeout(() => ev.currentTarget && ev.currentTarget.classList.remove('pressed'), 80); });
+  window.addEventListener('resize', () => { gameResize(); checkOrientation(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G && VIEW.running && !G.paused) UI.togglePause(); });
+  window.addEventListener('blur', () => { if (G && VIEW.running && !G.paused) UI.togglePause(); });
+  document.addEventListener('touchmove', e => { if (VIEW.running) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  checkOrientation();
+  UI.title();
+  cloudInit();
+  document.addEventListener('visibilitychange', () => { if (document.hidden && CLOUD.pendingSlot != null) { clearTimeout(CLOUD.timer); cloudFlush(); } });
+}
+function checkOrientation() {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const land = coarse && window.innerWidth > window.innerHeight;
+  $('#rotate').hidden = !land;
+  if (land && G && VIEW.running && !G.paused) UI.togglePause();
+}
+window.addEventListener('DOMContentLoaded', boot);

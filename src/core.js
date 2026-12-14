@@ -1,0 +1,1190 @@
+'use strict';
+/* =====================================================================
+   1. CONFIG — every tunable number lives here
+   ===================================================================== */
+const CONFIG = Object.freeze({
+  VERSION: 2,
+  SAVE_PREFIX: 'cgl_franchise_v2_slot',
+  HALF_SECONDS: 180,
+  SALARY_CAP: 120, CAP_GROWTH: 0.03, MIN_SALARY: 0.75, MAX_SALARY_PCT: 22 / 120, CAP_FLOOR_PCT: 0.8,
+  START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
+  PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
+  SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
+  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2 },
+  ROSTER_MAX: 24,
+  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1 },
+  WEEKS: 14, DRAFT_ROUNDS: 3, PROSPECTS: 48, FA_DAYS: 5, INITIAL_FA: 30,
+  INJURY_CHANCE: 0.02, INJURY_WEEKS: [[1, 50], [2, 30], [3, 15], [4, 5]],
+  FACILITIES: {
+    train:   { name: 'Training Center', cost: [6, 12, 20], desc: ['+1', '+2', '+3'].map(s => s + ' progression for every player each offseason') },
+    med:     { name: 'Medical Wing',    cost: [4, 8, 14],  desc: ['Injuries −20%', 'Injuries −35%, 1 wk faster recovery', 'Injuries −50%, 1 wk faster recovery'] },
+    scout:   { name: 'Scouting Dept',   cost: [3, 6, 10],  desc: ['+4 SP/week', '+8 SP/week', '+12 SP/week'] },
+    stadium: { name: 'Stadium Upgrade', cost: [10, 18, 30], desc: ['Home gate ×1.10', 'Home gate ×1.20', 'Home gate ×1.35'] },
+  },
+  ROOKIE_TOP: 4.0, ROOKIE_BOTTOM: 0.75,
+  OFFER_ACCEPT: 70, OFFER_COUNTER: 60, MAX_OFFERS: 3,
+});
+
+/* =====================================================================
+   2. UTILS
+   ===================================================================== */
+let S = null;                    // the one game state
+let NAMESET = new Set();         // runtime index of full names (rebuilt on load)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const m2 = x => Math.round(x * 100) / 100;            // money rounding ($M, 2dp)
+const m05 = x => Math.round(x * 20) / 20;             // round to $0.05M
+function rnd() {                                       // mulberry32 seeded from state
+  S.rng = (S.rng + 0x6D2B79F5) >>> 0; S.rngCalls = (S.rngCalls || 0) + 1;
+  let t = S.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rf = (a, b) => a + (b - a) * rnd();
+const ri = (a, b) => Math.floor(rf(a, b + 1));
+const pick = arr => arr[Math.floor(rnd() * arr.length)];
+const chance = p => rnd() < p;
+function gauss() { let u = 0, v = 0; while (u === 0) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function weighted(pairs) { const tot = pairs.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of pairs) { r -= p[1]; if (r <= 0) return p[0]; } return pairs[pairs.length - 1][0]; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const fmtM = x => (x < 0 ? '−\u2060$' : '$') + Math.abs(x).toFixed(2) + 'M';   // word-joiner keeps the minus with the number
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+
+/* =====================================================================
+   11. DATA
+   ===================================================================== */
+const POS = ['QB', 'RB', 'WR', 'OL', 'DL', 'LB', 'CB', 'S'];
+const OFF_POS = ['QB', 'RB', 'WR', 'OL'], DEF_POS = ['DL', 'LB', 'CB', 'S'];
+const RAT = ['SPD', 'ACC', 'AGI', 'STR', 'AWR', 'THP', 'THA', 'CTH', 'RTE', 'CAR', 'BLK', 'PRS', 'TAK', 'COV', 'HIT'];
+const RAT_NAMES = { SPD: 'Speed', ACC: 'Acceleration', AGI: 'Agility', STR: 'Strength', AWR: 'Awareness', THP: 'Throw Power', THA: 'Throw Accuracy', CTH: 'Catching', RTE: 'Route Running', CAR: 'Ball Security', BLK: 'Blocking', PRS: 'Pass Rush', TAK: 'Tackling', COV: 'Coverage', HIT: 'Hit Power' };
+const WEIGHTS = {
+  QB: { THA: .30, THP: .20, AWR: .25, SPD: .10, AGI: .10, CAR: .05 },
+  RB: { SPD: .25, AGI: .20, ACC: .15, CAR: .15, STR: .10, CTH: .10, AWR: .05 },
+  WR: { SPD: .25, CTH: .25, RTE: .25, ACC: .10, AGI: .10, AWR: .05 },
+  OL: { BLK: .45, STR: .30, AWR: .20, ACC: .05 },
+  DL: { PRS: .40, STR: .25, TAK: .15, ACC: .15, AWR: .05 },
+  LB: { TAK: .30, AWR: .20, SPD: .15, COV: .15, HIT: .10, PRS: .10 },
+  CB: { COV: .40, SPD: .25, AGI: .15, AWR: .10, CTH: .05, TAK: .05 },
+  S:  { COV: .30, TAK: .20, SPD: .20, AWR: .20, HIT: .10 },
+};
+const MEANS = {
+  QB: { SPD: 60, ACC: 62, AGI: 60, STR: 55, AWR: 72, THP: 76, THA: 74, CAR: 65, CTH: 40 },
+  RB: { SPD: 82, ACC: 82, AGI: 80, STR: 66, AWR: 62, CTH: 62, RTE: 50, CAR: 74, BLK: 45 },
+  WR: { SPD: 84, ACC: 80, AGI: 78, STR: 52, AWR: 64, CTH: 74, RTE: 72, CAR: 60 },
+  OL: { SPD: 48, ACC: 55, AGI: 45, STR: 78, AWR: 66, BLK: 74 },
+  DL: { SPD: 60, ACC: 66, AGI: 55, STR: 76, AWR: 62, PRS: 72, TAK: 66, HIT: 66 },
+  LB: { SPD: 70, ACC: 70, AGI: 62, STR: 68, AWR: 66, PRS: 58, TAK: 72, COV: 60, HIT: 68 },
+  CB: { SPD: 84, ACC: 80, AGI: 78, STR: 52, AWR: 64, CTH: 58, COV: 72, TAK: 58, HIT: 52 },
+  S:  { SPD: 80, ACC: 76, AGI: 72, STR: 60, AWR: 68, CTH: 56, COV: 68, TAK: 68, HIT: 66 },
+};
+const BODY = { QB: [74, 220], RB: [70, 212], WR: [73, 196], OL: [77, 312], DL: [76, 290], LB: [74, 240], CB: [71, 190], S: [72, 205] };
+const JERSEY = { QB: [[1, 19]], RB: [[20, 49]], WR: [[10, 19], [80, 89]], OL: [[60, 79]], DL: [[90, 99]], LB: [[40, 59]], CB: [[20, 39]], S: [[20, 49]] };
+const TRAITS = {
+  'Speedster':     { d: '+4% max speed', pos: ['QB', 'RB', 'WR', 'LB', 'CB', 'S'] },
+  'Sure Hands':    { d: 'Contested catch +10 pts', pos: ['RB', 'WR'] },
+  'Ballhawk':      { d: 'Interception chance +8 pts', pos: ['LB', 'CB', 'S'] },
+  'Brick Wall':    { d: 'Block duration +0.5 s', pos: ['OL'] },
+  'Edge Demon':    { d: 'Only slowed to 60% (not 25%) when blocked', pos: ['DL'] },
+  'Escape Artist': { d: 'Juke cooldown −1.0 s', pos: ['QB'] },
+  'Clutch':        { d: '+5 all ratings when trailing under 0:30', pos: POS },
+  'Iron Man':      { d: 'Never injured', pos: POS },
+  'Glass':         { d: 'Injury chance ×2', pos: POS },
+  'Leader':        { d: '+5 morale to all teammates', pos: POS },
+  'Diva':          { d: '−10 morale when not starting', pos: POS },
+  'Gym Rat':       { d: '+1 progression each offseason', pos: POS },
+};
+const TEAMS_DATA = [
+  { abbr: 'IVF', city: 'Ironvale',     name: 'Forgers',     primary: '#B45309', secondary: '#1C1917', accent: '#FBBF24', shape: 'hexagon', glyph: 'anvil',  word: 'slab',      stadium: 'The Foundry',       slogan: 'Hammer Down',    fans: 'Loyal',        div: 'East' },
+  { abbr: 'PCT', city: 'Port Calder',  name: 'Tidecallers', primary: '#0F766E', secondary: '#E2E8F0', accent: '#F97316', shape: 'circle',  glyph: 'wave',   word: 'condItal',  stadium: 'Harborlight Field', slogan: 'Ride the Swell', fans: 'Fair-weather', div: 'East' },
+  { abbr: 'MRS', city: 'Mesa Roja',    name: 'Stingers',    primary: '#B91C1C', secondary: '#FDE68A', accent: '#111827', shape: 'shield',  glyph: 'stinger', word: 'wideItal', stadium: 'Sunscorch Stadium', slogan: 'Feel the Sting', fans: 'Rowdy',        div: 'East' },
+  { abbr: 'NRF', city: 'Northreach',   name: 'Frost',       primary: '#1E40AF', secondary: '#E0F2FE', accent: '#94A3B8', shape: 'diamond', glyph: 'flake',  word: 'geo',       stadium: 'Glacier Dome',      slogan: 'Cold Blooded',   fans: 'Demanding',    div: 'East' },
+  { abbr: 'CHL', city: 'Cedar Hollow', name: 'Lumberjacks', primary: '#166534', secondary: '#FEF3C7', accent: '#78350F', shape: 'shield',  glyph: 'axes',   word: 'rugged',    stadium: 'Timberline Park',   slogan: 'Timber!',        fans: 'Loyal',        div: 'West' },
+  { abbr: 'SLC', city: 'Silverton',    name: 'Comets',      primary: '#6D28D9', secondary: '#F5F5F4', accent: '#22D3EE', shape: 'circle',  glyph: 'comet',  word: 'italSans',  stadium: 'Starfall Arena',    slogan: 'Light It Up',    fans: 'Fair-weather', div: 'West' },
+  { abbr: 'BPG', city: 'Bayport',      name: 'Gulls',       primary: '#0369A1', secondary: '#FFFFFF', accent: '#FACC15', shape: 'circle',  glyph: 'gull',   word: 'round',     stadium: 'Pierside Stadium',  slogan: 'Swoop & Score',  fans: 'Rowdy',        div: 'West' },
+  { abbr: 'GCB', city: 'Granite City', name: 'Bison',       primary: '#44403C', secondary: '#D6D3D1', accent: '#DC2626', shape: 'hexagon', glyph: 'horns',  word: 'heavyCond', stadium: 'The Quarry',        slogan: 'Stampede',       fans: 'Demanding',    div: 'West' },
+];
+const FIRST_NAMES = ('Marcus Tyrell Jalen DeShawn Caleb Ethan Mason Logan Brody Colton Hunter Wyatt Dalton Garrett Trent Cody Blake Austin Tanner Bryce ' +
+  'Darius Malik Jamal Andre Terrence Kendrick Isaiah Elijah Josiah Micah Xavier Dominic Mateo Diego Rafael Luis Javier Andres Carlos Emilio ' +
+  'Kai Koa Makoa Tavita Sione Mosese Kenji Hiro Daniel Samuel Joel Aaron Nathan Owen Liam Noah Lucas Henry Jack Grady ' +
+  'Rhett Beau Cash Knox Ty Reid Zane Cole Drew Grant Tobias Felix Anders Nils Soren Viktor Mikhail Dmitri Bogdan Luka ' +
+  'Marko Nikola Stefan Emeka Chidi Obi Kwame Kofi Tunde Ade Femi Yusuf Omar Amir Karim Tariq Hassan Idris Ravi Arjun ' +
+  'Dev Sanjay Minjun Tae Jae Kian Rory Declan Finn Callum Ewan Angus Quinton Marquise Lamont Vance Royce Dante Tobin Easton ' +
+  'Jericho Ezra Silas Abram Thaddeus Cyrus').split(' ');
+const LAST_NAMES = ('Okafor Adeyemi Mensah Boateng Nwosu Eze Balogun Achebe Washburn Jeffries Coleman Brooks Hayes Tate Merritt Holloway Pruitt Whitlock Calloway Ransom ' +
+  'Thornton Kincaid Langford Brannon Vickers Delgado Navarro Castillo Ibarra Quintero Salazar Fuentes Villalobos Medina Rios Tuilagi Fonoti Mauga Leiataua Faleolo ' +
+  'Tavai Kahale Nakamura Tanaka Morita Park Seo Han Kowalski Novak Petrov Volkov Jankovic Horvat Lindqvist Berg Dahl Halvorsen Engstrom ORourke ' +
+  'Callahan Brennan Doyle Gallagher McAllister Fraser Munro Sinclair Abernathy Ashby Barlow Beckett Bishop Bramwell Carver Cheatham Colby Crenshaw Dempsey Draper ' +
+  'Easley Fairley Fenwick Garland Gentry Gilchrist Goodwin Granger Harlan Haskins Hendrix Hollis Ingram Jessup Keel Kirkland Lassiter Lockhart Mabry Marlowe ' +
+  'Maddox McCray Merriweather Nance Oakley Odom Palmer Pettaway Quarles Rainey Redding Rutledge Sandifer Scales Shelton Strickland Summers Talley Thrash Truitt ' +
+  'Underwood Varner Wadley Whitfield Winslow Womack Yarbrough York Zeller Ackerman Bellamy Blackwell Bostic Burrell Cato Darby Ellery Ferrell Gaines Hairston ' +
+  'Ivory Kearse Larkin Mosley Overton Pryor Quaye Renfro Sayles Upshaw Vail Wynn Abara Diallo Toure Kamara Sesay Bangura Haidara Sato ' +
+  'Ishida Mahoney Kealoha Akana Palakiko Moreau Laurent Dubois Rossi Bianchi Esposito Ferraro Greco Halstead Pemberton').split(' ')
+  .map(n => n === 'ORourke' ? "O'Rourke" : n);
+const NAME_BLOCKLIST = new Set(['Marcus Allen', 'Lamont Jordan', 'Cole Beasley', 'Drew Brees', 'Noah Brown', 'Aaron Jones', 'Jalen Hurts']);
+const COLLEGES = ['Ridgeline State', 'Coastal Plains', 'Ironwood Tech', 'Pinecrest', 'Lakeshore A&M', 'Redstone', 'Eastvale', 'Highmont', 'Sable River', 'Cobalt Valley',
+  'Westbrook', 'Summit Ridge', 'Prairie State', 'Oakhaven', 'Northgate', 'Copper Basin', 'Bluewater', 'Stonebridge', 'Harbor Bay', 'Silver Lake',
+  'Thunder Mesa', 'Fallbrook', 'Kestrel', 'Marrow Creek', 'Bramble', 'Crescent Coast', 'Larkspur', 'Hollow Pine', 'Arden Tech', 'Wolf Ridge'];
+const NICKNAMES = ['Iron', 'Jet', 'Night Train', 'Hammer', 'Bolt', 'Freight', 'Ghost', 'Tank', 'Flash', 'The Wall', 'Big Sky', 'Rocket', 'Smooth', 'Showtime', 'Thunder', 'Juice',
+  'Blaze', 'Hurricane', 'Ice', 'Diesel', 'Snake', 'Hollywood', 'Silk', 'Gator', 'Moose', 'Cannon', 'Wheels', 'Doc', 'Sarge', 'Professor', 'Viper', 'Bulldozer', 'Turbo',
+  'Sledge', 'Mayor', 'Whisper', 'Avalanche', 'Cyclone', 'Spider', 'Lightning'];
+const OC_SCHEMES = {
+  'Air Raid':       { play: 'MESH',        d: 'Unlocks MESH and Y-CROSS. Pass speed +5%, run speed −3%.' },
+  'Ground & Pound': { play: 'POWER SWEEP', d: 'Unlocks POWER SWEEP and COUNTER TREY. Blockers +4 BLK/STR, deep pass −5%.' },
+  'West Coast':     { play: 'SPACING',     d: 'Unlocks SPACING and DRIVE. Short catches +5 pts.' },
+  'Spread Option':  { play: 'ZONE READ',   d: 'Unlocks ZONE READ and SPEED OPTION. QB speed +5.' },
+};
+const DC_SCHEMES = {
+  'Blitz Heavy':       { d: 'Blitz chance +20%. More sacks, more deep catches allowed.' },
+  'Cover 2':           { d: 'Two deep safeties. Deep catches −10 pts, short +5.' },
+  'Man Press':         { d: 'Tighter cushion, jams at the line.' },
+  "Bend Don't Break":  { d: 'Soft underneath, stingy in the red zone.' },
+};
+const COACH_TRAITS = { Mentor: '+1 progression for young players on his side', Motivator: '+5 morale for his side', Innovator: 'Scheme effects ×1.5', 'Old School': 'Scheme ×0.75, +2 rating bonus' };
+
+/* =====================================================================
+   12. GENERATORS
+   ===================================================================== */
+function ovrOf(r, pos) { let s = 0; for (const k in WEIGHTS[pos]) s += r[k] * WEIGHTS[pos][k]; return Math.round(s); }
+function uniqueName() {
+  for (let i = 0; i < 500; i++) {
+    const f = pick(FIRST_NAMES), l = pick(LAST_NAMES), full = f + ' ' + l;
+    if (!NAMESET.has(full) && !NAME_BLOCKLIST.has(full)) { NAMESET.add(full); return [f, l]; }
+  }
+  const f = pick(FIRST_NAMES), l = pick(LAST_NAMES) + '-' + pick(LAST_NAMES); NAMESET.add(f + ' ' + l); return [f, l];
+}
+function genRatings(pos, target) {
+  const r = {};
+  for (const k of RAT) r[k] = clamp(Math.round((MEANS[pos][k] || 40) + gauss() * 7), 25, 99);
+  for (let it = 0; it < 4; it++) {                  // nudge weighted ratings to hit target OVR
+    const diff = target - ovrOf(r, pos);
+    if (Math.abs(diff) < 1) break;
+    for (const k in WEIGHTS[pos]) r[k] = clamp(Math.round(r[k] + diff), 25, 99);
+  }
+  return r;
+}
+function newId(prefix) { S.nextId = (S.nextId || 1) + 1; return prefix + String(S.nextId).padStart(5, '0'); }
+function genPlayer(pos, target, age, opts = {}) {
+  const [firstName, lastName] = uniqueName();
+  const ratings = genRatings(pos, target);
+  const ovr = ovrOf(ratings, pos);
+  const potential = opts.potential != null ? opts.potential : clamp(ovr + (age <= 23 ? ri(4, 14) : age <= 26 ? ri(1, 7) : ri(0, 2)), ovr, 99);
+  const eligible = Object.keys(TRAITS).filter(t => TRAITS[t].pos.includes(pos));
+  const traits = [];
+  const nT = weighted([[0, 50], [1, 38], [2, 12]]);
+  while (traits.length < nT) {
+    const t = pick(eligible);
+    if (!traits.includes(t) && !(t === 'Glass' && traits.includes('Iron Man')) && !(t === 'Iron Man' && traits.includes('Glass'))) traits.push(t);
+  }
+  const [h, w] = BODY[pos];
+  const p = {
+    id: newId('P'), firstName, lastName, nickname: null, age, pos,
+    jersey: null, heightIn: h + ri(-2, 3), weightLb: w + ri(-15, 20), college: opts.college || pick(COLLEGES),
+    yearsPro: opts.yearsPro != null ? opts.yearsPro : Math.max(0, age - 22 - ri(0, 1)),
+    ratings, ovr, potential, traits, morale: 70, teamId: null,
+    contract: { salary: CONFIG.MIN_SALARY, yearsLeft: 1, signingBonus: 0 },
+    injury: 0, scout: 0, noise: {}, spurned: 0, offers: 0, prospect: !!opts.prospect,
+    stats: { season: emptyStats(), career: emptyStats() },
+  };
+  for (const k of RAT.concat(['ovr', 'pot'])) p.noise[k] = ri(-3, 3);
+  if (ovr >= 88 && chance(0.3)) p.nickname = pick(NICKNAMES);
+  S.players[p.id] = p;
+  return p;
+}
+function emptyStats() { return { gp: 0, passYds: 0, passTD: 0, int: 0, comp: 0, att: 0, rushYds: 0, rushTD: 0, rec: 0, recYds: 0, recTD: 0, tkl: 0, sacks: 0, defInt: 0 }; }
+function recalcOvr(p) { p.ovr = ovrOf(p.ratings, p.pos); }
+function playerName(p, short) { return short ? p.firstName[0] + '. ' + p.lastName : p.firstName + (p.nickname ? ' "' + p.nickname + '" ' : ' ') + p.lastName; }
+function marketValue(p) {
+  const cap = S.cap;
+  const max = cap * CONFIG.MAX_SALARY_PCT;
+  let base = p.ovr >= 50 ? CONFIG.MIN_SALARY + Math.pow((p.ovr - 50) / 49, 2.2) * (max - CONFIG.MIN_SALARY) : CONFIG.MIN_SALARY;
+  base *= p.age <= 25 ? 1.10 : p.age <= 29 ? 1.0 : p.age <= 31 ? 0.85 : 0.65;
+  base *= { QB: 1.35, WR: 1.05, CB: 1.05, DL: 1.0, LB: 0.95, S: 0.9, RB: 0.85, OL: 0.9 }[p.pos];
+  return clamp(m05(base), CONFIG.MIN_SALARY, m05(max));
+}
+function assignJersey(team, p) {
+  const used = new Set(team.roster.map(id => S.players[id].jersey));
+  const opts = [];
+  for (const [a, b] of JERSEY[p.pos]) for (let n = a; n <= b; n++) if (!used.has(n)) opts.push(n);
+  p.jersey = opts.length ? pick(opts) : ri(0, 99);
+}
+function genCoach(role) {
+  const [firstName, lastName] = uniqueName();
+  const rating = clamp(Math.round(62 + gauss() * 11), 40, 95);
+  const asking = m05((0.4 + (rating - 40) / 55 * 2.6) * rf(0.9, 1.1));
+  const c = {
+    id: newId('C'), firstName, lastName, age: ri(32, 68), role, rating,
+    scheme: pick(Object.keys(role === 'OC' ? OC_SCHEMES : DC_SCHEMES)),
+    trait: chance(0.4) ? pick(Object.keys(COACH_TRAITS)) : null,
+    salary: asking, asking, yearsLeft: ri(1, 4), teamId: null, record: { w: ri(0, 60), l: ri(0, 60) }, blockedUntil: 0,
+  };
+  S.coaches[c.id] = c;
+  return c;
+}
+function newTeam(d) {
+  return Object.assign({}, d, {
+    roster: [], depth: {}, oc: null, dc: null, cash: CONFIG.START_CASH, ledger: [], fanHype: 1.0, owner: 60,
+    facilities: { train: 0, med: 0, scout: 0, stadium: 0 }, deadCap: [0, 0, 0, 0], prestige: 50, sp: 20,
+    rec: { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 }, lastWins: 7, lastPlayoff: false, cups: [],
+    userDepth: false, scoutedColleges: [],
+  });
+}
+
+/* =====================================================================
+   12b. LEAGUE GENERATION
+   ===================================================================== */
+function newLeague(userAbbr, seed, rename) {
+  S = { version: CONFIG.VERSION, rng: seed >>> 0, rngCalls: 0, nextId: 1, season: 1, week: 1, phase: 'PRESEASON', faDay: 0,
+    cap: CONFIG.SALARY_CAP, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
+    news: [], history: { champions: [], awards: [] }, draft: null, coachMarket: [], created: Date.now(), lastPlayed: Date.now() };
+  NAMESET = new Set();
+  const targets = shuffle(TEAMS_DATA.map((_, i) => 68 + i * 10 / 7));
+  TEAMS_DATA.forEach((d, i) => {
+    const t = newTeam(d);
+    if (d.abbr === userAbbr && rename) { if (rename.city) t.city = rename.city; if (rename.name) t.name = rename.name; }
+    S.teams[d.abbr] = t;
+    const tOvr = targets[i];
+    for (const pos of POS) {
+      const n = CONFIG.ROSTER_REQ[pos], st = CONFIG.STARTERS[pos];
+      for (let k = 0; k < n; k++) {
+        const target = k < st ? tOvr + ri(-4, 4) : tOvr - 8 + ri(-4, 4);
+        const p = genPlayer(pos, Math.round(target), ri(22, 33));
+        signPlayer(t, p, m05(marketValue(p) * rf(0.8, 1.15)), ri(1, 4), 0, true);
+      }
+    }
+    // scale salaries to 85–97% of cap
+    const usage = rf(0.85, 0.97) * S.cap;
+    const sum = t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0);
+    for (const id of t.roster) { const c = S.players[id].contract; c.salary = clamp(m05(c.salary * usage / sum), CONFIG.MIN_SALARY, m05(S.cap * CONFIG.MAX_SALARY_PCT)); }
+    const oc = genCoach('OC'), dc = genCoach('DC');
+    oc.teamId = dc.teamId = t.abbr; t.oc = oc.id; t.dc = dc.id;
+    autoDepth(t);
+  });
+  for (let i = 0; i < CONFIG.INITIAL_FA; i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
+  for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+  refreshCoachMarket(true);
+  S.schedule = makeSchedule(Object.keys(S.teams));
+  addNews('Welcome to the CGL! Season 1 is about to begin.');
+  return S;
+}
+function makeSchedule(abbrs) {
+  // circle method: 7 rounds, then mirrored with home/away swapped
+  const n = abbrs.length, arr = shuffle(abbrs.slice()), rounds = [];
+  for (let r = 0; r < n - 1; r++) {
+    const games = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = arr[i], b = arr[n - 1 - i];
+      games.push(r % 2 === 0 ? { home: a, away: b } : { home: b, away: a });
+    }
+    rounds.push(games);
+    arr.splice(1, 0, arr.pop());
+  }
+  const second = rounds.map(g => g.map(x => ({ home: x.away, away: x.home })));
+  return rounds.concat(second).map((games, w) => games.map(g => Object.assign(g, { week: w + 1, played: false, hs: 0, as: 0 })));
+}
+function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }); if (S.news.length > 40) S.news.length = 40; }
+
+/* =====================================================================
+   14. ECONOMY
+   ===================================================================== */
+function capHit(t) { return m2(t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0) + t.deadCap[0]); }
+function capSpace(t) { return m2(S.cap - capHit(t)); }
+function ledger(t, amount, label) {
+  t.cash = m2(t.cash + amount);
+  if (t.abbr === S.user) { t.ledger.unshift({ season: S.season, week: S.week, label, amount: m2(amount), bal: t.cash }); if (t.ledger.length > 300) t.ledger.length = 300; }
+}
+function signPlayer(t, p, salary, years, bonus, initial) {
+  if (p.teamId) { const old = S.teams[p.teamId]; old.roster = old.roster.filter(x => x !== p.id); }
+  p.teamId = t.abbr; p.prospect = false; p.injury = p.injury || 0;
+  p.contract = { salary: m05(salary), yearsLeft: years, signingBonus: m2(bonus || 0) };
+  assignJersey(t, p);
+  t.roster.push(p.id);
+  if (bonus > 0 && !initial) ledger(t, -bonus, 'Signing bonus: ' + playerName(p, true));
+  p.offers = 0;
+  if (!initial) refreshDepth(t);
+}
+function releasePlayer(t, p) {
+  const dead = deadCapFor(p);
+  for (let i = 0; i < dead.length; i++) t.deadCap[i] = m2(t.deadCap[i] + dead[i]);
+  t.roster = t.roster.filter(x => x !== p.id);
+  p.teamId = null; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; p.offers = 0;
+  for (const pos in t.depth) t.depth[pos] = t.depth[pos].filter(x => x !== p.id);
+  if (t.roster.some(id => S.players[id].traits.includes('Leader')) === false && p.traits.includes('Leader'))
+    for (const id of t.roster) S.players[id].morale = clamp(S.players[id].morale - 10, 0, 100);
+  refreshDepth(t);
+}
+// What the user *thinks* a player will ask for, from the scouted rating estimate
+function marketValueEst(p) {
+  if (p.teamId === S.user || p.scout >= 3) return marketValue(p);
+  const v = scoutView(p), true_ = p.ovr; p.ovr = Math.round((v.ovr[0] + v.ovr[1]) / 2);
+  const est = marketValue(p); p.ovr = true_; return est;
+}
+function deadCapFor(p) {
+  const c = p.contract, arr = [0, 0, 0, 0];
+  arr[0] = m2(c.salary * 0.5);
+  for (let y = 1; y < Math.min(c.yearsLeft, 4); y++) arr[y] = m2(c.salary * 0.25);
+  return arr;
+}
+// Player interest in an offer (section 16 formula). Returns { score, startingChance }
+function offerScore(t, p, salary, years, bonus) {
+  const asking = p.expiring && p.teamId === t.abbr ? p.resignAsk : marketValue(p);
+  const offerValue = (salary + (bonus || 0) / Math.max(1, years)) / asking;
+  const prestige = t.prestige;
+  const coach = S.coaches[OFF_POS.includes(p.pos) ? t.oc : t.dc];
+  const coachTerm = coach ? 10 * (coach.rating - 60) / 35 : 0;
+  const same = t.roster.map(id => S.players[id]).filter(x => x.pos === p.pos && x.id !== p.id).sort((a, b) => b.ovr - a.ovr);
+  const startingChance = (same.length < CONFIG.STARTERS[p.pos] || p.ovr > same[CONFIG.STARTERS[p.pos] - 1].ovr) ? 1 : 0.3;
+  let yearsPref = 0;
+  if (p.age <= 27 && years >= 2 && years <= 3) yearsPref = 5;
+  if (p.age >= 30 && years >= 3) yearsPref = 5;
+  let score = 65 * offerValue + 10 * prestige / 100 + coachTerm + 5 * startingChance + yearsPref * 0.6 - 5;
+  if (p.teamId === t.abbr) score += 10;                             // loyalty on re-sign
+  if (p.spurned && p.spurnedBy === t.abbr) score -= 15;
+  return { score, asking };
+}
+// Make an offer. Returns {result:'accept'|'counter'|'reject'|'blocked', msg, counter}
+function makeOffer(t, p, salary, years, bonus, isResign) {
+  salary = m05(salary); bonus = m2(bonus || 0);
+  const maxSal = m05(S.cap * CONFIG.MAX_SALARY_PCT);
+  if (salary < CONFIG.MIN_SALARY || salary > maxSal) return { result: 'blocked', msg: `Salary must be between ${fmtM(CONFIG.MIN_SALARY)} and ${fmtM(maxSal)}.` };
+  const capAfter = isResign ? capSpace(t) + p.contract.salary - salary : capSpace(t) - salary;
+  if (capAfter < 0) return { result: 'blocked', msg: `Over the cap by ${fmtM(-capAfter)}.` };
+  if (bonus > 0 && t.cash - bonus < 0) return { result: 'blocked', msg: 'Not enough cash for that bonus.' };
+  if (t.cash < 0 && !isResign) return { result: 'blocked', msg: 'Team funds are negative — no signings until cash is positive.' };
+  if (!isResign && t.roster.length >= CONFIG.ROSTER_MAX) return { result: 'blocked', msg: 'Roster is full (24). Release someone first.' };
+  if ((p.offers || 0) >= CONFIG.MAX_OFFERS) return { result: 'blocked', msg: `${playerName(p, true)} won't take any more offers right now.` };
+  if (p.spurnedBy === t.abbr && p.spurnedUntil && p.spurnedUntil > timeKey()) return { result: 'blocked', msg: `${playerName(p, true)} isn't returning your calls yet.` };
+  p.offers = (p.offers || 0) + 1;
+  let { score, asking } = offerScore(t, p, salary, years, bonus);
+  if (isResign) { if (p.morale < 30) score -= 12; }
+  if (score >= CONFIG.OFFER_ACCEPT) {
+    if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
+    else signPlayer(t, p, salary, years, bonus);
+    addNews(`${t.city} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
+    return { result: 'accept', msg: `${playerName(p, true)} accepted!` };
+  }
+  if (score >= CONFIG.OFFER_COUNTER) {
+    const need = (CONFIG.OFFER_ACCEPT - score) / 60 * asking;
+    const counter = m05(salary + need + 0.05);
+    return { result: 'counter', msg: `${playerName(p, true)} counters at ${fmtM(counter)}/yr.`, counter };
+  }
+  p.spurned = 1; p.spurnedBy = t.abbr; p.spurnedUntil = timeKey() + 1;
+  p.morale = clamp(p.morale - 15, 0, 100);
+  return { result: 'reject', msg: `${playerName(p, true)} was insulted by that offer and walked away.` };
+}
+function timeKey() { return S.season * 1000 + (S.phase === 'FA' ? 100 + S.faDay : S.week); }
+function refreshCoachMarket(full) {
+  const keep = full ? [] : S.coachMarket.filter(id => !S.coaches[id].teamId);
+  for (const id of S.coachMarket) if (!keep.includes(id) && !S.coaches[id].teamId) delete S.coaches[id];
+  S.coachMarket = keep;
+  for (const role of ['OC', 'DC']) while (S.coachMarket.filter(id => S.coaches[id].role === role).length < 6) S.coachMarket.push(genCoach(role).id);
+}
+function coachOffer(t, c, salary, years) {
+  salary = m05(salary);
+  if (t.cash < 0) return { result: 'blocked', msg: 'Team funds are negative — no hires until cash is positive.' };
+  if (c.blockedUntil && c.blockedUntil > timeKey()) return { result: 'blocked', msg: `${c.lastName} isn't interested right now.` };
+  const ratio = salary / c.asking;
+  let ok = ratio >= 0.95 || (ratio >= 0.8 && chance((ratio - 0.8) * 5));
+  if (!ok) { if (ratio < 0.8) c.blockedUntil = timeKey() + 2; return { result: 'reject', msg: `${c.firstName} ${c.lastName} turned you down.` }; }
+  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  if (t[slot]) fireCoach(t, S.coaches[t[slot]]);
+  c.teamId = t.abbr; c.salary = salary; c.yearsLeft = years; t[slot] = c.id;
+  S.coachMarket = S.coachMarket.filter(x => x !== c.id);
+  refreshCoachMarket(false);
+  addNews(`${t.city} hired ${c.role} ${c.firstName} ${c.lastName} (${c.scheme}).`);
+  return { result: 'accept', msg: `${c.firstName} ${c.lastName} is your new ${c.role}!` };
+}
+function fireCoach(t, c) {
+  const owed = m2(c.salary * c.yearsLeft * 0.5);
+  if (owed > 0) ledger(t, -owed, `Fired ${c.role} ${c.lastName} (buyout)`);
+  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  if (t[slot] === c.id) t[slot] = null;
+  delete S.coaches[c.id];
+}
+function buyFacility(t, key) {
+  const lvl = t.facilities[key];
+  if (lvl >= 3) return { result: 'blocked', msg: 'Already max level.' };
+  const cost = CONFIG.FACILITIES[key].cost[lvl];
+  if (t.cash < cost) return { result: 'blocked', msg: `Need ${fmtM(cost)} in team funds.` };
+  ledger(t, -cost, `${CONFIG.FACILITIES[key].name} L${lvl + 1}`);
+  t.facilities[key] = lvl + 1;
+  return { result: 'accept', msg: `${CONFIG.FACILITIES[key].name} upgraded to level ${lvl + 1}.` };
+}
+
+/* =====================================================================
+   15. SCOUTING (fog of war)
+   ===================================================================== */
+function isKnown(p) { return p.teamId === S.user; }
+function scoutView(p) {
+  // Returns display info that never leaks exact values below level 3.
+  if (isKnown(p) || p.scout >= 3) return { exact: true, ovr: [p.ovr, p.ovr], pot: p.potential, ratings: Object.fromEntries(RAT.map(k => [k, [p.ratings[k], p.ratings[k]]])), traits: p.traits, potGrade: grade(p.potential) };
+  const L = p.scout;
+  const spread = [12, 6, 2][L];
+  const c = clamp(p.ovr + p.noise.ovr, 25, 99);
+  const ovr = [clamp(c - spread, 25, 99), clamp(c + spread, 25, 99)];
+  const ratings = {};
+  if (L >= 1) {
+    const top = Object.keys(WEIGHTS[p.pos]).sort((a, b) => WEIGHTS[p.pos][b] - WEIGHTS[p.pos][a]);
+    const show = L >= 2 ? RAT : top.slice(0, 3);
+    const rs = L >= 2 ? 3 : 6;
+    for (const k of show) { const v = clamp(p.ratings[k] + p.noise[k], 25, 99); ratings[k] = [clamp(v - rs, 25, 99), clamp(v + rs, 25, 99)]; }
+  }
+  const traits = L >= 2 ? p.traits : L >= 1 ? p.traits.slice(0, 1) : [];
+  return { exact: false, ovr, pot: null, ratings, traits, potGrade: L >= 2 ? grade(clamp(p.potential + p.noise.pot, 40, 99)) : '?' };
+}
+function grade(v) { return v >= 85 ? 'A' : v >= 75 ? 'B' : v >= 65 ? 'C' : 'D'; }
+function scoutCost(p) { return CONFIG.SCOUT_COST[p.scout] + (p.prospect ? 0 : 1); }
+function scoutPlayer(p) {
+  const t = S.teams[S.user];
+  if (p.scout >= 3) return { result: 'blocked', msg: 'Fully scouted.' };
+  const cost = scoutCost(p);
+  if (t.sp < cost) return { result: 'blocked', msg: `Need ${cost} SP (you have ${t.sp}).` };
+  t.sp -= cost; p.scout++;
+  return { result: 'accept', msg: `${playerName(p, true)} scouted to level ${p.scout}.` };
+}
+function scoutingTrip(college) {
+  const t = S.teams[S.user];
+  if (t.cash < CONFIG.SCOUT_TRIP) return { result: 'blocked', msg: 'Not enough team funds.' };
+  ledger(t, -CONFIG.SCOUT_TRIP, 'Scouting trip: ' + college);
+  let n = 0;
+  for (const p of Object.values(S.players)) if (p.prospect && p.college === college && p.scout < 1) { p.scout = 1; n++; }
+  return { result: 'accept', msg: `Trip to ${college}: ${n} prospects scouted to level 1.` };
+}
+function combine(p) {
+  const r = p.ratings, rr = (p.noise.SPD || 0) / 75;
+  return {
+    forty: (5.05 - 0.75 * r.SPD / 99 + rr * 0.04 * 0.75).toFixed(2),
+    bench: Math.round(8 + 27 * r.STR / 99 + (p.noise.STR || 0) * 0.66),
+    vert: Math.round(24 + 18 * ((r.ACC + r.AGI) / 2) / 99 + (p.noise.ACC || 0) * 0.5),
+    shuttle: (4.75 - 0.70 * r.AGI / 99 + (p.noise.AGI || 0) * 0.013).toFixed(2),
+  };
+}
+
+/* =====================================================================
+   13. LEAGUE: depth chart, team ratings, simulation
+   ===================================================================== */
+function teamPlayers(t) { return t.roster.map(id => S.players[id]); }
+function autoDepth(t) {
+  for (const pos of POS) t.depth[pos] = teamPlayers(t).filter(p => p.pos === pos).sort((a, b) => (a.injury > 0) - (b.injury > 0) || b.ovr - a.ovr).map(p => p.id);
+}
+function refreshDepth(t) {
+  if (t.abbr !== S.user || !t.userDepth) { autoDepth(t); return; }
+  for (const pos of POS) {
+    const ids = teamPlayers(t).filter(p => p.pos === pos).map(p => p.id);
+    const cur = (t.depth[pos] || []).filter(id => ids.includes(id));
+    for (const id of ids) if (!cur.includes(id)) cur.push(id);
+    t.depth[pos] = cur;
+  }
+}
+// Starting lineup: healthy players in depth order; fill gaps with best healthy leftover anywhere.
+function starters(t) {
+  refreshDepth(t);
+  const used = new Set(), out = {};
+  for (const pos of POS) {
+    out[pos] = [];
+    for (const id of t.depth[pos]) { const p = S.players[id]; if (out[pos].length < CONFIG.STARTERS[pos] && p.injury <= 0) { out[pos].push(p); used.add(id); } }
+  }
+  for (const pos of POS) {
+    while (out[pos].length < CONFIG.STARTERS[pos]) {
+      const fill = teamPlayers(t).filter(p => !used.has(p.id) && p.injury <= 0).sort((a, b) => b.ovr - a.ovr)[0]
+        || teamPlayers(t).filter(p => !used.has(p.id)).sort((a, b) => b.ovr - a.ovr)[0];
+      if (!fill) break;
+      out[pos].push(fill); used.add(fill.id);
+    }
+  }
+  return out;
+}
+function teamMorale(t) {
+  const ps = teamPlayers(t); if (!ps.length) return 70;
+  const leader = ps.some(p => p.traits.includes('Leader')) ? 5 : 0;
+  return ps.reduce((s, p) => s + p.morale, 0) / ps.length + leader;
+}
+function coachBonus(c) { if (!c) return -3; return (c.rating - 60) / 5 + (c.trait === 'Old School' ? 2 : 0); }
+function sideMorale(t, side) {
+  const c = S.coaches[side === 'O' ? t.oc : t.dc];
+  return teamMorale(t) + (c && c.trait === 'Motivator' ? 5 : 0);
+}
+function teamRatings(t) {
+  const st = starters(t);
+  const wavg = list => { let s = 0, w = 0; for (const [p, k] of list) if (p) { s += p.ovr * k; w += k; } return w ? s / w : 40; };
+  const off = wavg([[st.QB[0], 2], [st.RB[0], 1], ...st.WR.map(p => [p, 1]), ...st.OL.map(p => [p, 0.8])]);
+  const def = wavg([...st.DL.map(p => [p, 1]), ...st.LB.map(p => [p, 1]), ...st.CB.map(p => [p, 1.1]), [st.S[0], 1.2]]);
+  const offense = off + coachBonus(S.coaches[t.oc]) + (sideMorale(t, 'O') - 70) / 10;
+  const defense = def + coachBonus(S.coaches[t.dc]) + (sideMorale(t, 'D') - 70) / 10;
+  return { offense, defense, overall: Math.round((off + def) / 2), st };
+}
+function schemeMult(c) { return !c ? 0 : c.trait === 'Innovator' ? 1.5 : c.trait === 'Old School' ? 0.75 : 1; }
+// One simulated drive. Returns {result:'TD'|'FG'|'TO'|'PUNT', pts, plays, yds, line}
+function simDrive(off, def, shortField, statsOn, mods) {
+  const ro = off._r || teamRatings(off), rd = def._r || teamRatings(def);
+  const diff = clamp(ro.offense - rd.defense, -30, 30);
+  let pTD = clamp(0.28 + 0.011 * diff, 0.06, 0.60), pFG = clamp(0.18 + 0.003 * diff, 0.08, 0.28), pTO = clamp(0.11 - 0.004 * diff, 0.03, 0.24);
+  const oc = S.coaches[off.oc], dc = S.coaches[def.dc];
+  const om = schemeMult(oc), dm = schemeMult(dc);
+  if (oc) {
+    if (oc.scheme === 'Air Raid') { pTD += 0.02 * om; pTO += 0.01 * om; }
+    if (oc.scheme === 'Ground & Pound') { pTO -= 0.01 * om; pFG += 0.02 * om; }
+    if (oc.scheme === 'West Coast') { pTD += 0.01 * om; pTO -= 0.01 * om; }
+    if (oc.scheme === 'Spread Option') { pTD += 0.02 * om; }
+  }
+  if (dc) {
+    if (dc.scheme === 'Blitz Heavy') { pTO += 0.03 * dm; pTD += 0.02 * dm; }
+    if (dc.scheme === 'Cover 2') { pTD -= 0.02 * dm; pFG += 0.02 * dm; }
+    if (dc.scheme === 'Man Press') { pTO += 0.01 * dm; }
+    if (dc.scheme === "Bend Don't Break") { pTD -= 0.04 * dm; pFG += 0.03 * dm; }
+  }
+  if (shortField) pTD += 0.10;
+  if (mods) { pTD += mods.td || 0; pFG += mods.fg || 0; pTO += mods.to || 0; }
+  pTD = Math.max(0.03, pTD); pFG = Math.max(0.03, pFG); pTO = Math.max(0.02, pTO);
+  let pP = 1 - pTD - pFG - pTO;
+  if (pP < 0.05) { const k = 0.95 / (pTD + pFG + pTO); pTD *= k; pFG *= k; pTO *= k; pP = 0.05; }
+  const result = weighted([['TD', pTD], ['FG', pFG], ['TO', pTO], ['PUNT', pP]]);
+  const plays = ri(4, 13);
+  const yds = result === 'TD' ? ri(45, 80) : result === 'FG' ? ri(30, 60) : result === 'TO' ? ri(0, 40) : ri(5, 35);
+  const pts = result === 'TD' ? 7 : result === 'FG' ? 3 : 0;
+  let line = '';
+  if (statsOn) line = creditDrive(off, def, ro.st, rd.st, result, yds);
+  return { result, pts, plays, yds, line };
+}
+function creditDrive(off, def, so, sd, result, yds) {
+  const qb = so.QB[0], rb = so.RB[0];
+  const targets = [...so.WR, rb].filter(Boolean);
+  const passYds = Math.round(yds * rf(0.45, 0.75)), rushYds = yds - passYds;
+  const add = (p, k, v) => { if (p) { p.stats.season[k] += v; p.stats.career[k] += v; } };
+  const att = ri(2, 7), comp = Math.max(1, att - ri(0, 3));
+  add(qb, 'att', att); add(qb, 'comp', comp); add(qb, 'passYds', passYds); add(rb, 'rushYds', rushYds);
+  let left = passYds, catches = [];
+  for (let i = 0; i < comp; i++) {
+    const r = weighted(targets.map(p => [p, p.ovr * (p.pos === 'RB' ? 0.5 : 1)]));
+    const y = i === comp - 1 ? left : Math.round(left * rf(0.2, 0.6));
+    left -= y; add(r, 'rec', 1); add(r, 'recYds', y); catches.push([r, y]);
+  }
+  const defs = [...sd.DL, ...sd.LB, ...sd.CB, ...sd.S].filter(Boolean);
+  for (let i = 0; i < ri(3, 8); i++) add(weighted(defs.map(p => [p, (p.ratings.TAK || 50)])), 'tkl', 1);
+  if (chance(0.3)) add(weighted([...sd.DL, ...sd.LB].filter(Boolean).map(p => [p, p.ratings.PRS || 50])), 'sacks', 1);
+  let line = '';
+  const big = catches.sort((a, b) => b[1] - a[1])[0];
+  if (result === 'TD') {
+    if (chance(0.6) && big) { add(qb, 'passTD', 1); add(big[0], 'recTD', 1); line = `${playerName(big[0], true)} ${Math.max(1, Math.min(big[1], ri(3, 35)))}-yd TD catch`; }
+    else { add(rb, 'rushTD', 1); line = `${playerName(rb, true)} ${ri(1, 25)}-yd TD run`; }
+  } else if (result === 'TO') {
+    if (chance(0.6)) { add(qb, 'int', 1); const dp = weighted([...sd.CB, ...sd.S, ...sd.LB].filter(Boolean).map(p => [p, p.ratings.COV || 50])); add(dp, 'defInt', 1); line = `Intercepted by ${playerName(dp, true)}`; }
+    else line = 'Fumble recovered by ' + def.abbr;
+  } else if (result === 'FG') line = 'Field goal is good';
+  else line = big ? `${playerName(big[0], true)} ${big[1]}-yd catch, then a punt` : 'Three and out, punt';
+  return line;
+}
+// Full CPU-vs-CPU (or quick-sim) game
+function simGame(g, isPlayoff) {
+  const home = S.teams[g.home], away = S.teams[g.away];
+  home._r = teamRatings(home); away._r = teamRatings(away);
+  home._r.offense += 1.5; home._r.defense += 1.0;                                 // small home edge
+  let hs = 0, as = 0, short = [false, false];
+  let off = chance(0.5) ? 0 : 1;
+  for (let d = 0; d < 12; d++) {
+    const o = off === 0 ? home : away, de = off === 0 ? away : home;
+    const r = simDrive(o, de, short[off], true);
+    if (off === 0) hs += r.pts; else as += r.pts;
+    short[1 - off] = r.result === 'TO' && chance(0.6);
+    short[off] = false;
+    off = 1 - off;
+  }
+  let ot = 0;
+  while (hs === as && (isPlayoff || ot < 1)) {
+    const a = simDrive(home, away, false, true), b = simDrive(away, home, false, true);
+    hs += a.pts; as += b.pts; ot++;
+    if (ot > 10) { hs += 3; break; }
+  }
+  delete home._r; delete away._r;
+  return { hs, as };
+}
+
+/* =====================================================================
+   Week processing
+   ===================================================================== */
+function currentGames() {
+  if (S.phase === 'REGULAR') return S.schedule[S.week - 1] || [];
+  if (S.phase === 'PLAYOFFS' && S.playoffs) return S.playoffs.rounds[S.playoffs.round] || [];
+  return [];
+}
+function userGame() { return currentGames().find(g => g.home === S.user || g.away === S.user) || null; }
+function finishGame(g, hs, as, isPlayoff, userTDs) {
+  g.hs = hs; g.as = as; g.played = true;
+  const home = S.teams[g.home], away = S.teams[g.away];
+  for (const t of [home, away]) for (const p of starterList(t)) { p.stats.season.gp++; p.stats.career.gp++; }
+  if (!isPlayoff) {
+    const hr = home.rec, ar = away.rec, sameDiv = home.div === away.div;
+    hr.pf += hs; hr.pa += as; ar.pf += as; ar.pa += hs;
+    if (hs > as) { hr.w++; ar.l++; if (sameDiv) { hr.dw++; ar.dl++; } hr.streak = Math.max(1, hr.streak + 1); ar.streak = Math.min(-1, ar.streak - 1); }
+    else if (as > hs) { ar.w++; hr.l++; if (sameDiv) { ar.dw++; hr.dl++; } ar.streak = Math.max(1, ar.streak + 1); hr.streak = Math.min(-1, hr.streak - 1); }
+    else { hr.t++; ar.t++; hr.streak = 0; ar.streak = 0; }
+    S.results.push({ season: S.season, week: g.week, home: g.home, away: g.away, hs, as });
+  }
+  // money
+  const gateMult = [1, 1.10, 1.20, 1.35][home.facilities.stadium];
+  ledger(home, m2(CONFIG.GATE * home.fanHype * gateMult), `Home gate vs ${away.abbr}`);
+  ledger(away, CONFIG.AWAY_SHARE, `Away share at ${home.abbr}`);
+  if (isPlayoff) { ledger(home, CONFIG.PLAYOFF_GAME, 'Playoff game'); ledger(away, CONFIG.PLAYOFF_GAME, 'Playoff game'); }
+  const winner = hs > as ? home : as > hs ? away : null, loser = winner === home ? away : winner === away ? home : null;
+  if (winner) ledger(winner, CONFIG.WIN_BONUS, 'Win bonus');
+  for (const [t, pts, opp] of [[home, hs, as], [away, as, hs]]) {
+    const tds = t.abbr === S.user && userTDs != null ? userTDs : Math.floor(pts / 7);
+    if (tds > 0) ledger(t, m2(tds * CONFIG.TD_BONUS), `TD bonuses (${tds})`);
+    // fan hype
+    const won = pts > opp, lost = pts < opp;
+    let dh = 0;
+    if (t.fans === 'Loyal') dh = won ? 0.02 : lost ? -0.02 : 0;
+    if (t.fans === 'Fair-weather') dh = won ? 0.06 : lost ? -0.06 : 0;
+    if (t.fans === 'Demanding') dh = won ? 0.02 : lost ? -0.06 : 0;
+    if (t.fans === 'Rowdy') dh = won ? 0.04 : lost ? -0.04 : 0;
+    if (pts - opp >= 21) dh += 0.03;
+    t.fanHype = m2(clamp(t.fanHype + dh, 0.5, 1.5));
+    for (const p of teamPlayers(t)) p.morale = clamp(p.morale + (won ? 3 : lost ? -3 : 0), 0, 100);
+    // injuries
+    const medMult = [1, 0.8, 0.65, 0.5][t.facilities.med];
+    for (const p of starterList(t)) {
+      if (p.traits.includes('Iron Man')) continue;
+      const ch = CONFIG.INJURY_CHANCE * medMult * (p.traits.includes('Glass') ? 2 : 1);
+      if (chance(ch)) {
+        p.injury = weighted(CONFIG.INJURY_WEEKS) + 1;           // +1: decremented at week end
+        if (t.facilities.med >= 2) p.injury = Math.max(1, p.injury - 1);
+        if (t.abbr === S.user || p.ovr >= 80) addNews(`${t.abbr} ${p.pos} ${playerName(p, true)} injured (${p.injury - 1 || 1} wk).`);
+      }
+    }
+  }
+  // Diva morale
+  for (const t of [home, away]) { const st = new Set(starterList(t).map(p => p.id)); for (const p of teamPlayers(t)) if (p.traits.includes('Diva') && !st.has(p.id)) p.morale = clamp(p.morale - 10, 0, 100); }
+  if (winner && (winner.abbr === S.user || loser.abbr === S.user || Math.abs(hs - as) >= 24))
+    addNews(`${winner.city} ${Math.max(hs, as)}, ${loser.city} ${Math.min(hs, as)}${isPlayoff ? ' (playoffs)' : ''}.`);
+}
+function starterList(t) { const st = starters(t); return POS.flatMap(pos => st[pos]); }
+// Sim everything left in the current week, then advance. If userResult provided, it's the user's played game.
+function advanceWeek(userResult) {
+  const isPlayoff = S.phase === 'PLAYOFFS';
+  for (const g of currentGames()) {
+    if (g.played) continue;
+    if (userResult && (g.home === S.user || g.away === S.user)) finishGame(g, userResult.hs, userResult.as, isPlayoff, userResult.userTDs);
+    else { const r = simGame(g, isPlayoff); finishGame(g, r.hs, r.as, isPlayoff); }
+  }
+  weekEnd();
+  if (S.phase === 'REGULAR') {
+    if (S.week >= CONFIG.WEEKS) startPlayoffs(); else S.week++;
+  } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
+  S.lastPlayed = Date.now();
+}
+function weekEnd() {
+  for (const t of Object.values(S.teams)) {
+    ledger(t, CONFIG.TV, 'TV revenue');
+    ledger(t, -CONFIG.OPERATING, 'Operating costs (travel, staff, stadium)');
+    for (const slot of ['oc', 'dc']) { const c = S.coaches[t[slot]]; if (c && S.phase === 'REGULAR') ledger(t, -m2(c.salary / CONFIG.WEEKS), `${c.role} salary (${c.lastName})`); }
+    t.sp = Math.min(CONFIG.SP_MAX, t.sp + CONFIG.SP_WEEKLY + [0, 4, 8, 12][t.facilities.scout]);
+    for (const p of teamPlayers(t)) if (p.injury > 0) p.injury--;
+    if (S.phase === 'REGULAR' && S.week % 4 === 0) {
+      for (const p of starterList(t)) if (p.age <= 25) { growPlayer(p, 1); }
+    }
+    if (t.abbr !== S.user) cpuManage(t, false);
+    else refreshDepth(t);
+    t.owner = clamp(Math.round(50 + 4 * (t.rec.w - t.rec.l) + (t.cash > 0 ? 5 : -15) + (t.fanHype - 1) * 30), 0, 100);
+  }
+}
+function growPlayer(p, pts) {
+  const keys = Object.keys(WEIGHTS[p.pos]);
+  for (let i = 0; i < Math.abs(pts); i++) {
+    const k = chance(0.6) ? weighted(keys.map(x => [x, WEIGHTS[p.pos][x]])) : pick(RAT);
+    if (pts > 0 && (k === 'SPD' || k === 'ACC') && p.age > 27) continue;
+    p.ratings[k] = clamp(p.ratings[k] + Math.sign(pts) * 1, 25, 99);
+  }
+  const before = p.ovr; recalcOvr(p);
+  if (pts > 0 && p.ovr > Math.max(p.potential, before)) { p.potential = p.ovr; }
+}
+/* ---------- Standings & playoffs ---------- */
+function standings(div) {
+  const teams = Object.values(S.teams).filter(t => !div || t.div === div);
+  return teams.sort((a, b) => cmpTeams(a, b));
+}
+function winPct(t) { const g = t.rec.w + t.rec.l + t.rec.t; return g ? (t.rec.w + 0.5 * t.rec.t) / g : 0; }
+function cmpTeams(a, b) {
+  const d = winPct(b) - winPct(a); if (Math.abs(d) > 1e-9) return d;
+  const h2h = S.results.filter(r => r.season === S.season && ((r.home === a.abbr && r.away === b.abbr) || (r.home === b.abbr && r.away === a.abbr)));
+  let aw = 0, bw = 0; for (const r of h2h) { const aS = r.home === a.abbr ? r.hs : r.as, bS = r.home === b.abbr ? r.hs : r.as; if (aS > bS) aw++; else if (bS > aS) bw++; }
+  if (aw !== bw) return bw - aw;
+  const pd = (b.rec.pf - b.rec.pa) - (a.rec.pf - a.rec.pa); if (pd) return pd;
+  if (b.rec.pf !== a.rec.pf) return b.rec.pf - a.rec.pf;
+  return a.abbr < b.abbr ? -1 : 1;                                              // deterministic "coin flip"
+}
+function seeds() {
+  const east = standings('East')[0], west = standings('West')[0];
+  const divWinners = [east, west].sort(cmpTeams);
+  const rest = standings().filter(t => t !== east && t !== west);
+  return [...divWinners, rest[0], rest[1]];
+}
+function startPlayoffs() {
+  const sd = seeds();
+  S.phase = 'PLAYOFFS';
+  S.playoffs = { seeds: sd.map(t => t.abbr), round: 0, rounds: [[
+    { home: sd[0].abbr, away: sd[3].abbr, week: 15, played: false, hs: 0, as: 0, label: 'Semifinal' },
+    { home: sd[1].abbr, away: sd[2].abbr, week: 15, played: false, hs: 0, as: 0, label: 'Semifinal' }]] };
+  for (const t of Object.values(S.teams)) t.lastPlayoff = sd.includes(t);
+  addNews(`Playoffs set: ${sd.map((t, i) => (i + 1) + '. ' + t.abbr).join(', ')}.`);
+}
+function advancePlayoffs() {
+  const P = S.playoffs, games = P.rounds[P.round];
+  const winners = games.map(g => g.hs > g.as ? g.home : g.away);
+  if (P.round === 0) {
+    const [a, b] = winners.sort((x, y) => P.seeds.indexOf(x) - P.seeds.indexOf(y));
+    P.rounds.push([{ home: a, away: b, week: 16, played: false, hs: 0, as: 0, label: 'Continental Cup' }]);
+    P.round = 1;
+    addNews(`The Continental Cup: ${S.teams[a].city} vs ${S.teams[b].city}!`);
+  } else {
+    const g = games[0], champ = winners[0], runner = champ === g.home ? g.away : g.home;
+    ledger(S.teams[champ], CONFIG.CUP_WIN, 'Continental Cup champions!');
+    S.teams[champ].cups.push(S.season);
+    P.champion = champ; P.runnerUp = runner;
+    S.history.champions.push({ season: S.season, champ, runner, score: `${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}` });
+    addNews(`🏆 ${S.teams[champ].city} ${S.teams[champ].name} win the Continental Cup!`);
+    startOffseason();
+  }
+}
+
+/* =====================================================================
+   16/18. OFFSEASON: awards, retirements, progression, contracts, draft, FA
+   ===================================================================== */
+function computeAwards() {
+  const all = Object.values(S.players).filter(p => p.teamId);
+  const st = p => p.stats.season;
+  const offScore = p => st(p).passYds * 0.04 + st(p).passTD * 4 - st(p).int * 2 + st(p).rushYds * 0.1 + st(p).rushTD * 6 + st(p).recYds * 0.1 + st(p).recTD * 6;
+  const defScore = p => st(p).tkl + st(p).sacks * 4 + st(p).defInt * 5;
+  const best = (arr, f) => arr.slice().sort((a, b) => f(b) - f(a))[0];
+  const winBoost = p => offScore(p) * (0.8 + winPct(S.teams[p.teamId]) * 0.4);
+  const mvp = best(all, winBoost), opoy = best(all.filter(p => p !== mvp), offScore);
+  const dpoy = best(all.filter(p => DEF_POS.includes(p.pos)), defScore);
+  const roy = best(all.filter(p => p.yearsPro === 0), p => offScore(p) + defScore(p) * 2);
+  const coaches = Object.values(S.coaches).filter(c => c.teamId);
+  const coy = best(coaches, c => winPct(S.teams[c.teamId]) * 100 + c.rating / 10);
+  const allPro = {};
+  for (const pos of POS) allPro[pos] = all.filter(p => p.pos === pos).sort((a, b) => (offScore(b) + defScore(b) * 3 + b.ovr) - (offScore(a) + defScore(a) * 3 + a.ovr)).slice(0, CONFIG.STARTERS[pos]).map(p => desc(p));
+  function desc(p) { return p ? `${playerName(p)} (${p.pos}, ${p.teamId})` : '—'; }
+  const aw = { season: S.season, MVP: desc(mvp), OPOY: desc(opoy), DPOY: desc(dpoy), ROY: desc(roy), COY: coy ? `${coy.firstName} ${coy.lastName} (${coy.role}, ${coy.teamId})` : '—', allPro };
+  S.history.awards.push(aw);
+  return aw;
+}
+function startOffseason() {
+  S.lastAwards = computeAwards();
+  S.phase = 'AWARDS';
+}
+// Run the bulk offseason processing (called when the user leaves the awards screen)
+function runOffseasonProcessing() {
+  const report = { retired: [], progressed: [], expiring: [] };
+  // retirements
+  for (const p of Object.values(S.players)) {
+    if (p.prospect) continue;
+    let ch = 0;
+    if (p.age >= 33) ch = 0.25 + 0.10 * (p.age - 33);
+    if (p.ovr < 55 && p.yearsPro >= 6) ch = Math.max(ch, 0.30);
+    if (!p.teamId && p.age >= 31) ch = Math.max(ch, 0.4);
+    if (chance(ch)) {
+      if (p.teamId === S.user || p.ovr >= 80) report.retired.push(`${playerName(p)} (${p.pos}, ${p.teamId || 'FA'})`);
+      if (p.teamId) { const t = S.teams[p.teamId]; t.roster = t.roster.filter(x => x !== p.id); }
+      NAMESET.delete(p.firstName + ' ' + p.lastName);
+      delete S.players[p.id];
+    }
+  }
+  // progression & aging
+  for (const p of Object.values(S.players)) {
+    const t = p.teamId ? S.teams[p.teamId] : null;
+    let pts = p.age <= 23 ? ri(4, 8) : p.age <= 26 ? ri(2, 5) : p.age <= 29 ? ri(-1, 2) : p.age <= 31 ? ri(-3, 0) : ri(-6, -2);
+    if (t) {
+      pts += t.facilities.train;
+      const c = S.coaches[OFF_POS.includes(p.pos) ? t.oc : t.dc];
+      if (c && c.trait === 'Mentor' && p.age <= 24) pts += 1;
+    }
+    if (p.traits.includes('Gym Rat')) pts += 1;
+    if (pts > 0 && p.ovr >= p.potential) pts = Math.min(pts, 1);
+    const before = p.ovr;
+    // points are rating points; ~1.5 rating points per OVR in weighted keys
+    growPlayer(p, Math.round(pts * 1.5));
+    if (p.age >= 30) for (const k of ['SPD', 'ACC']) p.ratings[k] = clamp(p.ratings[k] - ri(1, 3), 25, 99);
+    recalcOvr(p);
+    if (p.teamId === S.user && Math.abs(p.ovr - before) >= 3) report.progressed.push(`${playerName(p, true)} ${before} → ${p.ovr}`);
+    p.age++; p.yearsPro++;
+    p.stats.season = emptyStats(); p.injury = 0; p.offers = 0; p.spurned = 0;
+    p.morale = Math.round((p.morale + 70) / 2);
+  }
+  // contracts
+  for (const t of Object.values(S.teams)) {
+    t.deadCap.shift(); t.deadCap.push(0);
+    for (const p of teamPlayers(t)) {
+      p.contract.yearsLeft--;
+      if (p.contract.yearsLeft <= 0) {
+        p.expiring = true;
+        p.resignAsk = m05(marketValue(p) * (p.morale >= 70 ? 1.05 : p.morale < 50 ? 1.20 : 1.10));
+        if (t.abbr === S.user) report.expiring.push(p.id);
+      }
+    }
+    // coaches
+    for (const slot of ['oc', 'dc']) {
+      const c = S.coaches[t[slot]]; if (!c) continue;
+      c.record.w += t.rec.w; c.record.l += t.rec.l;
+      c.yearsLeft--; c.age++;
+      if (c.yearsLeft <= 0) {
+        if (t.abbr !== S.user && c.rating >= 65 && chance(0.6)) c.yearsLeft = ri(1, 3);
+        else { if (t.abbr === S.user) addNews(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract expired.`); t[slot] = null; delete S.coaches[c.id]; }
+      }
+    }
+    // prestige
+    t.lastWins = t.rec.w; t.lastPD = t.rec.pf - t.rec.pa;
+    t.prestige = clamp(50 + 5 * (t.rec.w - 7) + (t.lastPlayoff ? 10 : 0) + (t.cups.some(s => s >= S.season - 1) ? 15 : 0), 0, 100);
+  }
+  // CPU coordinator turnover: bottom-2 finish & bottom-3 side
+  const order = standings();
+  const bottom2 = order.slice(-2);
+  const offRank = Object.values(S.teams).map(t => [t, teamRatings(t)]);
+  for (const t of bottom2) {
+    if (t.abbr === S.user) continue;
+    const r = offRank.find(x => x[0] === t)[1];
+    const offR = offRank.filter(x => x[1].offense > r.offense).length, defR = offRank.filter(x => x[1].defense > r.defense).length;
+    if (offR >= 5 && t.oc) { const c = S.coaches[t.oc]; t.oc = null; delete S.coaches[c.id]; }
+    if (defR >= 5 && t.dc) { const c = S.coaches[t.dc]; t.dc = null; delete S.coaches[c.id]; }
+  }
+  refreshCoachMarket(true);
+  // season end finance check
+  const ut = S.teams[S.user];
+  S.fired = ut.cash < CONFIG.FIRED_CASH;
+  // cap growth
+  S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
+  // free agents' asking prices refresh
+  for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+  S.offseasonReport = report;
+  S.phase = 'RESIGN';
+  return report;
+}
+// User finished re-signing: CPU teams handle theirs, expiring become FAs, then draft
+function finishResign() {
+  for (const t of Object.values(S.teams)) {
+    for (const p of teamPlayers(t)) {
+      if (!p.expiring) continue;
+      if (t.abbr !== S.user) {
+        const st = starters(t); const isStarter = POS.some(pos => st[pos].includes(p));
+        if (isStarter && p.ovr >= 70 && capSpace(t) + p.contract.salary - p.resignAsk > 0 && p.morale >= 30) {
+          p.contract = { salary: p.resignAsk, yearsLeft: ri(1, 4), signingBonus: 0 }; p.expiring = false; continue;
+        }
+      }
+      // becomes free agent (no dead cap for expired deals)
+      t.roster = t.roster.filter(x => x !== p.id);
+      p.teamId = null; p.expiring = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+      for (const pos in t.depth) t.depth[pos] = t.depth[pos].filter(x => x !== p.id);
+    }
+    refreshDepth(t);
+  }
+  for (const t of Object.values(S.teams)) {
+    for (const slot of ['oc', 'dc']) if (!t[slot] && t.abbr !== S.user) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+    t.rec = { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 };
+  }
+  startDraft();
+}
+function cpuHireCoach(t, role) {
+  const cands = S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role && c.asking <= Math.max(1.0, t.cash * 0.25)).sort((a, b) => b.rating - a.rating);
+  const c = cands[0] || S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => a.asking - b.asking)[0];
+  if (!c) return;
+  c.teamId = t.abbr; c.salary = c.asking; c.yearsLeft = ri(2, 4); t[role === 'OC' ? 'oc' : 'dc'] = c.id;
+  S.coachMarket = S.coachMarket.filter(x => x !== c.id);
+  refreshCoachMarket(false);
+}
+function genDraftClass() {
+  for (const p of Object.values(S.players)) if (p.prospect) { NAMESET.delete(p.firstName + ' ' + p.lastName); delete S.players[p.id]; }
+  for (let i = 0; i < CONFIG.PROSPECTS; i++) {
+    const pos = weighted(POS.map(p => [p, CONFIG.ROSTER_REQ[p]]));
+    const potential = weighted([[ri(85, 95), 5], [ri(75, 84), 20], [ri(62, 74), 45], [ri(45, 61), 30]]);
+    const cur = clamp(potential - ri(8, 22), 35, 90);
+    const p = genPlayer(pos, cur, ri(21, 23), { potential, prospect: true, yearsPro: 0 });
+    p.potential = Math.max(p.potential, p.ovr);
+    p.contract = { salary: CONFIG.ROOKIE_BOTTOM, yearsLeft: 0, signingBonus: 0 };
+  }
+}
+function startDraft() {
+  genDraftClass();
+  const t = S.teams[S.user]; t.sp = Math.min(CONFIG.SP_MAX, t.sp + CONFIG.SP_OFFSEASON);
+  for (const o of Object.values(S.teams)) if (o !== t) o.sp = Math.min(CONFIG.SP_MAX, o.sp + CONFIG.SP_OFFSEASON);
+  // order: reverse standings; champion last, runner-up 7th
+  const P = S.playoffs || {};
+  let order = Object.values(S.teams).sort((a, b) => a.lastWins - b.lastWins || a.lastPD - b.lastPD).map(x => x.abbr).filter(a => a !== P.champion && a !== P.runnerUp);
+  if (P.runnerUp) order.push(P.runnerUp);
+  if (P.champion) order.push(P.champion);
+  const picks = [];
+  for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * 8 + i + 1, round: r + 1, team: abbr, player: null }));
+  S.draft = { picks, cur: 0, board: [] };
+  S.phase = 'DRAFT';
+  addNews(`Season ${S.season} draft is open. ${S.teams[order[0]].city} picks first.`);
+}
+function rookieSalary(no) { return m05(CONFIG.ROOKIE_TOP - (CONFIG.ROOKIE_TOP - CONFIG.ROOKIE_BOTTOM) * (no - 1) / (CONFIG.DRAFT_ROUNDS * 8 - 1)); }
+function draftPick(playerId) {
+  const D = S.draft, pk = D.picks[D.cur];
+  const p = S.players[playerId]; const t = S.teams[pk.team];
+  signPlayer(t, p, rookieSalary(pk.no), 3, 0, false);
+  p.yearsPro = 0; p.prospect = false; p.drafted = { season: S.season, no: pk.no, team: t.abbr };
+  pk.player = playerId;
+  if (chance(0.10)) p.potential = Math.max(p.ovr, p.potential - ri(10, 15));     // silent bust
+  D.cur++;
+  D.board = D.board.filter(id => id !== playerId);
+  if (t.abbr === S.user || pk.no <= 3) addNews(`Pick ${pk.no}: ${t.abbr} selects ${p.pos} ${playerName(p)} (${p.college}).`);
+  return p;
+}
+function cpuDraftChoice(t) {
+  const pool = Object.values(S.players).filter(p => p.prospect);
+  const counts = {}; for (const p of teamPlayers(t)) counts[p.pos] = (counts[p.pos] || 0) + 1;
+  const score = p => { const est = clamp(p.ovr + p.noise.ovr * 2, 25, 99), pot = clamp(p.potential + p.noise.pot * 2, 40, 99); return est * 0.6 + pot * 0.4 + ((counts[p.pos] || 0) < CONFIG.ROSTER_REQ[p.pos] ? 6 : 0); };
+  return pool.sort((a, b) => score(b) - score(a))[0];
+}
+function userDraftAuto() {
+  const D = S.draft;
+  const pool = Object.values(S.players).filter(p => p.prospect);
+  const fromBoard = D.board.map(id => S.players[id]).find(p => p && p.prospect);
+  return fromBoard || pool.sort((a, b) => scoutView(b).ovr[1] + (b.scout >= 2 ? 3 : 0) - scoutView(a).ovr[1] - (a.scout >= 2 ? 3 : 0))[0];
+}
+// Advance CPU picks until it's the user's turn or the draft ends. Returns true if draft over.
+function draftRunCPU() {
+  const D = S.draft;
+  while (D.cur < D.picks.length && D.picks[D.cur].team !== S.user) { const t = S.teams[D.picks[D.cur].team]; const p = cpuDraftChoice(t); if (!p) break; draftPick(p.id); }
+  if (D.cur >= D.picks.length) { endDraft(); return true; }
+  return false;
+}
+function endDraft() {
+  for (const p of Object.values(S.players)) if (p.prospect) { p.prospect = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
+  S.phase = 'FA'; S.faDay = 1;
+  addNews('Free agency is open! 5 days to build your roster.');
+}
+// CPU free agency bidding for one day
+function cpuFreeAgencyDay() {
+  for (const t of Object.values(S.teams)) {
+    if (t.abbr === S.user) continue;
+    cpuManage(t, true);
+  }
+}
+function cpuManage(t, faDay) {
+  // fill holes
+  const counts = () => { const c = {}; for (const p of teamPlayers(t)) c[p.pos] = (c[p.pos] || 0) + 1; return c; };
+  let c = counts();
+  for (const pos of POS) {
+    let guard = 0;
+    while ((c[pos] || 0) < CONFIG.ROSTER_REQ[pos] && guard++ < 4) {
+      const fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === pos && marketValue(p) <= capSpace(t)).sort((a, b) => b.ovr - a.ovr)[0];
+      const cheap = fa || Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === pos).sort((a, b) => marketValue(a) - marketValue(b))[0];
+      if (cheap) signPlayer(t, cheap, fa ? marketValue(cheap) : CONFIG.MIN_SALARY, ri(1, 3), 0);
+      else signPlayer(t, genPlayer(pos, ri(48, 58), ri(24, 30)), CONFIG.MIN_SALARY, 1, 0);
+      c = counts();
+    }
+  }
+  // one upgrade bid per FA day at biggest need
+  if (faDay && capSpace(t) > 3) {
+    const st = starters(t);
+    let worst = null;
+    for (const pos of POS) for (const p of st[pos]) if (!worst || p.ovr < worst.ovr) worst = p;
+    if (worst) {
+      const fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === worst.pos && p.ovr > worst.ovr + 2 && marketValue(p) <= capSpace(t) - 3).sort((a, b) => b.ovr - a.ovr)[0];
+      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); }
+    }
+  }
+  // trim roster
+  c = counts();
+  while (t.roster.length > CONFIG.ROSTER_MAX) {
+    const cut = teamPlayers(t).filter(p => (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort((a, b) => a.ovr - b.ovr)[0] || teamPlayers(t).sort((a, b) => a.ovr - b.ovr)[0];
+    releasePlayer(t, cut); c = counts();
+  }
+  // stay under the cap: cut lowest-value non-starters if over
+  let guard = 0;
+  while (capSpace(t) < (faDay ? 0 : 0) && guard++ < 10) {
+    const st = new Set(starterList(t).map(p => p.id));
+    const cut = teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort((a, b) => b.contract.salary - a.contract.salary)[0];
+    if (!cut) break; releasePlayer(t, cut); c = counts();
+  }
+  for (const slot of ['oc', 'dc']) if (!t[slot]) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+  // reach the cap floor by restructuring starters' deals upward (avoids the league penalty)
+  const floor = S.cap * CONFIG.CAP_FLOOR_PCT;
+  if (!faDay && capHit(t) < floor) {
+    const st = starterList(t), add = (floor - capHit(t)) / Math.max(1, st.length) + 0.05;
+    for (const p of st) p.contract.salary = Math.min(m05(S.cap * CONFIG.MAX_SALARY_PCT), m05(p.contract.salary + add));
+  }
+  autoDepth(t);
+}
+function advanceFADay() {
+  cpuFreeAgencyDay();
+  for (const p of Object.values(S.players)) if (!p.teamId) p.offers = 0;
+  S.faDay++;
+  if (S.faDay > CONFIG.FA_DAYS) startPreseason();
+}
+function startPreseason() {
+  S.phase = 'PRESEASON'; S.faDay = 0;
+  for (const t of Object.values(S.teams)) if (t.abbr !== S.user) cpuManage(t, false);
+  const fas = Object.values(S.players).filter(p => !p.teamId && !p.prospect).sort((a, b) => b.ovr - a.ovr);
+  for (const p of fas.slice(CONFIG.FA_POOL_MAX)) { NAMESET.delete(p.firstName + ' ' + p.lastName); delete S.players[p.id]; }
+  for (const p of Object.values(S.players)) if (!p.teamId) { p.offers = 0; }
+  addNews(`Preseason ${S.season + 1}. Set your depth chart and staff.`);
+  S.season++; S.week = 1;
+  S.schedule = makeSchedule(Object.keys(S.teams)); S.playoffs = null;
+  for (const p of Object.values(S.players)) p.stats.season = emptyStats();
+}
+// Validate the user's roster before kickoff of the regular season / any game
+function rosterIssues(t) {
+  const issues = [], c = {};
+  for (const p of teamPlayers(t)) c[p.pos] = (c[p.pos] || 0) + 1;
+  for (const pos of POS) if ((c[pos] || 0) < CONFIG.STARTERS[pos]) issues.push(`Need at least ${CONFIG.STARTERS[pos]} ${pos} (have ${c[pos] || 0}).`);
+  if (t.roster.length > CONFIG.ROSTER_MAX) issues.push(`Roster has ${t.roster.length} players; max is ${CONFIG.ROSTER_MAX}.`);
+  if (capSpace(t) < 0) issues.push(`Over the salary cap by ${fmtM(-capSpace(t))}.`);
+  return issues;
+}
+// Soft warnings shown on the hub (the game can still be played)
+function depthWarnings(t) {
+  const w = [], ps = teamPlayers(t);
+  for (const pos of POS) {
+    const all = ps.filter(p => p.pos === pos), healthy = all.filter(p => p.injury <= 0);
+    if (healthy.length < CONFIG.STARTERS[pos]) w.push(`No healthy ${pos}${CONFIG.STARTERS[pos] > 1 ? ' depth' : ''}: someone out of position will start there.`);
+    else if (all.length < CONFIG.ROSTER_REQ[pos]) w.push(`Thin at ${pos}: ${all.length} of ${CONFIG.ROSTER_REQ[pos]} recommended.`);
+  }
+  if (capHit(t) < S.cap * CONFIG.CAP_FLOOR_PCT && ['PRESEASON', 'FA', 'RESIGN', 'DRAFT'].includes(S.phase)) w.push(`Below the cap floor by ${fmtM(S.cap * CONFIG.CAP_FLOOR_PCT - capHit(t))}. The league charges that in cash at kickoff.`);
+  return w;
+}
+// Sign the best affordable free agents at positions below the recommended count
+function autoFillRoster(t) {
+  const signed = [];
+  for (const pos of POS) {
+    let guard = 0;
+    while (teamPlayers(t).filter(p => p.pos === pos).length < CONFIG.ROSTER_REQ[pos] && t.roster.length < CONFIG.ROSTER_MAX && guard++ < 4) {
+      let fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === pos && marketValue(p) <= capSpace(t)).sort((a, b) => b.ovr - a.ovr)[0];
+      if (!fa && capSpace(t) >= CONFIG.MIN_SALARY) { fa = genPlayer(pos, ri(48, 56), ri(24, 30)); fa.contract = { salary: CONFIG.MIN_SALARY, yearsLeft: 0, signingBonus: 0 }; }
+      if (!fa) break;
+      signPlayer(t, fa, Math.min(marketValue(fa), Math.max(CONFIG.MIN_SALARY, capSpace(t))), 1, 0); signed.push(`${pos} ${playerName(fa, true)} (${fmtM(fa.contract.salary)})`);
+    }
+  }
+  if (signed.length) addNews(`${t.city} filled out the roster: ${signed.join(', ')}.`);
+  return signed;
+}
+// Raise starters' salaries just enough to reach the cap floor (no cash cost)
+function restructureToFloor(t) {
+  const need = S.cap * CONFIG.CAP_FLOOR_PCT - capHit(t); if (need <= 0) return 0;
+  const st = starterList(t), add = need / Math.max(1, st.length) + 0.05;
+  for (const p of st) p.contract.salary = Math.min(m05(S.cap * CONFIG.MAX_SALARY_PCT), m05(p.contract.salary + add));
+  return m2(need);
+}
+/* =====================================================================
+   FRONT OFFICE ALERTS — crucial things the player might miss.
+   Each alert has a key; it is shown once per key (keys include the
+   season/week when a problem should be repeated while it lasts).
+   ===================================================================== */
+function collectAlerts() {
+  const t = S.teams[S.user], out = [], seen = S.alertsSeen = S.alertsSeen || {};
+  const yr = S.season, wk = S.phase === 'REGULAR' ? S.week : S.phase === 'PLAYOFFS' ? 15 : 0;
+  const add = (key, level, title, text, action) => { if (!seen[key]) out.push({ key, level, title, text, action }); };
+  const ps = teamPlayers(t);
+  const stIds = new Set(starterList(t).map(p => p.id));
+  const name = p => `${p.pos} ${playerName(p, true)}`;
+  const inSeason = S.phase === 'REGULAR' || S.phase === 'PLAYOFFS' || S.phase === 'PRESEASON';
+  // --- contracts ending after this season (players and coordinators)
+  if (inSeason) {
+    const exp = ps.filter(p => p.contract.yearsLeft === 1).sort((a, b) => b.ovr - a.ovr);
+    const coaches = ['oc', 'dc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
+    const stage = S.phase === 'PRESEASON' || wk <= 2 ? 'early' : wk >= CONFIG.WEEKS - 3 && wk <= CONFIG.WEEKS ? 'late' : null;
+    if (stage && (exp.length || coaches.length)) {
+      const keyP = exp.filter(p => stIds.has(p.id) || p.ovr >= 70);
+      const lines = [...coaches.map(c => `${c.role} ${c.firstName[0]}. ${c.lastName} (${c.rating})`), ...keyP.slice(0, 6).map(p => `${name(p)} (${p.ovr}${stIds.has(p.id) ? ', starter' : ''})`)];
+      const more = exp.length - keyP.slice(0, 6).length;
+      add(`exp-${yr}-${stage}`, coaches.length || keyP.some(p => stIds.has(p.id)) ? 'warn' : 'info',
+        stage === 'early' ? 'Contracts ending after this season' : `Contracts expire in ${CONFIG.WEEKS - wk + 1} week${CONFIG.WEEKS - wk + 1 === 1 ? '' : 's'}`,
+        `${lines.join(', ')}${more > 0 ? ` and ${more} more` : ''}. You can re-sign players when the offseason starts.${coaches.length ? ' Coordinators whose deals end leave unless you hire a replacement.' : ''}`,
+        { label: 'View roster', go: "UI.go('roster','list');UI.sort={key:'salary',dir:-1};UI.render()" });
+    }
+  }
+  // --- coordinator vacancies
+  for (const [k, role] of [['oc', 'OC'], ['dc', 'DC']]) if (!t[k]) add(`vac-${k}-${yr}-${wk}-${S.phase}`, 'critical', `No ${role} on staff`, `You need a ${role === 'OC' ? 'offensive' : 'defensive'} coordinator. If you don't hire one, the cheapest candidate is hired for you at kickoff.`, { label: 'Hire a coach', go: "UI.go('market','coaches')" });
+  // --- injuries and returns
+  for (const p of ps) {
+    if (p.injury > 0 && !p.injAlerted) { p.injAlerted = true; add(`inj-${p.id}-${yr}-${wk}`, stIds.has(p.id) || p.ovr >= 70 ? 'warn' : 'info', `${name(p)} is injured`, `Out about ${Math.max(1, p.injury - 1)} week${p.injury - 1 > 1 ? 's' : ''}. ${CONFIG.STARTERS[p.pos] ? 'His backup starts in his place.' : ''}`, { label: 'Depth chart', go: "UI.go('roster','depth')" }); }
+    if (p.injury <= 0 && p.injAlerted) { p.injAlerted = false; add(`back-${p.id}-${yr}-${wk}`, 'info', `${name(p)} is healthy again`, 'Check that he is back in your starting lineup.', { label: 'Depth chart', go: "UI.go('roster','depth')" }); }
+  }
+  // --- nobody healthy at a position
+  for (const pos of POS) {
+    const healthy = ps.filter(p => p.pos === pos && p.injury <= 0).length;
+    if (healthy < CONFIG.STARTERS[pos]) add(`hole-${pos}-${yr}-${wk}-${S.phase}`, 'critical', `No healthy ${pos} to start`, `Someone from another position will play ${pos} until you sign one.`, { label: 'Find a ' + pos, go: `UI.scoutPos='${pos}';UI.go('market','fa')` });
+  }
+  // --- roster size
+  if (t.roster.length > CONFIG.ROSTER_MAX) add(`big-${yr}-${S.phase}-${S.faDay}`, 'critical', 'Roster is over the limit', `You have ${t.roster.length} players. Release ${t.roster.length - CONFIG.ROSTER_MAX} before the season starts.`, { label: 'View roster', go: "UI.go('roster','list')" });
+  // --- money
+  if (capSpace(t) < 0) add(`cap-${yr}-${wk}-${S.phase}`, 'critical', 'Over the salary cap', `You're ${fmtM(-capSpace(t))} over. You can't start the season until you get under it.`, { label: 'View roster', go: "UI.go('roster','list');UI.sort={key:'salary',dir:-1};UI.render()" });
+  if (t.cash < 0) add(`cash-${yr}-${Math.floor(wk / 4)}-${S.phase}`, t.cash < CONFIG.FIRED_CASH + 5 ? 'critical' : 'warn', 'Team funds are negative', `You have ${fmtM(t.cash)}. You can't sign anyone or hire coaches until funds are positive, and the owner fires you if they are below ${fmtM(CONFIG.FIRED_CASH)} at season's end.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
+  if (S.phase === 'REGULAR' && wk >= 8 && t.cash > CONFIG.FIRED_CASH) {
+    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const proj = t.cash + (CONFIG.WEEKS - wk + 1) * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
+    if (proj < CONFIG.FIRED_CASH) add(`proj-${yr}`, 'critical', "You're on track to be fired", `Team funds are projected to end the season around ${fmtM(proj)}, below the ${fmtM(CONFIG.FIRED_CASH)} limit. Win home games to raise fan hype, or cut costs.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
+  }
+  if (S.phase === 'PRESEASON' && capHit(t) < S.cap * CONFIG.CAP_FLOOR_PCT) add(`floor-${yr}`, 'warn', 'Below the salary floor', `You're ${fmtM(S.cap * CONFIG.CAP_FLOOR_PCT - capHit(t))} under the floor. The league takes that from your funds at kickoff unless you sign players or restructure.`, { label: 'Fix it', go: "UI.go('home')" });
+  // --- owner and morale
+  if (t.owner < 35 && wk >= 3) add(`owner-${yr}-${t.owner < 20 ? 'hot' : 'low'}`, t.owner < 20 ? 'critical' : 'warn', t.owner < 20 ? 'The owner is losing patience' : 'Owner confidence is low', `Confidence is ${t.owner}/100. It rises with wins, positive funds and fan hype.`, null);
+  for (const p of ps) if (p.morale < 30 && (stIds.has(p.id) || p.ovr >= 72)) add(`mood-${p.id}-${yr}`, 'warn', `${name(p)} is unhappy`, `Morale ${p.morale}/100. Unhappy players play worse (−3 to ratings) and are harder to re-sign.${p.traits.includes('Diva') ? ' He wants to start.' : ''}`, { label: 'View player', go: `UI.playerCard('${p.id}')` });
+  // --- scouting points capped
+  if (t.sp >= CONFIG.SP_MAX && S.phase !== 'PLAYOFFS') add(`sp-${yr}-${S.phase === 'REGULAR' ? Math.floor(wk / 5) : S.phase}`, 'info', 'Scout Points are maxed out', `You have ${t.sp} SP, the most you can bank. Points earned from now on are wasted until you spend some.`, { label: 'Scout', go: "UI.go('scout')" });
+  // --- offseason milestones
+  if (S.phase === 'RESIGN') { const n = ps.filter(p => p.expiring).length; if (n) add(`resign-${yr}`, 'warn', `${n} contract${n > 1 ? 's' : ''} just expired`, 'Re-sign the players you want to keep now. Anyone left unsigned becomes a free agent when you go to the draft.', { label: 'Re-sign players', go: "UI.go('market','resign')" }); }
+  if (S.phase === 'FA' && S.faDay === CONFIG.FA_DAYS) add(`falast-${yr}`, 'info', 'Last day of free agency', 'Other teams sign the best remaining players when the day ends.', { label: 'Free agents', go: "UI.go('market','fa')" });
+  const order = { critical: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => order[a.level] - order[b.level]);
+}
+function markAlertsSeen(list) {
+  S.alertsSeen = S.alertsSeen || {}; S.alertLog = S.alertLog || [];
+  for (const a of list) { S.alertsSeen[a.key] = 1; S.alertLog.unshift({ season: S.season, week: S.week, phase: S.phase, level: a.level, title: a.title, text: a.text }); }
+  S.alertLog.length = Math.min(S.alertLog.length, 40);
+  const keys = Object.keys(S.alertsSeen); if (keys.length > 600) for (const k of keys.slice(0, keys.length - 400)) delete S.alertsSeen[k];
+}
+function startRegularSeason() {
+  const t = S.teams[S.user];
+  const iss = rosterIssues(t); if (iss.length) return { ok: false, issues: iss };
+  for (const tm of Object.values(S.teams)) {
+    if (!tm.oc) cpuHireCoach(tm, 'OC'); if (!tm.dc) cpuHireCoach(tm, 'DC');
+    const floor = S.cap * CONFIG.CAP_FLOOR_PCT, spent = capHit(tm);
+    if (spent < floor) ledger(tm, -m2(floor - spent), 'Cap floor penalty');
+  }
+  S.phase = 'REGULAR'; S.week = 1;
+  addNews(`Week 1 of season ${S.season} is here!`);
+  return { ok: true };
+}
+
+/* =====================================================================
+   17. SAVE / LOAD
+   ===================================================================== */
+function saveGame(slot) {
+  try {
+    S.lastPlayed = Date.now();
+    localStorage.setItem(CONFIG.SAVE_PREFIX + slot, JSON.stringify({ version: CONFIG.VERSION, state: S }));
+    localStorage.setItem('cgl_last_slot', String(slot));
+    return true;
+  } catch (e) { return false; }
+}
+function migrate(obj) { if (!obj || typeof obj !== 'object') throw new Error('Not a save'); if (obj.version !== 2) throw new Error('Unknown save version'); return obj.state; }
+function validateState(st) {
+  const need = ['teams', 'players', 'coaches', 'schedule', 'season', 'phase', 'user', 'rng', 'cap'];
+  for (const k of need) if (!(k in st)) throw new Error('Save is missing ' + k);
+  if (!st.teams[st.user]) throw new Error('User team not found');
+  return true;
+}
+function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); }
+function loadGame(slot) {
+  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
+}
+function slotInfo(slot) {
+  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return null; const st = JSON.parse(raw).state; const t = st.teams[st.user]; return { abbr: st.user, team: t.city + ' ' + t.name, season: st.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: st.phase, last: st.lastPlayed }; } catch (e) { return null; }
+}
+function exportSave() { return JSON.stringify({ version: CONFIG.VERSION, state: S }); }
+function importSave(text) { const st = migrate(JSON.parse(text)); validateState(st); loadState(st); return true; }
+
+/* =====================================================================
+   Auto-play the whole season machine (debug / tests)
+   ===================================================================== */
+function autoSimSeason() {
+  let guard = 0;
+  while (guard++ < 400) {
+    if (S.phase === 'PRESEASON') { const t = S.teams[S.user]; cpuManage(t, false); const r = startRegularSeason(); if (!r.ok) { cpuManage(t, false); while (capSpace(t) < 0) { const cut = teamPlayers(t).sort((a, b) => b.contract.salary - a.contract.salary).find(p => teamPlayers(t).filter(x => x.pos === p.pos).length > CONFIG.STARTERS[p.pos]); if (!cut) break; releasePlayer(t, cut); } startRegularSeason(); } }
+    else if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') advanceWeek(null);
+    else if (S.phase === 'AWARDS') { runOffseasonProcessing(); }
+    else if (S.phase === 'RESIGN') { finishResign(); }
+    else if (S.phase === 'DRAFT') { while (!draftRunCPU()) { draftPick(userDraftAuto().id); } }
+    else if (S.phase === 'FA') { cpuManage(S.teams[S.user], true); advanceFADay(); if (S.phase === 'PRESEASON') return; }
+  }
+}
+if (typeof module !== 'undefined') module.exports = { marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };
