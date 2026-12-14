@@ -23,6 +23,8 @@ const GLYPHS = {
 const P2D = {};
 function path2d(key, str) { if (typeof Path2D === 'undefined') return null; return P2D[key] || (P2D[key] = new Path2D(str)); }
 function drawLogo(ctx, team, x, y, size, alpha = 1) {
+  const im = logoImage(team);
+  if (im) { ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(im, x - size / 2, y - size / 2, size, size); ctx.restore(); return; }
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 100, size / 100);
   const shape = path2d('s' + team.shape, SHAPES[team.shape]), glyph = path2d('g' + team.glyph, GLYPHS[team.glyph]);
   ctx.fillStyle = team.primary; ctx.fill(shape);
@@ -30,11 +32,6 @@ function drawLogo(ctx, team, x, y, size, alpha = 1) {
   ctx.save(); ctx.translate(50, 50); ctx.scale(0.86, 0.86); ctx.translate(-50, -50); ctx.lineWidth = 3; ctx.strokeStyle = team.accent; ctx.stroke(shape); ctx.restore();
   ctx.save(); ctx.translate(50, 50); ctx.scale(0.62, 0.62); ctx.translate(-50, -52); ctx.fillStyle = team.secondary; ctx.fill(glyph); ctx.restore();
   ctx.restore();
-}
-function logoSVG(team, size = 40) {
-  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="${team.name} logo"><path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/>` +
-    `<path d="${SHAPES[team.shape]}" fill="none" stroke="${team.accent}" stroke-width="3" transform="translate(50 50) scale(.86) translate(-50 -50)"/>` +
-    `<path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/></svg>`;
 }
 const WORD_CSS = {
   slab: "font-family:Rockwell,'Roboto Slab',Georgia,serif;font-weight:900;letter-spacing:.02em",
