@@ -128,14 +128,17 @@ function startKick(kind) {
   const sb = $('#snapBtn'); sb.textContent = 'KICK'; sb.hidden = false; $('#jukeBtn').hidden = true;
   UI.hint('');
 }
+const KICK_LAG = 0.05;   // seconds of touch-screen lag forgiven: the meter reads where it was when you tapped
 function kickTap() {
   const k = G.kick; if (!k || G.state !== 'KICK_AIM') return;
+  const now = performance.now(); if (k.lastTap && now - k.lastTap < 120) return; k.lastTap = now;
   AUDIO.init(); AUDIO.click(); vibrate(10);
-  if (k.stage === 'power') { k.stage = 'aim'; k.t = 0; return; }
-  if (k.stage === 'aim') launchKick();
+  const t = Math.max(0, k.t - KICK_LAG);
+  if (k.stage === 'power') { k.pow = tri(t, k.powPer); k.stage = 'aim'; k.t = 0; k.fx = 0.3; return; }
+  if (k.stage === 'aim') { k.acc = tri(t + k.aimPer / 4, k.aimPer) * 2 - 1; launchKick(); }
 }
 function kickAimStep(dt) {
-  const k = G.kick; k.t += dt;
+  const k = G.kick; k.t += dt; if (k.fx) k.fx = Math.max(0, k.fx - dt);
   if (k.stage === 'power') k.pow = tri(k.t, k.powPer);
   else if (k.stage === 'aim') k.acc = tri(k.t + k.aimPer / 4, k.aimPer) * 2 - 1;
 }
@@ -274,6 +277,7 @@ function drawKickMeter(ctx, W, H) {
   let y = py + 34; ctx.fillStyle = '#1E293B'; roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
   const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#22C55E'); g.addColorStop(0.7, '#FACC15'); g.addColorStop(1, '#EF4444');
   ctx.fillStyle = g; roundRect(ctx, bx, y, Math.max(14, bw * k.pow), 14, 7); ctx.fill();
+  if (k.fx) { ctx.globalAlpha = k.fx / 0.3; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; roundRect(ctx, bx - 2, y - 2, bw + 4, 18, 9); ctx.stroke(); ctx.globalAlpha = 1; }
   if (k.kind !== 'PUNT') { const nx = bx + bw * k.need; ctx.fillStyle = '#F8FAFC'; ctx.fillRect(nx - 1.5, y - 4, 3, 22); ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('needed', clamp(nx, bx + 20, bx + bw - 20), y + 26); }
   else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(k.max * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
   // aim bar

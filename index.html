@@ -144,7 +144,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #jukeBtn.spent{opacity:.45}#jukeBtn svg{position:absolute;inset:-6px;width:88px;height:88px;transform:rotate(-90deg);pointer-events:none}
 #jukeCount{position:absolute;top:-4px;right:-4px;background:#0F172A;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;display:flex;align-items:center;justify-content:center}
-#snapBtn{position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);width:120px;height:56px;border-radius:28px;border:3px solid #fff;background:var(--team-primary);color:var(--on-primary);font:italic 900 22px system-ui;animation:pulse 1s ease-in-out infinite}
+#snapBtn{touch-action:none;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);width:120px;height:56px;border-radius:28px;border:3px solid #fff;background:var(--team-primary);color:var(--on-primary);font:italic 900 22px system-ui;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{transform:translateX(-50%) scale(1.07)}}
 #gOverlay{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end}
 #gOverlay>*{pointer-events:auto}
@@ -3503,14 +3503,17 @@ function startKick(kind) {
   const sb = $('#snapBtn'); sb.textContent = 'KICK'; sb.hidden = false; $('#jukeBtn').hidden = true;
   UI.hint('');
 }
+const KICK_LAG = 0.05;   // seconds of touch-screen lag forgiven: the meter reads where it was when you tapped
 function kickTap() {
   const k = G.kick; if (!k || G.state !== 'KICK_AIM') return;
+  const now = performance.now(); if (k.lastTap && now - k.lastTap < 120) return; k.lastTap = now;
   AUDIO.init(); AUDIO.click(); vibrate(10);
-  if (k.stage === 'power') { k.stage = 'aim'; k.t = 0; return; }
-  if (k.stage === 'aim') launchKick();
+  const t = Math.max(0, k.t - KICK_LAG);
+  if (k.stage === 'power') { k.pow = tri(t, k.powPer); k.stage = 'aim'; k.t = 0; k.fx = 0.3; return; }
+  if (k.stage === 'aim') { k.acc = tri(t + k.aimPer / 4, k.aimPer) * 2 - 1; launchKick(); }
 }
 function kickAimStep(dt) {
-  const k = G.kick; k.t += dt;
+  const k = G.kick; k.t += dt; if (k.fx) k.fx = Math.max(0, k.fx - dt);
   if (k.stage === 'power') k.pow = tri(k.t, k.powPer);
   else if (k.stage === 'aim') k.acc = tri(k.t + k.aimPer / 4, k.aimPer) * 2 - 1;
 }
@@ -3649,6 +3652,7 @@ function drawKickMeter(ctx, W, H) {
   let y = py + 34; ctx.fillStyle = '#1E293B'; roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
   const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#22C55E'); g.addColorStop(0.7, '#FACC15'); g.addColorStop(1, '#EF4444');
   ctx.fillStyle = g; roundRect(ctx, bx, y, Math.max(14, bw * k.pow), 14, 7); ctx.fill();
+  if (k.fx) { ctx.globalAlpha = k.fx / 0.3; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; roundRect(ctx, bx - 2, y - 2, bw + 4, 18, 9); ctx.stroke(); ctx.globalAlpha = 1; }
   if (k.kind !== 'PUNT') { const nx = bx + bw * k.need; ctx.fillStyle = '#F8FAFC'; ctx.fillRect(nx - 1.5, y - 4, 3, 22); ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('needed', clamp(nx, bx + 20, bx + bw - 20), y + 26); }
   else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(k.max * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
   // aim bar
@@ -5391,7 +5395,10 @@ function boot() {
   try { AUDIO.muted = localStorage.getItem('cgl_muted') === '1'; UI.autoDef = localStorage.getItem('cgl_autodef') === '1'; } catch (e) {}
   VIEW.cv = $('#cv'); VIEW.ctx = VIEW.cv.getContext('2d');
   setupGameInput(VIEW.cv);
-  $('#snapBtn').addEventListener('click', () => { AUDIO.init(); snap(); });
+  // fire on finger-down (not on lift) so snaps and kick taps land the instant you touch
+  const sbtn = $('#snapBtn'); let sbAt = 0;
+  sbtn.addEventListener('pointerdown', ev => { ev.preventDefault(); sbAt = performance.now(); AUDIO.init(); snap(); });
+  sbtn.addEventListener('click', () => { if (performance.now() - sbAt < 700) return; AUDIO.init(); snap(); });
   const unlock = () => AUDIO.init(); document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!AUDIO.ctx) return; if (document.hidden) AUDIO.ctx.suspend(); else if (typeof VIEW !== 'undefined' && VIEW.running) AUDIO.ctx.resume(); });
   $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });

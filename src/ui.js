@@ -853,7 +853,10 @@ function boot() {
   try { AUDIO.muted = localStorage.getItem('cgl_muted') === '1'; UI.autoDef = localStorage.getItem('cgl_autodef') === '1'; } catch (e) {}
   VIEW.cv = $('#cv'); VIEW.ctx = VIEW.cv.getContext('2d');
   setupGameInput(VIEW.cv);
-  $('#snapBtn').addEventListener('click', () => { AUDIO.init(); snap(); });
+  // fire on finger-down (not on lift) so snaps and kick taps land the instant you touch
+  const sbtn = $('#snapBtn'); let sbAt = 0;
+  sbtn.addEventListener('pointerdown', ev => { ev.preventDefault(); sbAt = performance.now(); AUDIO.init(); snap(); });
+  sbtn.addEventListener('click', () => { if (performance.now() - sbAt < 700) return; AUDIO.init(); snap(); });
   const unlock = () => AUDIO.init(); document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!AUDIO.ctx) return; if (document.hidden) AUDIO.ctx.suspend(); else if (typeof VIEW !== 'undefined' && VIEW.running) AUDIO.ctx.resume(); });
   $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });
