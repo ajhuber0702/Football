@@ -6,6 +6,7 @@ js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "expansi
 js = js.replace("</script", "<\\/script")
 SPLASH = [(375,667,2),(390,844,3),(393,852,3),(414,896,2),(414,896,3),(428,926,3),(430,932,3),(375,812,3),(360,780,3)]
 pwa = "\n".join([
+  '<script>window.LOGO_IMG_BASE = "/logos/";</script>',
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">',
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',

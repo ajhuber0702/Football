@@ -175,7 +175,12 @@ function logoInner(team) {
   return art({ p: team.primary, s: team.secondary, a: team.accent, ink: LOGO_INK[team.abbr] || darkenHex(team.primary, 0.78) });
 }
 let LOGO_UID = 0;
+// The installed app ships painted logo images; the Claude-link version keeps the drawn badges
+const LOGO_FILE_TEAMS = 'IVF PCT MRS NRF CHL SLC BPG GCB RWR SHL HPK ASM TML CPP DMK EFP SBG MBB PRM TRS GHW BRI SVS KPM OHP RMO CVV WWC PCS LCL SMH IRR'.split(' ');
+const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' : null;
 function logoSVG(team, size = 40) {
+  const f = logoFile(team);
+  if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(team.name)} logo" loading="lazy" decoding="async" draggable="false">`;
   // ids inside each copy must be unique so clip paths don't collide on one page
   const n = ++LOGO_UID, inner = logoInner(team).replace(/id="(\w+)"/g, `id="$1${n}"`).replace(/url\(#(\w+)\)/g, `url(#$1${n})`);
   return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${team.name} logo">${inner}</svg>`;
@@ -186,6 +191,8 @@ function logoImage(team) {
   let im = LOGO_IMG[team.abbr];
   if (!im) {
     im = LOGO_IMG[team.abbr] = new Image();
+    const f = logoFile(team);
+    if (f) { im.src = f; return null; }
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">${logoInner(team)}</svg>`);
   }
   return im.complete && im.naturalWidth ? im : null;
