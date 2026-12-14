@@ -1,5 +1,5 @@
 /* Gridiron Franchise service worker: works offline, always tries for the newest game first. */
-const CACHE = 'gridiron-5929090055';
+const CACHE = 'gridiron-4cdd065cc0';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

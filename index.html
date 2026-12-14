@@ -1517,33 +1517,99 @@ function needsAlt(home, away) {
    AUDIO (Web Audio synth)
    ===================================================================== */
 const AUDIO = {
-  ctx: null, master: null, muted: false,
+  ctx: null, master: null, muted: false, crowd: null, crowdGain: null, crowdLevel: 0.05,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.6; this.master.connect(this.ctx.destination); } catch (e) { this.ctx = null; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with the iPhone ring switch on silent
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.9;
+      const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+      const make = this.ctx.createGain(); make.gain.value = 2.6;
+      this.master.connect(comp); comp.connect(make); make.connect(this.ctx.destination);
+      this.out = this.master;
+    } catch (e) { this.ctx = null; }
   },
-  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.6; },
-  env(g, t0, peak, dur) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); },
-  osc(type, f, dur, peak = 0.3, f2) {
-    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+  setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.9; },
+  env(g, t0, peak, dur, atk = 0.005) { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + atk); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); },
+  osc(type, f, dur, peak = 0.3, f2, delay = 0, dest) {
+    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    this.env(g, t, peak, dur); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05); return o;
+    this.env(g, t, peak, dur); o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + dur + 0.05); return o;
   },
-  noise(dur, type, freq, peak = 0.3, q = 1) {
-    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime, len = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
-    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = type === 'pink' ? last * 3.5 : w; }
+  _buf: {},
+  noiseBuf(kind, secs) {
+    const k = kind + secs; if (this._buf[k]) return this._buf[k];
+    const sr = this.ctx.sampleRate, len = Math.floor(sr * secs), b = this.ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1;
+      if (kind === 'pink') { b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; } else d[i] = w; }
+    return (this._buf[k] = b);
+  },
+  noise(dur, ftype, freq, peak = 0.3, q = 1, delay = 0, atk = 0.005, kind = 'white', f2) {
+    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime + delay;
     const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = buf; f.type = type === 'band' ? 'bandpass' : 'lowpass'; f.frequency.value = freq; f.Q.value = q;
-    if (dur > 1) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); } else this.env(g, t, peak, dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    s.buffer = this.noiseBuf(kind, Math.max(0.5, Math.ceil(dur * 2) / 2)); f.type = ftype; f.frequency.setValueAtTime(freq, t); if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + dur); f.Q.value = q;
+    this.env(g, t, peak, dur, atk); s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.05);
   },
-  whistle() { if (!this.ctx || this.muted) return; for (const f of [2800, 2950]) { const o = this.osc('square', f, 0.35, 0.06); if (!o) continue; const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(); lfo.frequency.value = 30; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency); lfo.start(); lfo.stop(this.ctx.currentTime + 0.4); } },
-  snap() { this.noise(0.06, 'band', 1200, 0.4, 2); },
-  catch() { this.osc('sine', 660, 0.09, 0.3, 880); },
-  tackle() { this.noise(0.16, 'low', 400, 0.5); this.osc('sine', 70, 0.16, 0.5); },
-  td() { this.noise(2.0, 'pink', 1800, 0.35); const n = [523.25, 659.25, 783.99]; n.forEach((f, i) => setTimeout(() => this.osc('triangle', f, 0.25, 0.25), i * 140)); },
-  pick() { this.osc('sawtooth', 440, 0.4, 0.2, 220); },
-  click() { this.osc('sine', 520, 0.05, 0.12); },
+  // ---- stadium crowd: a looping murmur that swells with the action ----
+  crowdStart() {
+    this.init(); if (!this.ctx || this.crowd) return;
+    const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf('pink', 6); s.loop = true;
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6;
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    const g = this.ctx.createGain(); g.gain.value = 0.0001;
+    const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(); lfo.frequency.value = 0.23; lg.gain.value = 0.012; lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(this.master); s.start();
+    this.crowd = { s, lfo, bp }; this.crowdGain = g; this.crowdTo(this.crowdLevel, 1.5);
+  },
+  crowdTo(level, secs = 0.6) { if (!this.crowdGain) return; const t = this.ctx.currentTime, gg = this.crowdGain.gain; gg.cancelScheduledValues(t); gg.setValueAtTime(Math.max(0.0001, gg.value), t); gg.linearRampToValueAtTime(Math.max(0.0001, level), t + secs); },
+  crowdSwell(peak, hold = 0.6, back = 1.8) { if (!this.crowdGain || this.muted) return; this.crowdTo(peak, 0.25); setTimeout(() => this.crowdTo(this.crowdLevel, back), (0.25 + hold) * 1000); },
+  crowdStop() { if (!this.crowd) return; this.crowdTo(0.0001, 0.5); const c = this.crowd; setTimeout(() => { try { c.s.stop(); c.lfo.stop(); } catch (e) {} }, 700); this.crowd = null; this.crowdGain = null; },
+  // ---- the sounds ----
+  voice(f, dur, delay, vowel) {   // a shouted syllable: buzzy source through two vowel formants
+    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.15, t); o.frequency.exponentialRampToValueAtTime(f * 0.85, t + dur);
+    const g = this.ctx.createGain(); this.env(g, t, 0.5, dur, 0.012);
+    for (const [ff, q, a] of vowel) { const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const ga = this.ctx.createGain(); ga.gain.value = a; o.connect(bp); bp.connect(ga); ga.connect(g); }
+    g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  },
+  setCall() { this.noise(0.05, 'highpass', 4000, 0.12, 1, 0); this.voice(150, 0.17, 0.01, [[520, 6, 1.6], [1850, 8, 0.8]]); },   // "SET"
+  snap() { // "HUT!", leather snap, linemen collide
+    this.noise(0.04, 'highpass', 2500, 0.18, 1, 0); this.voice(175, 0.14, 0.01, [[700, 6, 1.8], [1150, 7, 1.0]]);
+    this.noise(0.05, 'bandpass', 900, 0.35, 2, 0.08); this.pads(0.2, 0.55); this.pads(0.25, 0.45); this.pads(0.31, 0.4);
+    this.crowdTo(this.crowdLevel * 1.8, 0.4);
+  },
+  pads(delay = 0, hard = 1) { // helmets and shoulder pads colliding
+    this.noise(0.09, 'bandpass', 1700, 0.45 * hard, 3, delay, 0.002); this.noise(0.18, 'lowpass', 500, 0.6 * hard, 1, delay, 0.003);
+    this.osc('sine', 95, 0.14, 0.55 * hard, 50, delay); this.osc('square', 210, 0.03, 0.08 * hard, 120, delay);
+  },
+  throwBall() { this.noise(0.22, 'bandpass', 700, 0.12, 1.2, 0, 0.03, 'white', 2200); },
+  catch() { this.noise(0.05, 'bandpass', 1100, 0.55, 4); this.osc('sine', 180, 0.07, 0.35, 120); setTimeout(() => this.crowdSwell(0.12, 0.3), 60); },
+  tackle(big) { this.pads(0, big ? 1.7 : 1.35); this.crowdSwell(big ? 0.18 : 0.1, 0.25, 1.2); },
+  whistle() { // referee's pea whistle: two detuned tones with a rattling trill
+    if (!this.ctx || this.muted) return;
+    for (const f of [3150, 3320]) { const o = this.osc('sine', f, 0.42, 0.16); if (!o) continue; const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(); lfo.frequency.value = 38; lg.gain.value = 140; lfo.connect(lg); lg.connect(o.frequency); lfo.start(); lfo.stop(this.ctx.currentTime + 0.5); }
+    this.noise(0.42, 'bandpass', 3200, 0.05, 3);
+  },
+  incomplete() { this.noise(0.12, 'lowpass', 300, 0.35); this.osc('sine', 140, 0.1, 0.25, 80); this.crowdGroan(0.08); },
+  firstDown() { this.crowdSwell(0.16, 0.5); this.horn([392, 523.25], 0.35, 0.12); },
+  crowdGroan(peak = 0.14) { this.noise(1.1, 'bandpass', 700, peak, 0.8, 0, 0.08, 'pink', 260); },
+  horn(notes, dur, peak = 0.16, delay = 0) { // brassy stadium horn
+    if (!this.ctx || this.muted) return; const t = this.ctx.currentTime + delay, lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(600, t); lp.frequency.linearRampToValueAtTime(2400, t + 0.08); lp.connect(this.master);
+    for (const f of notes) for (const d of [-4, 4]) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; this.env(g, t, peak / notes.length, dur, 0.04); o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + 0.05); }
+  },
+  td() { // crowd erupts + fight-song fanfare
+    this.crowdSwell(0.42, 2.2, 3); this.noise(2.6, 'bandpass', 1300, 0.25, 0.5, 0, 0.15, 'pink');
+    const n = [[392, 0.16], [523.25, 0.16], [659.25, 0.16], [783.99, 0.5]]; let d = 0.1;
+    for (const [f, l] of n) { this.horn([f, f / 2], l, 0.22, d); d += l + 0.03; }
+    this.horn([523.25, 659.25, 783.99], 0.9, 0.24, d);
+    for (let i = 0; i < 6; i++) this.noise(0.08, 'lowpass', 160, 0.5, 1, 0.1 + i * 0.19);  // bass drum
+  },
+  kick() { this.noise(0.06, 'lowpass', 900, 0.7, 1, 0, 0.002); this.osc('sine', 120, 0.12, 0.6, 60); this.crowdSwell(0.14, 1.0); },
+  fgGood() { this.whistle(); this.crowdSwell(0.32, 1.4, 2.5); this.horn([523.25, 659.25, 783.99], 0.7, 0.2, 0.2); },
+  pick() { this.crowdGroan(0.3); this.osc('sawtooth', 330, 0.5, 0.12, 165); },
+  click() { this.noise(0.03, 'bandpass', 2400, 0.15, 3); },
 };
 
 /* =====================================================================
@@ -1760,7 +1826,7 @@ function choosePlay(name) {
   setupFormation(name);
   if (G.stacked) pushBanner('THEY\'RE STACKING THE BOX', '#B45309', 0.9, true);
   else if (G.keyed) pushBanner('THEY SAW THAT ONE COMING', '#B45309', 0.9, true);
-  G.state = 'PRE_SNAP'; G.stateT = 0;
+  G.state = 'PRE_SNAP'; G.stateT = 0; AUDIO.crowdStart(); setTimeout(() => { if (G && G.state === 'PRE_SNAP') AUDIO.setCall(); }, 450);
   UI.gamePreSnap();
 }
 function isRunCall(n) { const p = PLAYS[n]; return !!p && p.type !== 'pass'; }
@@ -2103,6 +2169,7 @@ function throwTo(r) {
   const dist = Math.hypot(tx - qb.x, ty - qb.y);
   const err = (0.35 + (1 - liveRating(qb, 'THA') / 99) * 4.0) * (dist / 25) * Math.sqrt(rnd()), ang = rnd() * Math.PI * 2;
   tx += Math.cos(ang) * err; ty += Math.sin(ang) * err;
+  AUDIO.throwBall();
   G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist };
   G.thrown = true; G.canPass = false; G.carrier = null; G.phase = 'air';
   addStat(qb.p, 'att', 1);
@@ -2253,7 +2320,7 @@ function tackleCheck(c) {
         let ch = clamp((liveRating(c, 'STR') + liveRating(c, 'AGI')) / 2 - (liveRating(d, 'TAK') + liveRating(d, 'HIT')) / 2, 0, 40) + (c.manPress || 0);
         if (rnd() * 100 < ch) {
           c.stumble = 0.25; const dx = d.x - c.x, dy = d.y - c.y, l = Math.hypot(dx, dy) || 1; d.x += dx / l * 1.4; d.y += dy / l * 1.4; d.vx = 0; d.vy = 0; d.contact = -20;
-          floatText('BROKEN TACKLE', c.x, c.y + 1.5, '#FACC15'); AUDIO.tackle(); return;
+          floatText('BROKEN TACKLE', c.x, c.y + 1.5, '#FACC15'); AUDIO.pads(0, 0.8); AUDIO.crowdSwell(0.2, 0.5); return;
         }
       }
       // tackled
@@ -2261,7 +2328,7 @@ function tackleCheck(c) {
       const qb = ent('QB');
       const sack = c === qb && !G.thrown && c.y < G.drive.los;
       if (sack) addStat(d.p, 'sacks', 1);
-      shake(sack ? 8 : 4); dust(c.x, c.y); AUDIO.tackle(); vibrate(20);
+      shake(sack ? 8 : 4); dust(c.x, c.y); AUDIO.tackle(sack); vibrate(20);
       const fum = clamp((liveRating(d, 'HIT') - liveRating(c, 'CAR')) / 8, 0, 6);
       if (rnd() * 100 < fum && chance(0.6)) { floatText('FUMBLE!', c.x, c.y + 1.5, '#EF4444'); return endPlay('fumble', c.y); }
       if (c.y < 10) return endPlay('safety', c.y);
@@ -2290,10 +2357,10 @@ function evalDeadBall() {
   if (G.play) { G.playLog = G.playLog || {}; const pl = G.playLog[G.play.name] = G.playLog[G.play.name] || { n: 0, yds: 0, to: 0 }; pl.n++; pl.to += (r === 'int' || r === 'fumble') ? 1 : 0; pl.yds += (r === 'td' ? Math.min(25, 110 - d.los) : r === 'int' || r === 'fumble' || r === 'inc' ? 0 : Math.min(25, G.lastGain || 0)); }
   if (G.play) { G.catStats = G.catStats || {}; const k = G.play.cat === 'OPTION' ? (G.play.type === 'pass' ? 'SHORT' : 'RUN') : G.play.cat; const cs = G.catStats[k] = G.catStats[k] || { n: 0, yds: 0 }; cs.n++; cs.yds += (r === 'td' ? 110 - d.los : r === 'int' || r === 'fumble' ? -10 : G.lastGain || 0); }
   if (r === 'td') { G.score.user += 7; G.userTDs++; pushBanner('TOUCHDOWN!', '#16A34A'); AUDIO.td(); confetti(); G.state = 'SCORE'; G.stateT = 0; return; }
-  if (r === 'int' || r === 'fumble') { pushBanner(r === 'int' ? 'INTERCEPTED' : 'FUMBLE LOST', '#DC2626'); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
+  if (r === 'int' || r === 'fumble') { pushBanner(r === 'int' ? 'INTERCEPTED' : 'FUMBLE LOST', '#DC2626'); if (r === 'fumble') AUDIO.crowdGroan(0.3); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
   if (r === 'safety') { G.score.opp += 2; pushBanner('SAFETY', '#DC2626'); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
   const gained = G.lastGain;
-  if (r === 'inc') pushBanner('INCOMPLETE', '#475569', 0.9);
+  if (r === 'inc') { pushBanner('INCOMPLETE', '#475569', 0.9); AUDIO.incomplete(); }
   else if (r === 'sack') pushBanner('SACK  ' + gained + ' YDS', '#DC2626', 0.9);
   else if (r === 'oob') pushBanner((gained >= 0 ? '+' : '') + gained + ' YDS · OUT OF BOUNDS', '#475569', 0.9);
   const newLos = r === 'inc' ? d.los : spot;
@@ -2301,10 +2368,11 @@ function evalDeadBall() {
   if (newLos >= d.firstLine) {
     d.los = newLos; d.down = 1; d.firstLine = Math.min(newLos + 10, 110); G.stats.firstDowns++;
     if (r !== 'oob') pushBanner('FIRST DOWN', '#16A34A', 0.9);
+    setTimeout(() => AUDIO.firstDown(), 350);
   } else {
     d.los = Math.max(1, newLos); d.down++;
     if (r === 'tackle' && gained !== 0) pushBanner((gained > 0 ? '+' : '') + gained + ' YDS', gained > 0 ? '#16A34A' : '#DC2626', 0.8);
-    if (d.down > 4) { pushBanner('TURNOVER ON DOWNS', '#DC2626'); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = d.los; G.toKind = 'DOWNS'; return; }
+    if (d.down > 4) { pushBanner('TURNOVER ON DOWNS', '#DC2626'); AUDIO.crowdGroan(0.25); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = d.los; G.toKind = 'DOWNS'; return; }
   }
   if (G.clock <= 0) { endUserDrive('CLOCK', d.los); return; }
   toPlaySelect();
@@ -2317,12 +2385,12 @@ function specialTeams(kind) {
   UI.html('#gOverlay', '');
   if (kind === 'FIELD GOAL') {
     const { dist, p } = fgInfo(); const good = rnd() < p;
-    if (good) { G.score.user += 3; pushBanner(`${dist}-YD FIELD GOAL IS GOOD`, '#16A34A'); AUDIO.td(); }
-    else { pushBanner(`${dist}-YD FIELD GOAL NO GOOD`, '#DC2626'); AUDIO.pick(); }
+    if (good) { G.score.user += 3; pushBanner(`${dist}-YD FIELD GOAL IS GOOD`, '#16A34A'); AUDIO.kick(); setTimeout(() => AUDIO.fgGood(), 900); }
+    else { pushBanner(`${dist}-YD FIELD GOAL NO GOOD`, '#DC2626'); AUDIO.kick(); setTimeout(() => AUDIO.crowdGroan(0.3), 900); }
     G.toKind = good ? 'FG' : 'MISS'; G.toSpot = d.los;
   } else {
     const net = clamp(ri(32, 46), 0, 110 - d.los - 1);
-    pushBanner(`PUNT · ${net} YARDS`, '#334155'); AUDIO.snap();
+    pushBanner(`PUNT · ${net} YARDS`, '#334155'); AUDIO.kick();
     G.toKind = 'PUNT'; G.toSpot = d.los + net;
   }
   G.clock = Math.max(0, G.clock - 6 * G.halfLen / 180);
@@ -2404,6 +2472,7 @@ function finishOT() {
   finishLiveGame();
 }
 function finishLiveGame() {
+  AUDIO.crowdStop();
   G.state = 'FINAL'; if (S) S.liveGame = null;
   const userHome = G.g.home === S.user;
   const result = { hs: userHome ? G.score.user : G.score.opp, as: userHome ? G.score.opp : G.score.user, userTDs: G.userTDs, stats: G.stats, user: G.score.user, opp: G.score.opp };
@@ -3634,7 +3703,7 @@ const UI = {
     gameResize(); VIEW.running = true; VIEW.last = 0; requestAnimationFrame(loop);
     UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true;
   },
-  stopGame() { VIEW.running = false; G = null; if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
+  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
   gamePlaySelect() {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const sug = G.suggestion, avail = availablePlays(), d = G.drive;
@@ -3823,6 +3892,8 @@ function boot() {
   VIEW.cv = $('#cv'); VIEW.ctx = VIEW.cv.getContext('2d');
   setupGameInput(VIEW.cv);
   $('#snapBtn').addEventListener('click', () => { AUDIO.init(); snap(); });
+  const unlock = () => AUDIO.init(); document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!AUDIO.ctx) return; if (document.hidden) AUDIO.ctx.suspend(); else if (typeof VIEW !== 'undefined' && VIEW.running) AUDIO.ctx.resume(); });
   $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());
   for (const b of ['#snapBtn', '#jukeBtn', '#pauseBtn']) $(b).addEventListener('pointerdown', ev => { ev.currentTarget.classList.add('pressed'); vibrate(12); setTimeout(() => ev.currentTarget && ev.currentTarget.classList.remove('pressed'), 80); });

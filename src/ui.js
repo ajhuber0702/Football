@@ -654,7 +654,7 @@ const UI = {
     gameResize(); VIEW.running = true; VIEW.last = 0; requestAnimationFrame(loop);
     UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true;
   },
-  stopGame() { VIEW.running = false; G = null; if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
+  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
   gamePlaySelect() {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const sug = G.suggestion, avail = availablePlays(), d = G.drive;
@@ -843,6 +843,8 @@ function boot() {
   VIEW.cv = $('#cv'); VIEW.ctx = VIEW.cv.getContext('2d');
   setupGameInput(VIEW.cv);
   $('#snapBtn').addEventListener('click', () => { AUDIO.init(); snap(); });
+  const unlock = () => AUDIO.init(); document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!AUDIO.ctx) return; if (document.hidden) AUDIO.ctx.suspend(); else if (typeof VIEW !== 'undefined' && VIEW.running) AUDIO.ctx.resume(); });
   $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());
   for (const b of ['#snapBtn', '#jukeBtn', '#pauseBtn']) $(b).addEventListener('pointerdown', ev => { ev.currentTarget.classList.add('pressed'); vibrate(12); setTimeout(() => ev.currentTarget && ev.currentTarget.classList.remove('pressed'), 80); });
