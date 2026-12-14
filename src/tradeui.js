@@ -128,5 +128,22 @@ Object.assign(UI, {
     UI.tradeReset(null); UI.trade.send = [{ type: 'pick', y: S.season, r: pk.round, orig: pk.orig || pk.team }]; UI.tradeView = 'build';
     UI.enterHub(); UI.go('market', 'trades'); UI.toast('Pick a partner. Head back to the Draft Room when you are done.');
   },
+  protectSheet() {
+    const X = S.expansion; if (!X) { UI.toast('No expansion draft is coming up.'); return; }
+    const t = S.teams[S.user];
+    if (!X.exposed || X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user).length !== EXPANSION.EXPOSE) X.exposed = autoExposed(t);
+    const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
+    const list = teamPlayers(t).filter(p => !ST_POS.includes(p.pos)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
+    const n = X.exposed.length;
+    UI.sheet(`<h3>Expansion draft</h3><p class="muted small">${esc(names)} will each take up to one player from you. Choose exactly ${EXPANSION.EXPOSE} players to leave unprotected. Everyone else is safe. Kickers and punters are always protected.</p>
+      <p><b>${n} of ${EXPANSION.EXPOSE}</b> exposed</p>
+      <div class="list">${list.map(p => { const on = X.exposed.includes(p.id); return `<div class="prow ${on ? 'exposed' : ''}" onclick="UI.toggleExpose('${p.id}')"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)}</div></span>${UI.ovrBadge(p.ovr)}<span class="tag ${on ? 'bad' : 'ok'}">${on ? 'EXPOSED' : 'safe'}</span></div>`; }).join('')}</div>
+      <button class="btn primary big" onclick="UI.closeSheet()">Done</button>`);
+  },
+  toggleExpose(id) {
+    const X = S.expansion; if (!X) return; const i = X.exposed.indexOf(id);
+    if (i >= 0) X.exposed.splice(i, 1); else if (X.exposed.length < EXPANSION.EXPOSE) X.exposed.push(id); else { UI.toast(`Only ${EXPANSION.EXPOSE} can be exposed. Protect someone first.`, 'bad'); return; }
+    UI.autosave(); UI.protectSheet();
+  },
   toggleBlock(id) { const p = S.players[id]; p.onBlock = !p.onBlock; UI.autosave(); UI.toast(p.onBlock ? 'On the trade block. Teams will call.' : 'Off the trade block.'); UI.playerCard(id); },
 });

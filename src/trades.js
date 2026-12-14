@@ -14,7 +14,7 @@
      need and discounts spares that wouldn't make its lineup. Packages of many
      small pieces are worth less than one star (roster-spot consolidation).
    ===================================================================== */
-const TRADE = { DEADLINE_WEEK: 7, YEARS_AHEAD: 2, MARGIN: 0.05, MAX_OFFERS: 3 };
+const TRADE = { get DEADLINE_WEEK() { return Math.round(seasonWeeks() / 2); }, YEARS_AHEAD: 2, MARGIN: 0.05, MAX_OFFERS: 3 };
 const POS_VALUE = { QB: 2.0, DL: 1.15, CB: 1.0, WR: 1.0, OL: 0.95, LB: 0.8, S: 0.75, RB: 0.6, K: 0.16, P: 0.12 };
 const PEAK_END = { QB: 32, RB: 27, WR: 29, OL: 30, DL: 29, LB: 29, CB: 28, S: 29, K: 35, P: 35 };
 // Jimmy Johnson chart (NFL pick → points); our 8-team rounds are spread across a 32-team round
@@ -25,7 +25,7 @@ function jjValue(n) {
   for (let i = 1; i < JJ.length; i++) if (n <= JJ[i][0]) { const [a, va] = JJ[i - 1], [b, vb] = JJ[i]; return Math.exp(Math.log(va) + (Math.log(vb) - Math.log(va)) * (n - a) / (b - a)); }
   return JJ[JJ.length - 1][1];
 }
-const pickNoToNfl = no => (no - 1) * 4 + 2.5;
+const pickNoToNfl = no => { const k = 32 / nTeams(); return (no - 1) * k + (k + 1) / 2; };
 
 /* ---------- window, picks ---------- */
 function tradeWindow() {
@@ -53,23 +53,31 @@ function teamPicks(abbr) {
 }
 // Where a team's pick is likely to land inside its round (1 = first)
 function projectedSlot(orig, y) {
-  if (S.phase === 'DRAFT' && S.draft && y === S.season) { const pk = S.draft.picks.find(x => (x.orig || x.team) === orig); if (pk) return ((pk.no - 1) % 8) + 1; }
-  if (y !== draftYear0() || S.phase === 'FA' || S.phase === 'PRESEASON') return 4.5;
+  if (S.phase === 'DRAFT' && S.draft && y === S.season) { const pk = S.draft.picks.find(x => (x.orig || x.team) === orig); if (pk) return ((pk.no - 1) % nTeams()) + 1; }
+  const mid = (nTeams() + 1) / 2;
+  if (y !== draftYear0() || S.phase === 'FA' || S.phase === 'PRESEASON') return mid;
   const teams = Object.values(S.teams), games = Math.max(0, ...teams.map(t => t.rec.w + t.rec.l + t.rec.t));
   const score = t => { const r = teamRatings(t).overall; const wp = games ? winPct(t) : 0.5; const w = Math.min(1, games / 8); return (1 - w) * (r - 70) / 20 + w * (wp - 0.5) * 2; };
   const order = teams.slice().sort((a, b) => score(a) - score(b)).map(t => t.abbr);
   const slot = order.indexOf(orig) + 1;
-  const sure = Math.min(1, games / CONFIG.WEEKS);
-  return 4.5 + (slot - 4.5) * (0.35 + 0.65 * sure);
+  const sure = Math.min(1, games / seasonWeeks());
+  return mid + (slot - mid) * (0.35 + 0.65 * sure);
 }
 function pickLabel(pk) { return `S${pk.y} Rd ${pk.r} (${pk.orig})`; }
-function pickProjText(pk) { const s = projectedSlot(pk.orig, pk.y), no = Math.round((pk.r - 1) * 8 + s); return pk.y > draftYear0() ? `future · ~mid-round` : (S.phase === 'DRAFT' ? `pick #${no}` : `projected #${no}`); }
+function pickProjText(pk) { const s = projectedSlot(pk.orig, pk.y), no = Math.round((pk.r - 1) * nTeams() + s); return pk.y > draftYear0() ? `future · ~mid-round` : (S.phase === 'DRAFT' ? `pick #${no}` : `projected #${no}`); }
 
 /* ---------- team situation ---------- */
+let MODE_CACHE = { key: '', map: {} };
 function teamMode(t) {
+  const key = [S.season, S.phase, S.week, S.faDay, (S.trades || []).length, nTeams()].join('|');
+  if (MODE_CACHE.key !== key) MODE_CACHE = { key, map: {} };
+  if (MODE_CACHE.map[t.abbr]) return MODE_CACHE.map[t.abbr];
+  return (MODE_CACHE.map[t.abbr] = teamModeRaw(t));
+}
+function teamModeRaw(t) {
   const all = Object.values(S.teams).map(x => [x.abbr, teamRatings(x).overall + (x.rec.w - x.rec.l) * 1.2]).sort((a, b) => b[1] - a[1]);
   const rank = all.findIndex(a => a[0] === t.abbr);
-  return rank <= 2 ? 'contend' : rank >= 5 ? 'rebuild' : 'middle';
+  const k = Math.max(1, Math.round(all.length * 0.375)); return rank < k ? 'contend' : rank >= all.length - k ? 'rebuild' : 'middle';
 }
 const MODE_TEXT = { contend: 'contending', rebuild: 'rebuilding', middle: 'in the middle' };
 function posDepth(t, pos, without = [], adding = []) {
@@ -115,7 +123,7 @@ function playerValueFor(p, t, receiving, ctx = {}) {
   return v;
 }
 function pickValueFor(pk, t) {
-  const slot = projectedSlot(pk.orig, pk.y), no = (pk.r - 1) * 8 + slot;
+  const slot = projectedSlot(pk.orig, pk.y), no = (pk.r - 1) * nTeams() + slot;
   let v = jjValue(pickNoToNfl(no));
   const ahead = pk.y - draftYear0(); v *= ahead <= 0 ? 1 : ahead === 1 ? 0.8 : 0.68;
   const mode = teamMode(t); if (mode === 'rebuild') v *= 1.2; else if (mode === 'contend') v *= 0.85;

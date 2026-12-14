@@ -115,7 +115,7 @@ const UI = {
         <div class="tc-top">${logoSVG(t, 96)}<div class="tc-city">${esc(t.city)}</div>${wordmark(t, 30)}</div>
         <div class="tc-body"><div class="slogan">“${esc(t.slogan)}”</div>
         <div class="kv"><span>Stadium</span><b>${esc(t.stadium)}</b></div>
-        <div class="kv"><span>Division</span><b>${t.div}</b></div>
+        <div class="kv"><span>Division</span><b>${t.div}</b></div>${t.joined ? `<div class="kv"><span>Founded</span><b>Expansion team · Season ${t.joined}</b></div>` : ''}
         <div class="kv"><span>Fans</span><b>${t.fans}</b></div>
         <div class="kv"><span>Team overall</span><b>${r.ovr}</b></div>
         <div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>
@@ -154,7 +154,7 @@ const UI = {
   render() {
     const t = S.teams[S.user];
     const rec = `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`;
-    const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs && S.playoffs.round === 1 ? 'Cup Final' : 'Semifinals', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
+    const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs ? ((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'Playoffs' : 'Playoffs', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
     const body = UI['tab_' + UI.tab]();
     UI.html('#app', `<div class="hub">
       <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel} · <span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></div></div>
@@ -219,7 +219,7 @@ const UI = {
           ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
           <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">${UI.liveFor(g) ? '▶ RESUME' : '▶ PLAY'}</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
       } else if (S.phase === 'PLAYOFFS' && !g) {
-        main = `<div class="card"><h3>${S.playoffs.round === 1 ? 'Continental Cup' : 'Semifinals'}</h3><p class="muted">Your season is over. Watch the rest of the playoffs.</p><button class="btn primary big" onclick="UI.simWeekOnly()">Sim ${S.playoffs.round === 1 ? 'the Cup final' : 'the semifinals'}</button></div>`;
+        main = `<div class="card"><h3>${((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'Playoffs'}</h3><p class="muted">Your season is over. Watch the rest of the playoffs.</p><button class="btn primary big" onclick="UI.simWeekOnly()">Sim the ${(((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'next round').toLowerCase().replace('continental cup', 'Cup final')}</button></div>`;
       }
     } else if (S.phase === 'PRESEASON') {
       const iss = rosterIssues(t);
@@ -241,6 +241,7 @@ const UI = {
         ${rep.retired && rep.retired.length ? `<p><b>Retired:</b> ${rep.retired.map(esc).join(', ')}</p>` : ''}
         ${rep.progressed && rep.progressed.length ? `<p><b>Big changes:</b> ${rep.progressed.map(esc).join(', ')}</p>` : ''}
         <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(S.cap)}.</p>
+        ${S.expansion && S.expansion.joinAfter === S.season ? `<div class="warn">Expansion draft: ${S.expansion.teams.join(' and ')} join the league next. Choose who to leave unprotected before you go to the draft.</div><button class="btn grow mt" onclick="UI.protectSheet()">Protect your players</button>` : ''}
         <div class="row gap"><button class="btn grow" onclick="UI.go('market','resign')">Re-sign (${exp.length})</button><button class="btn primary grow" onclick="UI.finishResign()">To the draft →</button></div></div>`;
     } else if (S.phase === 'DRAFT') {
       main = `<div class="card"><h3>The Draft</h3><p class="muted">48 prospects, 3 rounds. Scout them in the SCOUT tab, then head to the Draft Room.</p><div class="row gap"><button class="btn grow" onclick="UI.go('scout','prospects')">Scout prospects</button><button class="btn primary grow" onclick="UI.draftRoom()">Enter Draft Room</button></div></div>`;
@@ -268,8 +269,8 @@ const UI = {
     const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E', K: '#A3E635', P: '#94A3B8' };
     const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
     const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
-    const left = S.phase === 'REGULAR' ? CONFIG.WEEKS - S.week + 1 : 0;
-    const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
+    const left = S.phase === 'REGULAR' ? seasonWeeks() - S.week + 1 : 0;
+    const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / seasonWeeks());
     return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
       <div class="capbar">${segs}</div>
       <div class="legend">${POS.map(p => `<span><i style="background:${cols[p]}"></i>${p} ${fmtM(byPos[p] || 0)}</span>`).join('')}${t.deadCap[0] ? `<span><i style="background:#64748B"></i>Dead ${fmtM(t.deadCap[0])}</span>` : ''}</div>
@@ -571,13 +572,13 @@ const UI = {
     const sub = UI.sub.league || 'standings';
     let body = '';
     if (sub === 'standings') {
-      body = ['East', 'West'].map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(t.city)}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
+      body = leagueDivs().map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(t.city)}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
         (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span><b>${g.played ? g.as + '–' + g.hs : ''}</b></div>`).join('')).join('')}</div>` : '');
     } else if (sub === 'schedule') {
       body = `<div class="card">${S.schedule.map((wk, i) => { const g = wk.find(x => x.home === S.user || x.away === S.user); const opp = S.teams[g.home === S.user ? g.away : g.home];
         const res = g.played ? (() => { const us = g.home === S.user ? g.hs : g.as, them = g.home === S.user ? g.as : g.hs; return `<b class="${us > them ? 'pos-t' : us < them ? 'neg' : ''}">${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}–${them}</b>`; })() : '';
         return `<div class="lrow ${i + 1 === S.week && S.phase === 'REGULAR' ? 'me' : ''}"><span class="muted" style="width:44px">Wk ${i + 1}</span><span class="grow">${g.home === S.user ? 'vs' : '@'} ${logoSVG(opp, 20)} ${esc(opp.city)}</span>${res}</div>`; }).join('')}</div>
-        <div class="card"><h3>Last week's scores</h3>${(S.results.filter(r => r.season === S.season && r.week === (S.phase === 'REGULAR' ? S.week - 1 : CONFIG.WEEKS))).map(r => `<div class="lrow"><span class="grow">${r.away} @ ${r.home}</span><b>${r.as}–${r.hs}</b></div>`).join('') || '<p class="muted">No games yet.</p>'}</div>`;
+        <div class="card"><h3>Last week's scores</h3>${(S.results.filter(r => r.season === S.season && r.week === (S.phase === 'REGULAR' ? S.week - 1 : seasonWeeks()))).map(r => `<div class="lrow"><span class="grow">${r.away} @ ${r.home}</span><b>${r.as}–${r.hs}</b></div>`).join('') || '<p class="muted">No games yet.</p>'}</div>`;
     } else if (sub === 'leaders') {
       const all = Object.values(S.players).filter(p => p.teamId);
       const cats = [['passYds', 'Passing yards'], ['passTD', 'Passing TDs'], ['rushYds', 'Rushing yards'], ['recYds', 'Receiving yards'], ['recTD', 'Receiving TDs'], ['tkl', 'Tackles'], ['sacks', 'Sacks'], ['defInt', 'Interceptions']];

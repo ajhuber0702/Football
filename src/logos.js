@@ -131,9 +131,46 @@ const LOGO_ART = {
     <g fill="${c.ink}"><ellipse cx="46.5" cy="70" rx="1.6" ry="2.4"/><ellipse cx="53.5" cy="70" rx="1.6" ry="2.4"/></g>
 `,
 };
+
+/* ---------- generated badges for expansion teams ---------- */
+const circ = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+const starPath = (cx, cy, R, r, n) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = Math.PI / n * i - Math.PI / 2, rr = i % 2 ? r : R; return (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); }).join(' L') + ' Z';
+const gearPath = () => { const pts = []; for (let i = 0; i < 40; i++) { const a = Math.PI * 2 * i / 40, tooth = Math.floor(i / 2.5) % 2 === 0; const r = tooth ? 36 : 28; pts.push((50 + r * Math.cos(a)).toFixed(1) + ' ' + (52 + r * Math.sin(a)).toFixed(1)); } return 'M' + pts.join(' L') + ' Z ' + circ(50, 52, 11); };
+const sunPath = () => circ(50, 52, 16) + ' ' + Array.from({ length: 12 }, (_, i) => { const a = Math.PI * 2 * i / 12, b = 0.16; const p = (r, t) => (50 + r * Math.cos(t)).toFixed(1) + ' ' + (52 + r * Math.sin(t)).toFixed(1); return `M${p(21, a - b)} L${p(38, a)} L${p(21, a + b)} Z`; }).join(' ');
+const GEN_GLYPHS = {
+  bolt: 'M58 10 L26 56 H46 L38 92 L74 40 H54 L64 10 Z',
+  star: starPath(50, 54, 38, 16, 5),
+  crown: 'M18 70 L14 30 L34 48 L50 20 L66 48 L86 30 L82 70 Z M18 76 H82 V86 H18 Z',
+  flame: 'M50 8 C64 28 80 40 76 64 C74 80 64 90 50 90 C34 90 24 80 24 64 C24 48 34 42 36 28 C42 38 45 44 50 47 C55 36 56 24 50 8 Z',
+  paw: 'M50 50 C66 50 76 64 74 75 C72 86 61 88 50 83 C39 88 28 86 26 75 C24 64 34 50 50 50 Z ' + circ(28, 40, 8) + ' ' + circ(42, 27, 8.5) + ' ' + circ(58, 27, 8.5) + ' ' + circ(72, 40, 8),
+  anchor: 'M46 28 H54 V76 C64 74 72 68 76 60 L86 64 C80 78 66 88 50 88 C34 88 20 78 14 64 L24 60 C28 68 36 74 46 76 Z M32 34 H68 V42 H32 Z ' + circ(50, 18, 9),
+  wing: 'M14 74 C26 40 56 18 88 18 C84 28 76 32 66 34 C76 37 80 42 82 47 C72 49 66 49 58 48 C65 53 68 58 68 63 C57 63 49 61 42 58 C37 67 28 74 14 74 Z',
+  gear: gearPath(),
+  sun: sunPath(),
+  mountain: 'M6 82 L38 30 L52 52 L64 32 L94 82 Z',
+  trident: 'M46 30 H54 V92 H46 Z M26 16 L32 44 C33 54 42 58 50 58 C58 58 67 54 68 44 L74 16 L62 28 L62 42 C62 48 56 50 50 50 C44 50 38 48 38 42 L38 28 Z M50 8 L58 26 H42 Z',
+  claw: 'M24 16 C36 40 36 64 22 88 L32 88 C46 64 46 40 34 16 Z M42 14 C54 38 54 62 40 88 L50 88 C64 62 64 38 52 14 Z M60 16 C72 40 72 64 58 88 L68 88 C82 64 82 40 70 16 Z',
+  fist: 'M26 40 C26 30 34 28 40 31 C42 23 52 23 54 30 C58 23 68 25 68 32 C74 30 78 35 78 42 L78 62 C78 78 66 88 52 88 C36 88 26 78 26 62 Z',
+  fin: 'M16 70 C40 66 54 46 64 10 C70 36 76 56 90 70 Z M6 80 C22 70 36 88 50 80 C64 72 78 88 94 80 V92 H6 Z',
+  horseshoe: 'M22 14 H40 V54 C40 64 44 70 50 70 C56 70 60 64 60 54 V14 H78 V56 C78 76 66 88 50 88 C34 88 22 76 22 56 Z',
+  fang: 'M16 20 H84 C84 38 74 48 64 50 L57 88 L50 56 L43 88 L36 50 C26 48 16 38 16 20 Z',
+  swirl: 'M50 12 C76 12 90 32 86 54 C82 74 62 84 46 78 C32 72 28 56 36 46 C44 38 58 40 60 50 C62 58 54 62 50 58 C56 56 54 48 48 48 C40 50 40 64 50 68 C64 72 76 60 74 46 C72 30 56 22 40 26 C22 32 14 50 20 66 C10 52 12 30 26 20 C32 15 40 12 50 12 Z',
+  foot: 'M44 40 C60 38 70 52 68 70 C66 84 56 92 46 90 C34 88 30 76 32 62 C33 52 36 42 44 40 Z ' + circ(38, 26, 6) + ' ' + circ(50, 20, 6.5) + ' ' + circ(62, 23, 6) + ' ' + circ(71, 31, 5.5) + ' ' + circ(76, 42, 5),
+  lantern: 'M38 14 H62 V22 H38 Z M32 26 H68 L72 76 H28 Z M42 80 H58 V90 H42 Z',
+  feather: 'M74 8 C40 20 24 50 28 90 L36 90 C38 60 50 34 74 8 Z M74 8 C66 34 56 52 44 66 C40 58 42 44 46 38 C52 28 62 16 74 8 Z',
+};
+const darkenHex = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = c => Math.round(((n >> c) & 255) * (1 - k)); return '#' + [16, 8, 0].map(c => f(c).toString(16).padStart(2, '0')).join(''); };
+function genLogo(team) {
+  const ink = darkenHex(team.primary, 0.75), shape = SHAPES[team.shape] || SHAPES.circle, g = GEN_GLYPHS[team.glyph] || GEN_GLYPHS.star;
+  const sc = (k) => `transform="translate(50 50) scale(${k}) translate(-50 -50)"`;
+  return `<path d="${shape}" fill="${ink}"/><path d="${shape}" fill="${team.accent}" ${sc(0.9)}/><path d="${shape}" fill="${team.primary}" ${sc(0.8)}/>
+    <clipPath id="gtop"><rect x="0" y="0" width="100" height="50"/></clipPath><path d="${shape}" fill="#fff" opacity=".1" clip-path="url(#gtop)" ${sc(0.8)}/>
+    <g ${sc(0.56)}><path d="${g}" fill="${team.secondary}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round" fill-rule="${team.glyph === 'gear' ? 'evenodd' : 'nonzero'}"/></g>`;
+}
 const LOGO_INK = { IVF: '#140f0d', PCT: '#042f2e', MRS: '#1c0a0a', NRF: '#0b1430', CHL: '#1a1207', SLC: '#1e0b3d', BPG: '#082036', GCB: '#120f0e' };
 function logoInner(team) {
   const art = LOGO_ART[team.abbr];
+  if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
   return art({ p: team.primary, s: team.secondary, a: team.accent, ink: LOGO_INK[team.abbr] || '#0B1120' });
 }
