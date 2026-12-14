@@ -100,7 +100,7 @@ const LIVE = Object.freeze({
   BASE: { QB: [6.5, 18], RB: [8.2, 24], WR: [8.0, 22], OL: [5.0, 14], DL: [6.0, 16], LB: [7.2, 20], CB: [7.9, 22], S: [7.7, 21] },
   PASS_SPEED: { short: 22, deep: 28 },
   HANDOFF_T: 0.35, OPTION_T: 0.6, AUTO_SNAP: 5, DEAD_T: 1.2, SCORE_T: 2.5, TURNOVER_T: 2.0,
-  CAM_LERP: 0.12, CAM_FRAC: 0.58, ZOOM: 1.45,
+  CAM_LERP: 0.12, CAM_FRAC: 0.62, ZOOM: 1.45, LOOK_AHEAD: 8, HUD_PX: 100,
   FORMATION: { QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] },
   DFORM: { DL1: [-1.5, 1], DL2: [1.5, 1], LB1: [-4, 5], LB2: [4, 5], CB1: null, CB2: null, S1: [0, 14] },
 });
@@ -991,6 +991,7 @@ function gameResize() {
   // aim for ~11–13 px per yard on any phone; wider screens show a little more field
   VIEW.ppy = clamp(VIEW.W / (LIVE.FIELD_W + 4) * LIVE.ZOOM * 1.2, 11, 14);
   const probe = document.getElementById('safeProbe'); VIEW.safeTop = probe ? probe.offsetHeight : 0;
+  const ab = document.getElementById('actBar'); VIEW.botPad = Math.max(96, ab && ab.offsetHeight ? ab.offsetHeight + 12 : 110);
 }
 function sx(x) { return VIEW.W / 2 + (x - G.camX) * VIEW.ppy; }
 function sy(y) { return VIEW.H * LIVE.CAM_FRAC - (y - G.camY) * VIEW.ppy; }
@@ -1016,10 +1017,16 @@ function tick(dt) {
   else if (G.state === 'SCORE') { if (G.stateT >= LIVE.SCORE_T) { G.state = 'BETWEEN'; endUserDrive('TD', 110); } }
   else if (G.state === 'TURNOVER') { if (G.stateT >= LIVE.TURNOVER_T) { G.state = 'BETWEEN'; endUserDrive(G.toKind, G.toSpot); } }
   // camera
-  const target = G.ball ? G.ball.y : G.drive ? G.drive.los : 30;
+  let target = G.ball ? G.ball.y : G.drive ? G.drive.los : 30;
+  if (!(VIEW.frameN = (VIEW.frameN || 0) + 1) || VIEW.frameN % 20 === 0) { const ab = document.getElementById('actBar'); if (ab) VIEW.botPad = Math.max(96, ab.offsetHeight ? ab.offsetHeight + 12 : 110); }
+  // look downfield while the QB holds the ball so routes stay on screen
+  const qbHolding = G.ball && G.ball.state === 'held' && G.ball.holder && G.ball.holder.role === 'QB' && !G.thrown;
+  if (G.state === 'PRE_SNAP' || (G.state === 'LIVE' && qbHolding && G.drive && G.ball.y <= G.drive.los + 0.5)) target += LIVE.LOOK_AHEAD;
   G.camY += (target - G.camY) * LIVE.CAM_LERP;
-  const span = VIEW.H / VIEW.ppy;
-  G.camY = clamp(G.camY, -2 + span * (1 - LIVE.CAM_FRAC), 122 - span * LIVE.CAM_FRAC);
+  // keep both end zones fully visible between the scoreboard and the play buttons
+  const topPad = (VIEW.safeTop || 0) + LIVE.HUD_PX, botPad = VIEW.botPad || 110, F = VIEW.H * LIVE.CAM_FRAC;
+  const hiCam = 121 - (F - topPad) / VIEW.ppy, loCam = -1 + (VIEW.H - botPad - F) / VIEW.ppy;
+  G.camY = hiCam >= loCam ? clamp(G.camY, loCam, hiCam) : (hiCam + loCam) / 2;
   const tx = G.ball ? G.ball.x : 26.67, halfW = VIEW.W / 2 / VIEW.ppy;
   G.camX += (tx - G.camX) * LIVE.CAM_LERP;
   G.camX = clamp(G.camX, -2 + halfW, LIVE.FIELD_W + 2 - halfW);
