@@ -8,10 +8,17 @@ def render(svg, px):
     with tempfile.NamedTemporaryFile('w', suffix='.svg', delete=False) as f: f.write(svg)
     out = f.name + '.png'; subprocess.run(['rsvg-convert', '-w', str(px), '-h', str(px), f.name, '-o', out], check=True)
     im = Image.open(out).convert('RGBA'); os.remove(f.name); os.remove(out); return im
-def icon(px, name, pad):
-    render(BM.svg(True, pad), px).convert('RGB').save(os.path.join(OUT, name))
-icon(512, 'icons/icon-512.png', 6); icon(192, 'icons/icon-192.png', 6); icon(180, 'icons/apple-touch-icon.png', 6)
-icon(512, 'icons/maskable-512.png', 22); icon(192, 'icons/maskable-192.png', 22); icon(32, 'icons/favicon-32.png', 0)
+B = os.path.join(SRC, 'brand')
+ICON = Image.open(os.path.join(B, 'icon.png')).convert('RGB'); MARK = Image.open(os.path.join(B, 'mark.png')).convert('RGBA')
+FAV = Image.open(os.path.join(B, 'favicon.png')).convert('RGB')
+NAVY_BG = ICON.getpixel((8, 8))
+def icon(px, name): ICON.resize((px, px), Image.LANCZOS).save(os.path.join(OUT, name))
+def maskable(px, name):
+    c = Image.new('RGB', (px, px), NAVY_BG); m = int(px*.80); c.paste(ICON.resize((m, m), Image.LANCZOS), ((px-m)//2, (px-m)//2)); c.save(os.path.join(OUT, name))
+icon(512, 'icons/icon-512.png'); icon(192, 'icons/icon-192.png'); icon(180, 'icons/apple-touch-icon.png')
+maskable(512, 'icons/maskable-512.png'); maskable(192, 'icons/maskable-192.png')
+FAV.resize((32, 32), Image.LANCZOS).save(os.path.join(OUT, 'icons/favicon-32.png'))
+MARK.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, 'brand/mark.webp'), quality=92, method=6)
 def text_c(ctx, t, x, y, face, size, rgb, track=0, bold=False):
     ctx.select_font_face(face, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(size)
     ws = [ctx.text_extents(c)[4] for c in t]; cx = x - (sum(ws) + track*(len(t)-1))/2; ctx.set_source_rgb(*rgb)
@@ -28,7 +35,7 @@ for w, h, r in SPL:
     text_c(ctx, 'FRANCHISE', W/2, top + ms + W*.255, 'DM Sans', W*.042, H(BM.ORANGE), W*.022, True)
     surf.write_to_png('/tmp/spl.png')
     base = Image.open('/tmp/spl.png').convert('RGBA')
-    if ms not in markcache: markcache[ms] = render(BM.svg(False, 0), ms)
+    if ms not in markcache: markcache[ms] = MARK.resize((ms, ms), Image.LANCZOS)
     base.alpha_composite(markcache[ms], (int(W/2 - ms/2), int(top)))
     base.convert('RGB').save(os.path.join(OUT, f'splash/launch-{w}x{h}@{r}x.png'))
 print('ok')
