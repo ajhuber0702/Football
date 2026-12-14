@@ -172,6 +172,7 @@ const UI = {
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
       <button class="btn" onclick="UI.alertHistory()">Recent alerts</button>
+      <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
       <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
@@ -677,15 +678,17 @@ const UI = {
     };
     let list;
     if (cat === 'COACH') list = sug.special ? [] : [sug.name, ...sug.alts];
-    else list = Object.keys(PLAYS).filter(n => PLAYS[n].cat === cat).sort((a, b) => avail.includes(b) - avail.includes(a));
+    else if (cat === 'MINE') list = Object.keys(PLAYS).filter(n => PLAYS[n].custom);
+    else list = Object.keys(PLAYS).filter(n => PLAYS[n].cat === cat && !PLAYS[n].custom).sort((a, b) => avail.includes(b) - avail.includes(a));
     const togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     UI.html('#gOverlay', `<div class="playbook">
       <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
       <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
       ${d.down === 4 && !d.conv ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
-      <div class="pbtabs">${[['COACH', '★ Coach'], ...PLAY_CATS].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
-      <div class="pbgrid">${list.map(card).join('') || '<p class="small muted">Or pick a play from the tabs to go for it.</p>'}</div></div>`);
+      <div class="pbtabs">${[['COACH', '★ Coach'], ...PLAY_CATS, ['MINE', '✎ Mine']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
+      <div class="pbgrid">${list.map(card).join('')}${cat === 'MINE' ? `<button class="playcard pd-new" onclick="PD.open(null,'game')" ${MYPLAYS.list.length >= MYPLAYS.MAX ? 'disabled' : ''}><b>+ Draw a play</b><span class="small">Design your own routes</span></button>${list.length ? `<button class="playcard pd-new" onclick="UI.pickEditPlay()"><b>✎ Edit a play</b><span class="small">Change or delete one of yours</span></button>` : ''}` : (list.length ? '' : '<p class="small muted">Or pick a play from the tabs to go for it.</p>')}</div></div>`);
   },
+  pickEditPlay() { UI.sheet(`<h3>Edit which play?</h3><div class="col gap">${MYPLAYS.list.map(p => `<button class="btn" onclick="UI.closeSheet();PD.open('${p.name}','game')">${esc(p.name)}</button>`).join('')}<button class="btn ghost" onclick="UI.closeSheet()">Cancel</button></div>`); },
   runSuggestion() { const s = G.suggestion; if (s.special) specialTeams(s.name); else choosePlay(s.name); },
   // Defensive call before each simulated opponent drive
   gameDefCall(adv) {
@@ -700,6 +703,7 @@ const UI = {
   setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); },
   setLength(k) { try { localStorage.setItem('cgl_len', k); } catch (e) {} },
   playDiagram(name) {
+    if (!PLAYS[name]) return '';
     const P = PLAYS[name], F = LIVE.FORMATION, X = x => 50 + x * 2.2, Y = y => clamp(46 - y * 0.95, 4, 58);
     const side = { WR1: -1, WR2: 1, WR3: 1, RB: 1 };
     let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="46" y2="46" stroke="#3B82F6" stroke-width="1"/>`;
@@ -707,11 +711,12 @@ const UI = {
     for (const [role, [x, y]] of Object.entries(F)) {
       const r = P.routes[role];
       if (r === 'block') s += `<path d="M${X(x)} ${Y(y)} L${X(x)} ${Y(y + 2.5)} M${X(x) - 3} ${Y(y + 2.5)} L${X(x) + 3} ${Y(y + 2.5)}" stroke="#CBD5E1" stroke-width="1.5"/>`;
-      else if (r) s += `<polyline points="${[[x, y], ...r.map(([dx, dy]) => [x - side[role] * dx, y + dy])].map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      else if (r) s += `<polyline points="${[[x, y], ...r.map(([dx, dy]) => [P.abs ? x + dx : x - side[role] * dx, y + dy])].map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 2"/>`;
       s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="${role === 'QB' ? '#FACC15' : '#F8FAFC'}"/>`;
     }
     const arrow = (pts, col) => `<polyline points="${pts.map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
-    if (P.type === 'run') s += arrow(R.counter ? [[0, -7], [-3, -6], [R.hole, -1], [R.hole, 6]] : [[0, -7], [R.hole * (R.pitch ? 1 : 0.6), -2], [R.hole, 6]], '#FACC15');
+    if (P.type === 'run' && R.absHole != null) s += arrow([[0, -7], [R.absHole * (R.pitch ? 1 : 0.6), -2], [R.absHole, 6]], '#FACC15');
+    else if (P.type === 'run') s += arrow(R.counter ? [[0, -7], [-3, -6], [R.hole, -1], [R.hole, 6]] : [[0, -7], [R.hole * (R.pitch ? 1 : 0.6), -2], [R.hole, 6]], '#FACC15');
     if (P.type === 'qbrun') s += arrow(R.qbdraw ? [[0, -4.5], [0, -7], [0, 6]] : [[0, -4.5], [0, 5]], '#FACC15');
     if (P.type === 'jet') s += arrow([[10, -1.5], [0, -2], [-14, -1], [-15, 7]], '#FACC15');
     if (P.type === 'option') s += arrow([[0, -4.5], [4, 4]], '#FACC15') + arrow([[0, -7], [2, -2], [2, 6]], '#FDE68A');

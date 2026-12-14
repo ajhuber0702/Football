@@ -1236,7 +1236,7 @@ function validateState(st) {
   if (!st.teams[st.user]) throw new Error('User team not found');
   return true;
 }
-function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); }
+function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); if (typeof MYPLAYS !== 'undefined') MYPLAYS.syncFromSave(); }
 function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }

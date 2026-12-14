@@ -342,6 +342,7 @@ function setupFormation(playName) {
   const play = PLAYS[playName]; G.play = Object.assign({ name: playName }, play);
   const R = play.run || {};
   if (R.hole != null) G.hole = clamp(bx + G.wide * R.hole, 4, LIVE.FIELD_W - 4);
+  if (R.absHole != null) G.hole = clamp(bx + R.absHole, 4, LIVE.FIELD_W - 4);
   if (play.type === 'jet') G.hole = clamp(bx - 12, 4, LIVE.FIELD_W - 4);
   if (play.type === 'pitchOption') G.hole = clamp(bx + G.wide * 10, 4, LIVE.FIELD_W - 4);
   for (const e of ents) {
@@ -349,7 +350,7 @@ function setupFormation(playName) {
     const spec = play.routes[e.role];
     const side = e.role === 'RB' ? G.wide : SIDE[e.role];
     if (spec === 'block') { e.blocker = true; continue; }
-    if (spec) e.route = spec.map(([dx, dy]) => ({ x: clamp(e.x - side * dx, 1, LIVE.FIELD_W - 1), y: e.y + dy }));
+    if (spec) e.route = spec.map(([dx, dy]) => ({ x: clamp(play.abs ? e.x + dx : e.x - side * dx, 1, LIVE.FIELD_W - 1), y: e.y + dy }));
   }
   if (play.type === 'jet') { const w3 = ents[6]; w3.route = [{ x: clamp(bx - 13, 2, LIVE.FIELD_W - 2), y: los - 1.5 }, { x: clamp(bx - 15, 2, LIVE.FIELD_W - 2), y: los + 8 }]; }
   // formation slide-in
@@ -769,7 +770,7 @@ function suggestPlay() {
   // what counts as success on this down
   const need = Math.min(toGoal, down === 1 ? Math.min(togo, 4) : down === 2 ? Math.max(1, togo * 0.6) : togo);
   const log = G.playLog || {};
-  const scored = availablePlays().map(name => {
+  const scored = availablePlays().filter(n => !PLAYS[n].custom).map(name => {
     const p = PLAYS[name], t = p.tags || [], base = PLAY_EV[name] || [3, 4, 0.05];
     const cat = p.cat === 'OPTION' ? (p.type === 'pass' ? 'SHORT' : 'RUN') : p.cat;
     const L = log[name], k = 4;
