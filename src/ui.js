@@ -877,6 +877,7 @@ function fitApp() {
   de.style.setProperty('--gap', Math.max(0, h - layoutH) + 'px');
   // keep the header clear of iOS's blurred status-bar edge
   de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
+  de.style.setProperty('--sab-min', iosApp ? '24px' : '0px');
   if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
 }
 function checkOrientation() {

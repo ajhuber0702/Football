@@ -114,8 +114,8 @@ ul{padding-left:18px;line-height:1.5}
 .lvl{color:var(--accent-safe);letter-spacing:2px}
 /* sheet */
 #modal{display:none}#modal.open{display:block}
-.sheet-bg{position:fixed;top:0;left:0;right:0;bottom:calc(-1 * var(--gap,0px));background:rgba(0,0,0,.6);z-index:40}
-.sheet{position:fixed;left:0;right:0;bottom:calc(-1 * var(--gap,0px));max-height:88dvh;overflow-y:auto;background:#0F172A;border-top:1px solid #334155;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + var(--sab));z-index:41;max-width:640px;margin:0 auto;animation:up .22s ease-out}
+.sheet-bg{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);background:rgba(0,0,0,.6);z-index:40}
+.sheet{position:fixed;left:0;right:0;bottom:auto;top:var(--app-h,100%);translate:0 -100%;max-height:calc(var(--app-h,100dvh) * .88);overflow-y:auto;background:#0F172A;border-top:1px solid #334155;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + max(var(--sab), var(--sab-min,0px)));z-index:41;max-width:640px;margin:0 auto;animation:up .22s ease-out}
 .sheet .btn{width:100%}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .pc-head{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,var(--tp),#0F172A);margin:-18px -16px 12px;padding:18px 16px;border-radius:18px 18px 0 0}.pc-head h3{margin:2px 0}
@@ -3697,6 +3697,7 @@ function fitApp() {
   de.style.setProperty('--gap', Math.max(0, h - layoutH) + 'px');
   // keep the header clear of iOS's blurred status-bar edge
   de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
+  de.style.setProperty('--sab-min', iosApp ? '24px' : '0px');
   if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
 }
 function checkOrientation() {
