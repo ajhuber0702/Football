@@ -1236,14 +1236,18 @@ function draftPick(playerId) {
 function cpuDraftChoice(t) {
   const pool = Object.values(S.players).filter(p => p.prospect);
   const counts = {}; for (const p of teamPlayers(t)) counts[p.pos] = (counts[p.pos] || 0) + 1;
-  const score = p => { const est = clamp(p.ovr + p.noise.ovr * 2, 25, 99), pot = clamp(p.potential + p.noise.pot * 2, 40, 99); return est * 0.6 + pot * 0.4 + ((counts[p.pos] || 0) < CONFIG.ROSTER_REQ[p.pos] ? 6 : 0); };
+  const score = p => { const est = clamp(p.ovr + p.noise.ovr * 2, 25, 99), pot = clamp(p.potential + p.noise.pot * 2, 40, 99); return est * 0.6 + pot * 0.4 + ((counts[p.pos] || 0) < CONFIG.ROSTER_REQ[p.pos] ? 6 : 0) - draftSurplus(counts, p.pos); };
   return pool.sort((a, b) => score(b) - score(a))[0];
 }
+// Don't stack kickers and punters (or any spot that's already full) in the draft
+function draftSurplus(counts, pos) { const have = counts[pos] || 0, need = CONFIG.ROSTER_REQ[pos]; return have < need ? 0 : ST_POS.includes(pos) ? 40 : 4 * (have - need + 1); }
 function userDraftAuto() {
   const D = S.draft;
   const pool = Object.values(S.players).filter(p => p.prospect);
   const fromBoard = D.board.map(id => S.players[id]).find(p => p && p.prospect);
-  return fromBoard || pool.sort((a, b) => scoutView(b).ovr[1] + (b.scout >= 2 ? 3 : 0) - scoutView(a).ovr[1] - (a.scout >= 2 ? 3 : 0))[0];
+  const counts = {}; for (const p of teamPlayers(S.teams[S.user])) counts[p.pos] = (counts[p.pos] || 0) + 1;
+  const val = p => scoutView(p).ovr[1] + (p.scout >= 2 ? 3 : 0) - draftSurplus(counts, p.pos);
+  return fromBoard || pool.sort((a, b) => val(b) - val(a))[0];
 }
 // Advance CPU picks until it's the user's turn or the draft ends. Returns true if draft over.
 function draftRunCPU() {
@@ -1285,7 +1289,7 @@ function cpuManage(t, faDay) {
     for (const pos of POS) for (const p of st[pos]) if (!worst || p.ovr < worst.ovr) worst = p;
     if (worst) {
       const fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === worst.pos && p.ovr > worst.ovr + 2 && marketValue(p) <= capSpace(t) - 3).sort((a, b) => b.ovr - a.ovr)[0];
-      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); }
+      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); if (ST_POS.includes(fa.pos) && worst.contract.yearsLeft <= 1) releasePlayer(t, worst); }
     }
   }
   // trim roster
@@ -1887,7 +1891,7 @@ function snap() {
   for (const e of G.ents) {
     if (e.pos === 'DL') {
       const ol = G.ents.filter(x => x.pos === 'OL');
-      let block = play.screen ? 0.8 : passLike ? 3.0 : 1.4;
+      let block = play.screen ? 0.8 : passLike ? 3.0 : 1.9;
       const blk = Math.max(...ol.map(o => liveRating(o, 'BLK'))), prs = liveRating(e, 'PRS');
       block = clamp(block * (0.6 + 0.8 * (blk - prs + 50) / 100), 0.4, 4.0);
       if (ol.some(o => o.p.traits.includes('Brick Wall'))) block += 0.5;
@@ -1963,7 +1967,7 @@ function autoRunDir(e) {
 function qbScript(qb) {
   const p = G.play, R = p.run || {}, los = G.drive.los, bx = G.drive.ballX;
   if (p.type === 'pitchOption') { if (G.t > 1.6) { G.qbRunner = true; return null; } return [qb.x + G.wide * 6, los - 1]; }
-  if (R.qbdraw) { if (G.t > 0.55) { G.qbRunner = true; G.phase = 'run'; return null; } return [bx, los - 5.5]; }
+  if (R.qbdraw) { if (G.t > 0.45) { G.qbRunner = true; G.phase = 'run'; return null; } return [bx, los - 3.2]; }
   if (R.draw && !G.handed) return [bx, los - 5.5];
   if (p.type === 'option' && !G.optionDone) return [qb.x, qb.y];
   if (p.type === 'pass') {
@@ -2116,12 +2120,12 @@ function defenseAI(e, dt, mul, qb, los) {
   }
   if (e.pos === 'DL' && G.phase === 'run' && play.type === 'pass') e.blockLeft = Math.min(e.blockLeft, 0.4);
   if (e.pos !== 'DL' && (isRunBlock() || G.phase === 'run')) {
-    e.rblock = e.rblock == null ? 0.6 : e.rblock;
     const blocker = G.ents.find(o => o.side === 'O' && o !== G.carrier && o.role !== 'QB' && v2.dist(o, e) < 1.9);
-    if (blocker && e.rblock > 0) { e.rblock -= dt; mul *= 0.6; }
+    if (e.rblock == null && blocker) e.rblock = clamp(0.8 + (liveRating(blocker, 'BLK') - liveRating(e, 'TAK')) / 60 + rf(-0.15, 0.25), 0.45, 1.6);
+    if (blocker && e.rblock > 0) { e.rblock -= dt; mul *= 0.4; }
   }
   // counters and play-action freeze the linebackers
-  if (e.pos === 'LB' && play.run && play.run.counter && G.t < G.react + 0.45) { steer(e, G.drive.ballX - G.wide * 3, los + 3.5, mul * 0.7, dt); return; }
+  if (e.pos === 'LB' && play.run && play.run.counter && G.t < G.react + 0.22) { steer(e, G.drive.ballX - G.wide * 3, los + 3.5, mul * 0.7, dt); return; }
   if (play.pa && G.t < G.react + 0.6 && (e.pos === 'LB' || e.pos === 'S')) { steer(e, e.x, e.pos === 'S' ? los + 9 : los + 2, mul, dt); return; }
   if (e.pos === 'LB' && isRunBlock() && !G.keyed && !G.stacked && G.t < G.react + ((play.run && play.run.pitch) || play.type === 'jet' || play.type === 'pitchOption' ? 0.3 : 0.08)) { e.vx *= 0.9; e.vy *= 0.9; return; }
   if (G.blitzers.has(e.role) && G.phase === 'pre') {
@@ -2367,15 +2371,19 @@ function tackleCheck(c) {
         }
       }
       // tackled
-      addStat(d.p, 'tkl', 1);
+      G.lastTackler = d.role; addStat(d.p, 'tkl', 1);
       const qb = ent('QB');
-      const sack = c === qb && !G.thrown && c.y < G.drive.los;
+      const sack = c === qb && !G.thrown && c.y < G.drive.los && G.play.type === 'pass' && !G.qbRunner;
       if (sack) addStat(d.p, 'sacks', 1);
       shake(sack ? 8 : 4); dust(c.x, c.y); AUDIO.tackle(sack); vibrate(20);
       const fum = clamp((liveRating(d, 'HIT') - liveRating(c, 'CAR')) / 8, 0, 6);
       if (rnd() * 100 < fum && chance(0.6)) { floatText('FUMBLE!', c.x, c.y + 1.5, '#EF4444'); return endPlay('fumble', c.y); }
-      if (c.y < 10) return endPlay('safety', c.y);
-      return endPlay(sack ? 'sack' : 'tackle', c.y);
+      // runners fall forward through contact (more for strong backs and QB sneaks)
+      let fall = sack ? 0 : clamp(Math.max(0, c.vy) * 0.12 + (liveRating(c, 'STR') - 55) / 40, 0, 1.6);
+      if (G.play.run && G.play.run.sneak && c === qb) fall += rf(0.2, 0.9) + (liveRating(c, 'STR') - 50) / 90;
+      const spotY = c.y + fall;
+      if (spotY < 10) return endPlay('safety', spotY);
+      return endPlay(sack ? 'sack' : 'tackle', spotY);
     }
   }
 }
@@ -3154,7 +3162,8 @@ function finishConversion() { G.state = 'BETWEEN'; G.drive = G.savedDrive || G.d
 
 /* ---------- kickoff and punt returns (you have the ball) ---------- */
 function startReturn(kind, landHint, note) {
-  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = teamPlayers(G.opp).filter(p => p.injury <= 0 && ['LB', 'CB', 'S', 'WR', 'RB'].includes(p.pos)).sort((a, b) => (b.ratings.SPD + b.ratings.TAK) - (a.ratings.SPD + a.ratings.TAK)).slice(0, 6);
+  them.push(them[0]);   // slot 7 becomes the kicker/punter below
   const oppK = G.oSt.K && G.oSt.K[0], oppP = G.oSt.P && G.oSt.P[0];
   const E = (p, side, role, x, y) => { const e = mkEnt(p, side, role, x, y); e.pos = p.pos; e.x0 = x; return e; };
   G.drive = null; G.settle = null; G.play = { name: kind === 'KO' ? 'KICKOFF RETURN' : 'PUNT RETURN', type: 'return', cat: 'ST' };
@@ -3182,16 +3191,19 @@ function startReturn(kind, landHint, note) {
   });
   them.forEach((p, i) => {
     let x, y;
-    if (kind === 'KO') { x = i === 3 ? 26.67 : 5 + i * 7.2; y = i === 3 ? kickY + 5 : kickY + 1; }
-    else { x = i === 0 ? 3 : i === 1 ? 50 : i === them.length - 1 ? kickX : kickX + (i - 3.5) * 2.2; y = i === them.length - 1 ? kickY : kickY - 13; }
-    const isK = (i === 3 && kind === 'KO') || (kind !== 'KO' && i === them.length - 1), kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
+    const last = i === them.length - 1;
+    if (kind === 'KO') { x = last ? 26.67 : 4 + i * 9.06; y = last ? kickY + 5 : kickY + 1; }
+    else { x = i === 0 ? 3 : i === 1 ? 50 : last ? kickX : kickX + (i - 3.5) * 2.2; y = last ? kickY : kickY - 13; }
+    const isK = last, kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
     const e = E(kp, 'D', isK ? 'K' : 'C' + i, x, y); ents.push(e);
   });
   // the kicker plus one more stay back as safeties; the outside men keep contain
   const cov = ents.filter(e => e.side === 'D');
   cov.sort((a, b) => a.x0 - b.x0); cov[0].lane = 'contain'; cov[cov.length - 1].lane = 'contain';
-  const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'safety';
-  const mid = cov.filter(e => !e.lane).sort((a, b) => Math.abs(a.x0 - 26.67) - Math.abs(b.x0 - 26.67))[0]; if (mid) mid.lane = 'safety2';
+  // the two fastest middle men are the safeties; the kicker trails as a last resort
+  const mids = cov.filter(e => !e.lane && e.role !== 'K').sort((a, b) => entSpeed(b) - entSpeed(a));
+  if (mids[0]) mids[0].lane = 'safety'; if (mids[1]) mids[1].lane = 'safety2';
+  const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'kicker';
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
   G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0; G.t = 0;
@@ -3320,7 +3332,7 @@ function stepReturn(dt) {
       if (e.lane === 'contain' && c.y < e.y - 2) { tx = e.x0 < 26.67 ? Math.min(tx, c.x - 1.5) : Math.max(tx, c.x + 1.5); }
       steer(e, tx, ty, cs, dt);
     } else {
-      const lx = R.landX + (e.x0 - 26.67) * 0.55, hold = e.lane === 'safety' ? 16 : e.lane === 'safety2' ? 11 : e.lane === 'contain' ? 6 : 4;
+      const lx = R.landX + (e.x0 - 26.67) * 0.55, hold = e.lane === 'kicker' ? 22 : e.lane === 'safety' ? 13 : e.lane === 'safety2' ? 9 : e.lane === 'contain' ? 6 : 3;
       steer(e, lx, R.landY + hold, cs, dt);
     }
   }

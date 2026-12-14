@@ -318,7 +318,8 @@ function finishConversion() { G.state = 'BETWEEN'; G.drive = G.savedDrive || G.d
 
 /* ---------- kickoff and punt returns (you have the ball) ---------- */
 function startReturn(kind, landHint, note) {
-  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = teamPlayers(G.opp).filter(p => p.injury <= 0 && ['LB', 'CB', 'S', 'WR', 'RB'].includes(p.pos)).sort((a, b) => (b.ratings.SPD + b.ratings.TAK) - (a.ratings.SPD + a.ratings.TAK)).slice(0, 6);
+  them.push(them[0]);   // slot 7 becomes the kicker/punter below
   const oppK = G.oSt.K && G.oSt.K[0], oppP = G.oSt.P && G.oSt.P[0];
   const E = (p, side, role, x, y) => { const e = mkEnt(p, side, role, x, y); e.pos = p.pos; e.x0 = x; return e; };
   G.drive = null; G.settle = null; G.play = { name: kind === 'KO' ? 'KICKOFF RETURN' : 'PUNT RETURN', type: 'return', cat: 'ST' };
@@ -346,16 +347,19 @@ function startReturn(kind, landHint, note) {
   });
   them.forEach((p, i) => {
     let x, y;
-    if (kind === 'KO') { x = i === 3 ? 26.67 : 5 + i * 7.2; y = i === 3 ? kickY + 5 : kickY + 1; }
-    else { x = i === 0 ? 3 : i === 1 ? 50 : i === them.length - 1 ? kickX : kickX + (i - 3.5) * 2.2; y = i === them.length - 1 ? kickY : kickY - 13; }
-    const isK = (i === 3 && kind === 'KO') || (kind !== 'KO' && i === them.length - 1), kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
+    const last = i === them.length - 1;
+    if (kind === 'KO') { x = last ? 26.67 : 4 + i * 9.06; y = last ? kickY + 5 : kickY + 1; }
+    else { x = i === 0 ? 3 : i === 1 ? 50 : last ? kickX : kickX + (i - 3.5) * 2.2; y = last ? kickY : kickY - 13; }
+    const isK = last, kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
     const e = E(kp, 'D', isK ? 'K' : 'C' + i, x, y); ents.push(e);
   });
   // the kicker plus one more stay back as safeties; the outside men keep contain
   const cov = ents.filter(e => e.side === 'D');
   cov.sort((a, b) => a.x0 - b.x0); cov[0].lane = 'contain'; cov[cov.length - 1].lane = 'contain';
-  const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'safety';
-  const mid = cov.filter(e => !e.lane).sort((a, b) => Math.abs(a.x0 - 26.67) - Math.abs(b.x0 - 26.67))[0]; if (mid) mid.lane = 'safety2';
+  // the two fastest middle men are the safeties; the kicker trails as a last resort
+  const mids = cov.filter(e => !e.lane && e.role !== 'K').sort((a, b) => entSpeed(b) - entSpeed(a));
+  if (mids[0]) mids[0].lane = 'safety'; if (mids[1]) mids[1].lane = 'safety2';
+  const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'kicker';
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
   G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0; G.t = 0;
@@ -484,7 +488,7 @@ function stepReturn(dt) {
       if (e.lane === 'contain' && c.y < e.y - 2) { tx = e.x0 < 26.67 ? Math.min(tx, c.x - 1.5) : Math.max(tx, c.x + 1.5); }
       steer(e, tx, ty, cs, dt);
     } else {
-      const lx = R.landX + (e.x0 - 26.67) * 0.55, hold = e.lane === 'safety' ? 16 : e.lane === 'safety2' ? 11 : e.lane === 'contain' ? 6 : 4;
+      const lx = R.landX + (e.x0 - 26.67) * 0.55, hold = e.lane === 'kicker' ? 22 : e.lane === 'safety' ? 13 : e.lane === 'safety2' ? 9 : e.lane === 'contain' ? 6 : 3;
       steer(e, lx, R.landY + hold, cs, dt);
     }
   }

@@ -391,7 +391,7 @@ function snap() {
   for (const e of G.ents) {
     if (e.pos === 'DL') {
       const ol = G.ents.filter(x => x.pos === 'OL');
-      let block = play.screen ? 0.8 : passLike ? 3.0 : 1.4;
+      let block = play.screen ? 0.8 : passLike ? 3.0 : 1.9;
       const blk = Math.max(...ol.map(o => liveRating(o, 'BLK'))), prs = liveRating(e, 'PRS');
       block = clamp(block * (0.6 + 0.8 * (blk - prs + 50) / 100), 0.4, 4.0);
       if (ol.some(o => o.p.traits.includes('Brick Wall'))) block += 0.5;
@@ -467,7 +467,7 @@ function autoRunDir(e) {
 function qbScript(qb) {
   const p = G.play, R = p.run || {}, los = G.drive.los, bx = G.drive.ballX;
   if (p.type === 'pitchOption') { if (G.t > 1.6) { G.qbRunner = true; return null; } return [qb.x + G.wide * 6, los - 1]; }
-  if (R.qbdraw) { if (G.t > 0.55) { G.qbRunner = true; G.phase = 'run'; return null; } return [bx, los - 5.5]; }
+  if (R.qbdraw) { if (G.t > 0.45) { G.qbRunner = true; G.phase = 'run'; return null; } return [bx, los - 3.2]; }
   if (R.draw && !G.handed) return [bx, los - 5.5];
   if (p.type === 'option' && !G.optionDone) return [qb.x, qb.y];
   if (p.type === 'pass') {
@@ -620,12 +620,12 @@ function defenseAI(e, dt, mul, qb, los) {
   }
   if (e.pos === 'DL' && G.phase === 'run' && play.type === 'pass') e.blockLeft = Math.min(e.blockLeft, 0.4);
   if (e.pos !== 'DL' && (isRunBlock() || G.phase === 'run')) {
-    e.rblock = e.rblock == null ? 0.6 : e.rblock;
     const blocker = G.ents.find(o => o.side === 'O' && o !== G.carrier && o.role !== 'QB' && v2.dist(o, e) < 1.9);
-    if (blocker && e.rblock > 0) { e.rblock -= dt; mul *= 0.6; }
+    if (e.rblock == null && blocker) e.rblock = clamp(0.8 + (liveRating(blocker, 'BLK') - liveRating(e, 'TAK')) / 60 + rf(-0.15, 0.25), 0.45, 1.6);
+    if (blocker && e.rblock > 0) { e.rblock -= dt; mul *= 0.4; }
   }
   // counters and play-action freeze the linebackers
-  if (e.pos === 'LB' && play.run && play.run.counter && G.t < G.react + 0.45) { steer(e, G.drive.ballX - G.wide * 3, los + 3.5, mul * 0.7, dt); return; }
+  if (e.pos === 'LB' && play.run && play.run.counter && G.t < G.react + 0.22) { steer(e, G.drive.ballX - G.wide * 3, los + 3.5, mul * 0.7, dt); return; }
   if (play.pa && G.t < G.react + 0.6 && (e.pos === 'LB' || e.pos === 'S')) { steer(e, e.x, e.pos === 'S' ? los + 9 : los + 2, mul, dt); return; }
   if (e.pos === 'LB' && isRunBlock() && !G.keyed && !G.stacked && G.t < G.react + ((play.run && play.run.pitch) || play.type === 'jet' || play.type === 'pitchOption' ? 0.3 : 0.08)) { e.vx *= 0.9; e.vy *= 0.9; return; }
   if (G.blitzers.has(e.role) && G.phase === 'pre') {
@@ -871,15 +871,19 @@ function tackleCheck(c) {
         }
       }
       // tackled
-      addStat(d.p, 'tkl', 1);
+      G.lastTackler = d.role; addStat(d.p, 'tkl', 1);
       const qb = ent('QB');
-      const sack = c === qb && !G.thrown && c.y < G.drive.los;
+      const sack = c === qb && !G.thrown && c.y < G.drive.los && G.play.type === 'pass' && !G.qbRunner;
       if (sack) addStat(d.p, 'sacks', 1);
       shake(sack ? 8 : 4); dust(c.x, c.y); AUDIO.tackle(sack); vibrate(20);
       const fum = clamp((liveRating(d, 'HIT') - liveRating(c, 'CAR')) / 8, 0, 6);
       if (rnd() * 100 < fum && chance(0.6)) { floatText('FUMBLE!', c.x, c.y + 1.5, '#EF4444'); return endPlay('fumble', c.y); }
-      if (c.y < 10) return endPlay('safety', c.y);
-      return endPlay(sack ? 'sack' : 'tackle', c.y);
+      // runners fall forward through contact (more for strong backs and QB sneaks)
+      let fall = sack ? 0 : clamp(Math.max(0, c.vy) * 0.12 + (liveRating(c, 'STR') - 55) / 40, 0, 1.6);
+      if (G.play.run && G.play.run.sneak && c === qb) fall += rf(0.2, 0.9) + (liveRating(c, 'STR') - 50) / 90;
+      const spotY = c.y + fall;
+      if (spotY < 10) return endPlay('safety', spotY);
+      return endPlay(sack ? 'sack' : 'tackle', spotY);
     }
   }
 }

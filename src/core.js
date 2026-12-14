@@ -972,14 +972,18 @@ function draftPick(playerId) {
 function cpuDraftChoice(t) {
   const pool = Object.values(S.players).filter(p => p.prospect);
   const counts = {}; for (const p of teamPlayers(t)) counts[p.pos] = (counts[p.pos] || 0) + 1;
-  const score = p => { const est = clamp(p.ovr + p.noise.ovr * 2, 25, 99), pot = clamp(p.potential + p.noise.pot * 2, 40, 99); return est * 0.6 + pot * 0.4 + ((counts[p.pos] || 0) < CONFIG.ROSTER_REQ[p.pos] ? 6 : 0); };
+  const score = p => { const est = clamp(p.ovr + p.noise.ovr * 2, 25, 99), pot = clamp(p.potential + p.noise.pot * 2, 40, 99); return est * 0.6 + pot * 0.4 + ((counts[p.pos] || 0) < CONFIG.ROSTER_REQ[p.pos] ? 6 : 0) - draftSurplus(counts, p.pos); };
   return pool.sort((a, b) => score(b) - score(a))[0];
 }
+// Don't stack kickers and punters (or any spot that's already full) in the draft
+function draftSurplus(counts, pos) { const have = counts[pos] || 0, need = CONFIG.ROSTER_REQ[pos]; return have < need ? 0 : ST_POS.includes(pos) ? 40 : 4 * (have - need + 1); }
 function userDraftAuto() {
   const D = S.draft;
   const pool = Object.values(S.players).filter(p => p.prospect);
   const fromBoard = D.board.map(id => S.players[id]).find(p => p && p.prospect);
-  return fromBoard || pool.sort((a, b) => scoutView(b).ovr[1] + (b.scout >= 2 ? 3 : 0) - scoutView(a).ovr[1] - (a.scout >= 2 ? 3 : 0))[0];
+  const counts = {}; for (const p of teamPlayers(S.teams[S.user])) counts[p.pos] = (counts[p.pos] || 0) + 1;
+  const val = p => scoutView(p).ovr[1] + (p.scout >= 2 ? 3 : 0) - draftSurplus(counts, p.pos);
+  return fromBoard || pool.sort((a, b) => val(b) - val(a))[0];
 }
 // Advance CPU picks until it's the user's turn or the draft ends. Returns true if draft over.
 function draftRunCPU() {
@@ -1021,7 +1025,7 @@ function cpuManage(t, faDay) {
     for (const pos of POS) for (const p of st[pos]) if (!worst || p.ovr < worst.ovr) worst = p;
     if (worst) {
       const fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === worst.pos && p.ovr > worst.ovr + 2 && marketValue(p) <= capSpace(t) - 3).sort((a, b) => b.ovr - a.ovr)[0];
-      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); }
+      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); if (ST_POS.includes(fa.pos) && worst.contract.yearsLeft <= 1) releasePlayer(t, worst); }
     }
   }
   // trim roster
