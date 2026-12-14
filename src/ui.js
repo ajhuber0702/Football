@@ -22,7 +22,7 @@ const UI = {
     return range ? `<span class="ovr range ${cls}">${range[0]}–${range[1]}</span>` : `<span class="ovr ${cls}">${v}</span>`;
   },
   bar(v, max = 99, color) { return `<span class="bar" role="meter" aria-valuenow="${Math.round(v)}" aria-valuemax="${max}"><i style="width:${clamp(v / max * 100, 0, 100)}%;${color ? 'background:' + color : ''}"></i></span>`; },
-  autosave() { if (!S || S.exhibition) return; S.slot = UI.slot; if (!saveGame(UI.slot)) UI.toast('Could not save on this device (storage full?)', 'bad'); cloudQueue(UI.slot); },
+  autosave() { if (!S || S.exhibition) return; S.slot = UI.slot; UI._savedAt = Date.now(); const tag = document.getElementById('saveTag'); if (tag) { tag.textContent = '✓ Saved'; tag.classList.remove('flash'); void tag.offsetWidth; tag.classList.add('flash'); } if (!saveGame(UI.slot)) UI.toast('Could not save on this device (storage full?)', 'bad'); cloudQueue(UI.slot); },
   cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.' : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
   cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
   sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
@@ -146,7 +146,9 @@ const UI = {
     UI._preview = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
     UI.toast(`Welcome to ${S.teams[abbr].city}!`);
   },
-  enterHub() { UI._onTitle = false; document.body.classList.remove('dark-title'); UI.stopGame(); UI.theme(); UI.render(); },
+  enterHub() {
+    if (S && S.pendingResult && !S.exhibition) { const g = userGame(); if (g && liveKey(g) === S.pendingResult.key && !g.played) { UI._snap = S.pendingResult.snap; UI.boxScore(g, S.pendingResult.res); return; } S.pendingResult = null; }
+    UI._onTitle = false; document.body.classList.remove('dark-title'); UI.stopGame(); UI.theme(); UI.render(); },
 
   /* ---------- hub frame ---------- */
   render() {
@@ -155,7 +157,7 @@ const UI = {
     const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs && S.playoffs.round === 1 ? 'Cup Final' : 'Semifinals', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
     const body = UI['tab_' + UI.tab]();
     UI.html('#app', `<div class="hub">
-      <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
+      <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel} · <span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></div></div>
       <div class="tb-money"><div><span class="small muted">Funds</span>${UI.money(t.cash)}</div><div><span class="small muted">Cap space</span>${UI.money(capSpace(t))}</div></div>
       <button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
       <main class="content" id="content">${body}</main>
@@ -214,7 +216,8 @@ const UI = {
         main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
           <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vs">VS</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
           ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
-          <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">▶ PLAY</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
+          ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
+          <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">${UI.liveFor(g) ? '▶ RESUME' : '▶ PLAY'}</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
       } else if (S.phase === 'PLAYOFFS' && !g) {
         main = `<div class="card"><h3>${S.playoffs.round === 1 ? 'Continental Cup' : 'Semifinals'}</h3><p class="muted">Your season is over. Watch the rest of the playoffs.</p><button class="btn primary big" onclick="UI.simWeekOnly()">Sim ${S.playoffs.round === 1 ? 'the Cup final' : 'the semifinals'}</button></div>`;
       }
@@ -284,17 +287,29 @@ const UI = {
     const t = S.teams[S.user], iss = rosterIssues(t).filter(s => !s.startsWith('Over the salary'));
     if (iss.length) { UI.toast(iss[0], 'bad'); return; }
     const g = userGame();
+    const L = UI.liveFor(g);
+    if (L) { UI._snap = L.snap || snapshotStats(g); startLiveGame({ game: g, resume: L, onEnd: res => UI.boxScore(g, res) }); return; }
     UI._snap = snapshotStats(g);
     startLiveGame({ game: g, onEnd: res => UI.boxScore(g, res) });
   },
+  // A saved game in progress for this matchup, if any
+  liveFor(g) { return g && S.liveGame && S.liveGame.key === liveKey(g) && !g.played ? S.liveGame : null; },
   simGame() {
-    const g = userGame(); UI._snap = snapshotStats(g);
+    const g = userGame();
+    const L = UI.liveFor(g);
+    if (L) {   // finish a saved game by simulating from where it stopped
+      UI._snap = L.snap || snapshotStats(g);
+      startLiveGame({ game: g, resume: L, onEnd: res => UI.boxScore(g, res) });
+      setTimeout(() => { if (G) { G.paused = false; UI.simRest(); } }, 120); return;
+    }
+    UI._snap = snapshotStats(g);
     const r = simGame(g, S.phase === 'PLAYOFFS');
     UI.boxScore(g, { hs: r.hs, as: r.as, userTDs: null, simmed: true });
   },
   simWeekOnly() { advanceWeek(null); UI.afterWeek(); },
   boxScore(g, res) {
-    UI.stopGame(); document.body.classList.remove('dark-title');
+    UI.stopGame(); document.body.classList.remove('dark-title'); UI._onTitle = false;
+    if (!S.exhibition) { S.liveGame = null; S.pendingResult = { key: liveKey(g), res, snap: UI._snap }; UI.autosave(); }   // survives closing the app on this screen
     const home = S.teams[g.home], away = S.teams[g.away];
     const perf = statDiff(UI._snap);
     const lines = perf.filter(x => x.line).sort((a, b) => b.score - a.score).slice(0, 8);
@@ -311,6 +326,7 @@ const UI = {
   finishGameFlow() {
     const res = UI._pendingResult; UI._pendingResult = null;
     if (S.exhibition) { UI.endExhibition(); return; }
+    S.pendingResult = null;
     advanceWeek({ hs: res.hs, as: res.as, userTDs: res.userTDs != null ? res.userTDs : undefined });
     UI.afterWeek();
   },
@@ -322,6 +338,7 @@ const UI = {
   // Front-office popup between games and at phase changes
   checkAlerts() {
     if (!S || S.exhibition) return;
+    if (UI.liveFor(userGame()) && !UI._resumeNoted) { UI._resumeNoted = true; UI.toast('Your game in progress was saved. Tap RESUME to pick up where you left off.'); }
     const list = collectAlerts(); if (!list.length) return;
     markAlertsSeen(list); UI.autosave();
     const when = S.phase === 'REGULAR' ? 'Before week ' + S.week : S.phase === 'PLAYOFFS' ? 'Playoffs' : { PRESEASON: 'Preseason', RESIGN: 'Offseason', DRAFT: 'Draft', FA: 'Free agency · Day ' + S.faDay, AWARDS: 'Season review' }[S.phase] || '';
@@ -388,8 +405,8 @@ const UI = {
       return `<div class="card depth"><h4>${pos} <span class="muted small">${CONFIG.STARTERS[pos]} starter${CONFIG.STARTERS[pos] > 1 ? 's' : ''}</span></h4>${ids.map((id, i) => { const p = S.players[id]; return `${i === CONFIG.STARTERS[pos] ? '<div class="divider"></div>' : ''}<div class="drow"><span class="grow" onclick="UI.playerCard('${id}')"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚</span>' : ''}</span>${UI.ovrBadge(p.ovr)}<button class="iconbtn sm" ${i === 0 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},-1)">▲</button><button class="iconbtn sm" ${i === ids.length - 1 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},1)">▼</button></div>`; }).join('')}</div>`;
     }).join('') + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
   },
-  moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); },
-  resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); },
+  moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); UI.autosave(); },
+  resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); UI.autosave(); },
   staffView() {
     const t = S.teams[S.user];
     return ['oc', 'dc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
@@ -813,7 +830,9 @@ function boot() {
   checkOrientation();
   UI.title();
   cloudInit();
-  document.addEventListener('visibilitychange', () => { if (document.hidden && CLOUD.pendingSlot != null) { clearTimeout(CLOUD.timer); cloudFlush(); } });
+  const saveOnLeave = () => { if (S && !S.exhibition && !VIEW.running) UI.autosave(); if (CLOUD.pendingSlot != null) { clearTimeout(CLOUD.timer); cloudFlush(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
+  window.addEventListener('pagehide', saveOnLeave);
 }
 function checkOrientation() {
   const coarse = matchMedia('(pointer: coarse)').matches;

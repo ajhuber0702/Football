@@ -169,6 +169,10 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .defbtn b{font-size:17px}.defbtn span{font-size:12px;color:#CBD5E1}.defbtn.sug{border-color:#FACC15}.defbtn:active{transform:scale(.97)}
 .defcall{margin:auto 12px calc(16px + var(--sab));max-height:86dvh;overflow-y:auto}
 @media (min-width:700px){.team-card{flex-basis:46%}}
+/* ---- autosave ---- */
+.savetag{color:inherit;opacity:.85}.savetag.flash{animation:saveflash 1.2s ease-out}
+@keyframes saveflash{0%{opacity:1;color:#BBF7D0}100%{opacity:.85}}
+.resume{background:#1E293B;border:1px solid #FACC15;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-weight:700;font-size:14px;text-align:center}
 /* ---- cloud save status ---- */
 .cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#FCD34D}
 .sheet .cloudline{text-align:left;margin:0 0 4px}

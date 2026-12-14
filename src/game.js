@@ -206,6 +206,7 @@ function startLiveGame(opts) {
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
+  if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') newUserDrive(35, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);
 }
 function newUserDrive(startY, note) {
@@ -213,7 +214,23 @@ function newUserDrive(startY, note) {
   if (note) pushBanner(note, '#0F172A', 1.4, true);
   toPlaySelect();
 }
-function toPlaySelect() { G.state = 'PLAY_SELECT'; G.stateT = 0; G.play = null; setupFormation(null); G.suggestion = suggestPlay(); UI.gamePlaySelect(); }
+/* ---------- Mid-game autosave: a snapshot at every play call and before every opponent drive ---------- */
+function liveKey(g) { return [S.season, S.phase, g.week, g.home, g.away].join('|'); }
+function saveLive(kind) {
+  if (!S || S.exhibition || !G || G.opts.exhibition) return;
+  const c = x => JSON.parse(JSON.stringify(x || {}));
+  S.liveGame = { key: liveKey(G.g), kind, short: !!G.pendingShort, score: c(G.score), half: G.half, clock: G.clock, halfLen: G.halfLen, userTDs: G.userTDs,
+    ot: G.ot, otStage: G.otStage || null, firstReceiver: G.firstReceiver, drive: G.drive ? c(G.drive) : null, stats: c(G.stats), catStats: c(G.catStats),
+    playLog: c(G.playLog), lastPlays: (G.lastPlays || []).slice(), snap: UI._snap || null, savedAt: Date.now() };
+  UI.autosave();
+}
+function resumeLive(L) {
+  Object.assign(G, { score: L.score, half: L.half, clock: L.clock, halfLen: L.halfLen || G.halfLen, userTDs: L.userTDs, ot: L.ot, otStage: L.otStage,
+    firstReceiver: L.firstReceiver, stats: L.stats, catStats: L.catStats, playLog: L.playLog, lastPlays: L.lastPlays });
+  if (L.kind === 'def' || !L.drive) { runOppDrive(L.short); return; }
+  G.drive = L.drive; pushBanner('GAME RESUMED', '#0F172A', 1.2, true); toPlaySelect();
+}
+function toPlaySelect() { G.state = 'PLAY_SELECT'; G.stateT = 0; G.play = null; setupFormation(null); G.suggestion = suggestPlay(); UI.gamePlaySelect(); saveLive('play'); }
 function availablePlays() { return Object.keys(PLAYS).filter(n => !PLAYS[n].scheme || (G.oc && G.oc.scheme === PLAYS[n].scheme)); }
 function mkEnt(p, side, role, x, y) {
   const pos = p.pos === role.replace(/\d/g, '') ? p.pos : role.replace(/\d/g, '');
@@ -891,7 +908,7 @@ function dcAdvice() {
   return { call, text: oc ? `They run a ${oc.scheme} offense. I say we ${why}.` : `I say we ${why}.` };
 }
 function runOppDrive(short) {
-  G.pendingShort = short; G.state = 'DEF_CALL'; G.stateT = 0;
+  G.pendingShort = short; saveLive('def'); G.state = 'DEF_CALL'; G.stateT = 0;
   G.defAdvice = dcAdvice();
   if (UI.autoDef) { resolveOppDrive(G.defAdvice.call); return; }
   UI.gameDefCall(G.defAdvice);
@@ -936,7 +953,7 @@ function finishOT() {
   finishLiveGame();
 }
 function finishLiveGame() {
-  G.state = 'FINAL';
+  G.state = 'FINAL'; if (S) S.liveGame = null;
   const userHome = G.g.home === S.user;
   const result = { hs: userHome ? G.score.user : G.score.opp, as: userHome ? G.score.opp : G.score.user, userTDs: G.userTDs, stats: G.stats, user: G.score.user, opp: G.score.opp };
   setTimeout(() => G.opts.onEnd(result), 400);
