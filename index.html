@@ -3165,9 +3165,9 @@ function startReturn(kind, landHint, note) {
   const R = { kind, t: 0, phase: 'set', fair: false, note };
   let kickY, kickX = 26.67;
   if (kind === 'KO') {
-    const kp = oppK ? oppK.ratings.KPW : 60; kickY = ST.KO_Y; R.landY = clamp(rf(1, 14) + (70 - kp) / 4, -2, 22); R.landX = rf(16, 37); R.hang = rf(2.4, 2.9);
+    const kp = oppK ? oppK.ratings.KPW : 60; kickY = ST.KO_Y; R.landY = clamp(rf(1, 14) + (70 - kp) / 4, -2, 22); R.landX = rf(16, 37); R.hang = rf(2.8, 3.2);
   } else {
-    R.landY = clamp((landHint || 38) + rf(-3, 3), 14, 60); R.landX = rf(14, 39); R.hang = rf(2.0, 2.6);
+    R.landY = clamp((landHint || 38) + rf(-3, 3), 14, 60); R.landX = rf(14, 39); R.hang = rf(3.4, 4.0);
     kickY = clamp(R.landY + rf(38, 46), R.landY + 30, 108);
   }
   R.kickY = kickY;
@@ -3187,6 +3187,11 @@ function startReturn(kind, landHint, note) {
     const isK = (i === 3 && kind === 'KO') || (kind !== 'KO' && i === them.length - 1), kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
     const e = E(kp, 'D', isK ? 'K' : 'C' + i, x, y); ents.push(e);
   });
+  // the kicker plus one more stay back as safeties; the outside men keep contain
+  const cov = ents.filter(e => e.side === 'D');
+  cov.sort((a, b) => a.x0 - b.x0); cov[0].lane = 'contain'; cov[cov.length - 1].lane = 'contain';
+  const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'safety';
+  const mid = cov.filter(e => !e.lane).sort((a, b) => Math.abs(a.x0 - 26.67) - Math.abs(b.x0 - 26.67))[0]; if (mid) mid.lane = 'safety2';
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
   G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0; G.t = 0;
@@ -3194,6 +3199,12 @@ function startReturn(kind, landHint, note) {
   if (note) pushBanner(note, '#0F172A', 1.4, true);
   $('#snapBtn').hidden = true; $('#jukeBtn').hidden = false;
   returnActions();
+}
+// where a chaser should run to cut the returner off (pursuit angle)
+function interceptPoint(e, c, spd) {
+  const vx = c.vx || 0, vy = c.vy || 0; let t = v2.dist(e, c) / Math.max(1, spd);
+  for (let i = 0; i < 3; i++) { const px = c.x + vx * t, py = c.y + vy * t; t = Math.min(1.6, Math.hypot(px - e.x, py - e.y) / Math.max(1, spd)); }
+  return { x: clamp(c.x + vx * t, 0.5, LIVE.FIELD_W - 0.5), y: c.y + vy * t };
 }
 function returnActions() {
   const R = G.ret; if (!R || G.state !== 'RETURN') { UI.html('#actBar', ''); return; }
@@ -3280,23 +3291,38 @@ function stepReturn(dt) {
     }
     if (e.side === 'O') {         // blockers
       if (e.blk && e.blk.blkT > 0) { const d = e.blk; steer(e, d.x + (ret.x - d.x) * 0.08, d.y - 0.9, 0.9, dt); continue; }
-      e.blk = null;
-      const threats = G.ents.filter(d => d.side === 'D' && !(d.blkT > 0));
+      if (e.blk) { e.blk = null; e.blkCd = 1.3; }
+      if (e.blkCd > 0) e.blkCd -= dt;
+      // each coverage man can only be blocked twice: after that he has shed his blockers
+      const threats = G.ents.filter(d => d.side === 'D' && !(d.blkT > 0) && (d.blkN || 0) < 2);
       const near = threats.filter(d => d.y > ret.y - 2).sort((a, b) => v2.dist(a, e) - v2.dist(b, e))[0];
       if (R.phase === 'set' || (R.kind === 'PUNT' && R.t < 1.4)) { accelTo(e, 0, 0, dt); continue; }
       if (near && (v2.dist(near, e) < 9 || R.phase === 'run')) {
         const tx = near.x + (ret.x - near.x) * 0.25, ty = near.y + (ret.y - near.y) * 0.25; steer(e, tx, ty, mul, dt);
-        if (v2.dist(near, e) < LIVE.R * 2.4) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(1.1 + pow / 40 + rf(-0.3, 0.5), 0.4, 2.4); e.blk = near; AUDIO.pads(0, 0.35); }
+        if (v2.dist(near, e) < LIVE.R * 2.4 && !(e.blkCd > 0)) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(0.75 + pow / 45 + rf(-0.25, 0.3), 0.3, 1.4) * (R.phase === 'run' ? 1 : 0.6); near.blkN = (near.blkN || 0) + 1; e.blk = near; AUDIO.pads(0, 0.35); }
       } else steer(e, (e.x0 * 0.5 + target.x * 0.5), target.y + 10 + (e.role === 'B5' ? -6 : 0), 0.75, dt);
       continue;
     }
     // coverage
     if (R.phase === 'set') { accelTo(e, 0, 0, dt); continue; }
-    if (e.blkT > 0) { e.blkT -= dt; accelTo(e, e.vx * 0.2, e.vy * 0.2, dt * 2); continue; }
+    if (e.diveT > 0) { e.diveT -= dt; const k = Math.exp(-dt / 0.15); e.vx *= k; e.vy *= k; continue; }   // on the ground after a missed dive
+    if (e.blkT > 0) { e.blkT -= dt; accelTo(e, e.vx * 0.3, e.vy * 0.3, dt * 2); continue; }
+    const cs = mul * (G.retMods ? G.retMods.covSpd : 1) * 1.07;
+    const c = G.carrier || target;
     if (R.phase === 'run' || G.ball.state === 'loose') {
-      const c = G.carrier || target, lead = Math.min(0.8, v2.dist(e, c) / entSpeed(e));
-      steer(e, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, mul * (e.role === 'K' ? 0.85 : 1) * (G.retMods ? G.retMods.covSpd : 1), dt);
-    } else steer(e, R.landX + (e.x0 - 26.67) * 0.45, R.landY + 5 + (e.role === 'K' ? 12 : 0), mul * (G.retMods ? G.retMods.covSpd : 1), dt);
+      if ((e.lane === 'safety' || e.lane === 'safety2') && c.y < e.y - 9) {
+        // last line: hold depth and mirror the returner until he gets close, then attack
+        const ox = e.lane === 'safety2' ? (e.x0 < 26.67 ? -3 : 3) : 0;
+        steer(e, clamp(c.x + ox, 2, LIVE.FIELD_W - 2), e.y - 0.4, cs * 0.8, dt); continue;
+      }
+      const intc = interceptPoint(e, c, entSpeed(e) * cs);
+      let tx = intc.x, ty = intc.y;
+      if (e.lane === 'contain' && c.y < e.y - 2) { tx = e.x0 < 26.67 ? Math.min(tx, c.x - 1.5) : Math.max(tx, c.x + 1.5); }
+      steer(e, tx, ty, cs, dt);
+    } else {
+      const lx = R.landX + (e.x0 - 26.67) * 0.55, hold = e.lane === 'safety' ? 16 : e.lane === 'safety2' ? 11 : e.lane === 'contain' ? 6 : 4;
+      steer(e, lx, R.landY + hold, cs, dt);
+    }
   }
   for (const e of G.ents) {
     e.lastPos = { x: e.x, y: e.y }; e.x += e.vx * dt; e.y += e.vy * dt;
@@ -3314,13 +3340,24 @@ function stepReturn(dt) {
   if (c.y >= 110 && c.x >= 0 && c.x <= LIVE.FIELD_W) return endReturn('td', 110);
   if (c.x < 0 || c.x > LIVE.FIELD_W) return endReturn('oob', c.y);
   for (const d of G.ents) {
-    if (d.side !== 'D' || d.blkT > 0) { if (d.side === 'D') d.contact = 0; continue; }
+    if (d.side !== 'D' || d.blkT > 0 || d.diveT > 0) continue;
+    const dist = v2.dist(d, c);
+    if (dist < LIVE.R * 3.4 && dist > LIVE.R * 2 && !(d.diveCd > 0) && c.jukeT <= 0) {
+      // diving tackle from a step away: tacklers win more often than agile returners
+      d.diveCd = 1.2; const p = clamp(0.5 + (liveRating(d, 'TAK') - liveRating(c, 'AGI')) / 120, 0.25, 0.75);
+      if (rnd() < p) { addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20); floatText('DIVING STOP', c.x, c.y + 1.5, '#F8FAFC'); return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y); }
+      d.diveT = 0.9; d.vx = (c.x - d.x) * 2; d.vy = (c.y - d.y) * 2; floatText('MISSED', d.x, d.y + 1.5, '#FACC15'); continue;
+    }
+    if (d.diveCd > 0) d.diveCd -= 1 / 60;
+  }
+  for (const d of G.ents) {
+    if (d.side !== 'D' || d.blkT > 0 || d.diveT > 0) { if (d.side === 'D') d.contact = 0; continue; }
     if (v2.dist(d, c) < LIVE.R * 2) d.contact = (d.contact || 0) + 1; else d.contact = 0;
     if (d.contact >= 2 && c.jukeT <= 0) {
       c.broke = c.broke || {};
       if (!c.broke[d.role]) {
         c.broke[d.role] = true;
-        const ch = clamp((liveRating(c, 'STR') + liveRating(c, 'AGI')) / 2 - (liveRating(d, 'TAK') + liveRating(d, 'HIT')) / 2 + 8, 0, 45);
+        const ch = clamp((liveRating(c, 'STR') + liveRating(c, 'AGI')) / 2 - (liveRating(d, 'TAK') + liveRating(d, 'HIT')) / 2, 0, 30);
         if (rnd() * 100 < ch) { c.stumble = 0.25; const dx = d.x - c.x, dy = d.y - c.y, l = Math.hypot(dx, dy) || 1; d.x += dx / l * 1.4; d.y += dy / l * 1.4; d.vx = 0; d.vy = 0; d.contact = -20; floatText('BROKEN TACKLE', c.x, c.y + 1.5, '#FACC15'); AUDIO.pads(0, 0.8); AUDIO.crowdSwell(0.2, 0.5); continue; }
       }
       addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20);
