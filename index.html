@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Gridiron">
 <meta name="application-name" content="Gridiron">
 <meta name="format-detection" content="telephone=no">
@@ -30,7 +30,7 @@
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+html,body{margin:0;height:var(--app-h,100%);overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}.neg{color:var(--bad)}.pos-t{color:#4ADE80}.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,monospace}
@@ -51,7 +51,7 @@ h1,h2,h3,h4{margin:.2em 0 .5em}h3{font-size:17px}h4{font-size:15px}
 select.input{width:auto;margin:0}
 /* title */
 .title-screen>*{margin-top:auto;margin-bottom:auto}
-.title-screen{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow:hidden;background:#0F172A;display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
+.title-screen{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;overflow:hidden;background:#0F172A;display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
 .stripes{position:absolute;inset:-50%;background:repeating-linear-gradient(135deg,#14532D 0 40px,#166534 40px 80px);opacity:.25;animation:slide 12s linear infinite}
 @keyframes slide{to{transform:translate(113px,113px)}}
 @media (prefers-reduced-motion:reduce){.stripes{animation:none}}
@@ -74,8 +74,8 @@ ul{padding-left:18px;line-height:1.5}
 .tc-city{font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:12px;margin-top:6px}.tc-body{padding:14px}.slogan{font-style:italic;margin-bottom:8px;text-align:center}
 .wordmark{display:inline-block;line-height:1.1}
 /* hub */
-.hub{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;right:0;width:100%;max-width:640px;margin:0 auto}
-.topbar{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat)) 10px 8px;background:var(--team-primary);color:var(--on-primary);border-bottom:3px solid var(--team-accent)}
+.hub{display:flex;flex-direction:column;position:fixed;top:0;height:var(--app-h,100%);left:0;right:0;width:100%;max-width:640px;margin:0 auto}
+.topbar{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat) + var(--sat-extra,0px)) 10px 8px;background:var(--team-primary);color:var(--on-primary);border-bottom:3px solid var(--team-accent)}
 .tb-team{display:flex;align-items:center;gap:8px;flex:1;min-width:0}.tb-team>div{min-width:0}.tb-team b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .tb-money{display:flex;gap:10px;font-size:13px;font-weight:800}.tb-money>div{display:flex;flex-direction:column;align-items:flex-end;background:rgba(0,0,0,.28);padding:3px 8px;border-radius:8px;color:#fff}.tb-money .muted{color:#E2E8F0}.tb-money .neg{color:#FCA5A5}
 .content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
@@ -114,8 +114,8 @@ ul{padding-left:18px;line-height:1.5}
 .lvl{color:var(--accent-safe);letter-spacing:2px}
 /* sheet */
 #modal{display:none}#modal.open{display:block}
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88dvh;overflow-y:auto;background:#0F172A;border-top:1px solid #334155;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + var(--sab));z-index:41;max-width:640px;margin:0 auto;animation:up .22s ease-out}
+.sheet-bg{position:fixed;top:0;left:0;right:0;bottom:calc(-1 * var(--gap,0px));background:rgba(0,0,0,.6);z-index:40}
+.sheet{position:fixed;left:0;right:0;bottom:calc(-1 * var(--gap,0px));max-height:88dvh;overflow-y:auto;background:#0F172A;border-top:1px solid #334155;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + var(--sab));z-index:41;max-width:640px;margin:0 auto;animation:up .22s ease-out}
 .sheet .btn{width:100%}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .pc-head{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,var(--tp),#0F172A);margin:-18px -16px 12px;padding:18px 16px;border-radius:18px 18px 0 0}.pc-head h3{margin:2px 0}
@@ -135,9 +135,9 @@ ul{padding-left:18px;line-height:1.5}
 .teamrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.tpick{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:12px}.tpick.on{border-color:var(--accent-safe)}
 details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 /* game */
-#cv{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100vw,520px);bottom:0;touch-action:none;display:block;background:#14532D}
+#cv{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100vw,520px);height:var(--app-h,100dvh);touch-action:none;display:block;background:#14532D}
 #cv[hidden]{display:none}
-#gameUI{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,520px);pointer-events:none;z-index:10}
+#gameUI{position:fixed;top:0;height:var(--app-h,100%);left:50%;transform:translateX(-50%);width:min(100vw,520px);pointer-events:none;z-index:10}
 #gameUI>*{pointer-events:auto}
 #pauseBtn{position:absolute;top:calc(var(--sat) + 80px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-weight:900;color:#fff}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -157,7 +157,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center}
 #pauseOverlay[hidden],#gameUI[hidden]{display:none}
 #pauseOverlay .oppcard{margin:auto 20px;width:100%}
-#rotate{position:fixed;inset:0;z-index:100;background:#0F172A;display:flex;align-items:center;justify-content:center;font:italic 900 24px system-ui;text-align:center;padding:20px}
+#rotate{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:100;background:#0F172A;display:flex;align-items:center;justify-content:center;font:italic 900 24px system-ui;text-align:center;padding:20px}
 #rotate[hidden]{display:none}
 
 #actBar{position:absolute;left:8px;right:8px;bottom:calc(10px + var(--sab));display:flex;gap:6px;pointer-events:auto}
@@ -3673,6 +3673,8 @@ function boot() {
   document.addEventListener('dblclick', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
   checkOrientation();
+  setTimeout(fitApp, 300); setTimeout(fitApp, 1200);
+  window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 300));
   PWA.init();
   UI.title();
   cloudInit();
@@ -3680,7 +3682,25 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
   window.addEventListener('pagehide', saveOnLeave);
 }
+/* Size the app to the real screen. iOS 26 home-screen apps report a viewport shorter than the screen,
+   which left a blank strip under the tab bar; it also blurs whatever sits right under the status bar. */
+function fitApp() {
+  const de = document.documentElement, iosApp = navigator.standalone === true;
+  const layoutH = de.clientHeight || window.innerHeight;
+  let h = Math.max(window.innerHeight, layoutH);
+  if (iosApp) {
+    const land = window.innerWidth > window.innerHeight;
+    const sh = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    if (sh > h && sh - h < 140) h = sh;
+  }
+  de.style.setProperty('--app-h', h + 'px');
+  de.style.setProperty('--gap', Math.max(0, h - layoutH) + 'px');
+  // keep the header clear of iOS's blurred status-bar edge
+  de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
+  if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
+}
 function checkOrientation() {
+  fitApp();
   const coarse = matchMedia('(pointer: coarse)').matches;
   const land = coarse && window.innerWidth > window.innerHeight;
   $('#rotate').hidden = !land;

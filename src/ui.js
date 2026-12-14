@@ -853,6 +853,8 @@ function boot() {
   document.addEventListener('dblclick', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
   checkOrientation();
+  setTimeout(fitApp, 300); setTimeout(fitApp, 1200);
+  window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 300));
   PWA.init();
   UI.title();
   cloudInit();
@@ -860,7 +862,25 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
   window.addEventListener('pagehide', saveOnLeave);
 }
+/* Size the app to the real screen. iOS 26 home-screen apps report a viewport shorter than the screen,
+   which left a blank strip under the tab bar; it also blurs whatever sits right under the status bar. */
+function fitApp() {
+  const de = document.documentElement, iosApp = navigator.standalone === true;
+  const layoutH = de.clientHeight || window.innerHeight;
+  let h = Math.max(window.innerHeight, layoutH);
+  if (iosApp) {
+    const land = window.innerWidth > window.innerHeight;
+    const sh = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    if (sh > h && sh - h < 140) h = sh;
+  }
+  de.style.setProperty('--app-h', h + 'px');
+  de.style.setProperty('--gap', Math.max(0, h - layoutH) + 'px');
+  // keep the header clear of iOS's blurred status-bar edge
+  de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
+  if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
+}
 function checkOrientation() {
+  fitApp();
   const coarse = matchMedia('(pointer: coarse)').matches;
   const land = coarse && window.innerWidth > window.innerHeight;
   $('#rotate').hidden = !land;
