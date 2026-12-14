@@ -189,6 +189,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .defcall{margin:auto 12px calc(16px + var(--sab));max-height:86dvh;overflow-y:auto}
 @media (min-width:700px){.team-card{flex-basis:46%}}
 .steps{padding-left:20px;line-height:1.6}.steps li{margin-bottom:8px}.ico{display:inline-block;padding:0 4px;border:1px solid #475569;border-radius:6px}
+.depth label.kv{gap:10px;align-items:center}.depth label.kv select.input{flex:1;min-width:0;max-width:64%;width:auto;font-size:14px}
 /* ---- autosave ---- */
 .savetag{color:inherit;opacity:.85}.savetag.flash{animation:saveflash 1.2s ease-out}
 @keyframes saveflash{0%{opacity:1;color:#BBF7D0}100%{opacity:.85}}
@@ -273,9 +274,9 @@ const CONFIG = Object.freeze({
   START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
   PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
   SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
-  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2 },
-  ROSTER_MAX: 24,
-  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1 },
+  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2, K: 1, P: 1 },
+  ROSTER_MAX: 26,
+  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1, K: 1, P: 1 },
   WEEKS: 14, DRAFT_ROUNDS: 3, PROSPECTS: 48, FA_DAYS: 5, INITIAL_FA: 30,
   INJURY_CHANCE: 0.02, INJURY_WEEKS: [[1, 50], [2, 30], [3, 15], [4, 5]],
   FACILITIES: {
@@ -316,10 +317,11 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th'
 /* =====================================================================
    11. DATA
    ===================================================================== */
-const POS = ['QB', 'RB', 'WR', 'OL', 'DL', 'LB', 'CB', 'S'];
+const POS = ['QB', 'RB', 'WR', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P'];
+const ST_POS = ['K', 'P'], RET_POS = ['RB', 'WR', 'CB', 'S'];
 const OFF_POS = ['QB', 'RB', 'WR', 'OL'], DEF_POS = ['DL', 'LB', 'CB', 'S'];
-const RAT = ['SPD', 'ACC', 'AGI', 'STR', 'AWR', 'THP', 'THA', 'CTH', 'RTE', 'CAR', 'BLK', 'PRS', 'TAK', 'COV', 'HIT'];
-const RAT_NAMES = { SPD: 'Speed', ACC: 'Acceleration', AGI: 'Agility', STR: 'Strength', AWR: 'Awareness', THP: 'Throw Power', THA: 'Throw Accuracy', CTH: 'Catching', RTE: 'Route Running', CAR: 'Ball Security', BLK: 'Blocking', PRS: 'Pass Rush', TAK: 'Tackling', COV: 'Coverage', HIT: 'Hit Power' };
+const RAT = ['SPD', 'ACC', 'AGI', 'STR', 'AWR', 'THP', 'THA', 'CTH', 'RTE', 'CAR', 'BLK', 'PRS', 'TAK', 'COV', 'HIT', 'KPW', 'KAC'];
+const RAT_NAMES = { KPW: 'Kick Power', KAC: 'Kick Accuracy', SPD: 'Speed', ACC: 'Acceleration', AGI: 'Agility', STR: 'Strength', AWR: 'Awareness', THP: 'Throw Power', THA: 'Throw Accuracy', CTH: 'Catching', RTE: 'Route Running', CAR: 'Ball Security', BLK: 'Blocking', PRS: 'Pass Rush', TAK: 'Tackling', COV: 'Coverage', HIT: 'Hit Power' };
 const WEIGHTS = {
   QB: { THA: .30, THP: .20, AWR: .25, SPD: .10, AGI: .10, CAR: .05 },
   RB: { SPD: .25, AGI: .20, ACC: .15, CAR: .15, STR: .10, CTH: .10, AWR: .05 },
@@ -329,6 +331,8 @@ const WEIGHTS = {
   LB: { TAK: .30, AWR: .20, SPD: .15, COV: .15, HIT: .10, PRS: .10 },
   CB: { COV: .40, SPD: .25, AGI: .15, AWR: .10, CTH: .05, TAK: .05 },
   S:  { COV: .30, TAK: .20, SPD: .20, AWR: .20, HIT: .10 },
+  K:  { KPW: .45, KAC: .45, AWR: .10 },
+  P:  { KPW: .50, KAC: .35, AWR: .15 },
 };
 const MEANS = {
   QB: { SPD: 60, ACC: 62, AGI: 60, STR: 55, AWR: 72, THP: 76, THA: 74, CAR: 65, CTH: 40 },
@@ -339,9 +343,11 @@ const MEANS = {
   LB: { SPD: 70, ACC: 70, AGI: 62, STR: 68, AWR: 66, PRS: 58, TAK: 72, COV: 60, HIT: 68 },
   CB: { SPD: 84, ACC: 80, AGI: 78, STR: 52, AWR: 64, CTH: 58, COV: 72, TAK: 58, HIT: 52 },
   S:  { SPD: 80, ACC: 76, AGI: 72, STR: 60, AWR: 68, CTH: 56, COV: 68, TAK: 68, HIT: 66 },
+  K:  { SPD: 52, ACC: 54, AGI: 52, STR: 45, AWR: 64, KPW: 76, KAC: 76, TAK: 30 },
+  P:  { SPD: 54, ACC: 54, AGI: 52, STR: 48, AWR: 64, KPW: 76, KAC: 72, TAK: 30, THA: 50 },
 };
-const BODY = { QB: [74, 220], RB: [70, 212], WR: [73, 196], OL: [77, 312], DL: [76, 290], LB: [74, 240], CB: [71, 190], S: [72, 205] };
-const JERSEY = { QB: [[1, 19]], RB: [[20, 49]], WR: [[10, 19], [80, 89]], OL: [[60, 79]], DL: [[90, 99]], LB: [[40, 59]], CB: [[20, 39]], S: [[20, 49]] };
+const BODY = { QB: [74, 220], RB: [70, 212], WR: [73, 196], OL: [77, 312], DL: [76, 290], LB: [74, 240], CB: [71, 190], S: [72, 205], K: [72, 192], P: [74, 208] };
+const JERSEY = { QB: [[1, 19]], RB: [[20, 49]], WR: [[10, 19], [80, 89]], OL: [[60, 79]], DL: [[90, 99]], LB: [[40, 59]], CB: [[20, 39]], S: [[20, 49]], K: [[1, 9]], P: [[1, 19]] };
 const TRAITS = {
   'Speedster':     { d: '+4% max speed', pos: ['QB', 'RB', 'WR', 'LB', 'CB', 'S'] },
   'Sure Hands':    { d: 'Contested catch +10 pts', pos: ['RB', 'WR'] },
@@ -349,6 +355,10 @@ const TRAITS = {
   'Brick Wall':    { d: 'Block duration +0.5 s', pos: ['OL'] },
   'Edge Demon':    { d: 'Only slowed to 60% (not 25%) when blocked', pos: ['DL'] },
   'Escape Artist': { d: 'Juke cooldown −1.0 s', pos: ['QB'] },
+  'Big Leg':       { d: '+4 yards of kick range', pos: ['K', 'P'] },
+  'Ice Veins':     { d: 'Kick meter stays steady late in close games', pos: ['K'] },
+  'Coffin Corner': { d: 'Punts aimed at a sideline drift less', pos: ['P'] },
+  'Return Man':    { d: '+5% speed on kick and punt returns', pos: ['RB', 'WR', 'CB', 'S'] },
   'Clutch':        { d: '+5 all ratings when trailing under 0:30', pos: POS },
   'Iron Man':      { d: 'Never injured', pos: POS },
   'Glass':         { d: 'Injury chance ×2', pos: POS },
@@ -402,6 +412,13 @@ const DC_SCHEMES = {
   'Man Press':         { d: 'Tighter cushion, jams at the line.' },
   "Bend Don't Break":  { d: 'Soft underneath, stingy in the red zone.' },
 };
+const ST_SCHEMES = {
+  'Return Game':        { d: 'Return blockers +6 BLK and hold blocks longer. Returner +3% speed.' },
+  'Coverage Unit':      { d: 'Coverage players +5% speed on kicks and punts. Their punt returns shrink.' },
+  'Kicking Specialist': { d: 'Kick meter green zone +25% and +3 yards of range for your K and P.' },
+};
+const COACH_SCHEMES = { OC: OC_SCHEMES, DC: DC_SCHEMES, STC: ST_SCHEMES }, COACH_SLOTS = [['oc', 'OC'], ['dc', 'DC'], ['stc', 'STC']];
+const COACH_TITLE = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', STC: 'Special teams coordinator' };
 const COACH_TRAITS = { Mentor: '+1 progression for young players on his side', Motivator: '+5 morale for his side', Innovator: 'Scheme effects ×1.5', 'Old School': 'Scheme ×0.75, +2 rating bonus' };
 
 /* =====================================================================
@@ -461,7 +478,7 @@ function marketValue(p) {
   const max = cap * CONFIG.MAX_SALARY_PCT;
   let base = p.ovr >= 50 ? CONFIG.MIN_SALARY + Math.pow((p.ovr - 50) / 49, 2.2) * (max - CONFIG.MIN_SALARY) : CONFIG.MIN_SALARY;
   base *= p.age <= 25 ? 1.10 : p.age <= 29 ? 1.0 : p.age <= 31 ? 0.85 : 0.65;
-  base *= { QB: 1.35, WR: 1.05, CB: 1.05, DL: 1.0, LB: 0.95, S: 0.9, RB: 0.85, OL: 0.9 }[p.pos];
+  base *= { QB: 1.35, WR: 1.05, CB: 1.05, DL: 1.0, LB: 0.95, S: 0.9, RB: 0.85, OL: 0.9, K: 0.4, P: 0.35 }[p.pos];
   return clamp(m05(base), CONFIG.MIN_SALARY, m05(max));
 }
 function assignJersey(team, p) {
@@ -473,10 +490,10 @@ function assignJersey(team, p) {
 function genCoach(role) {
   const [firstName, lastName] = uniqueName();
   const rating = clamp(Math.round(62 + gauss() * 11), 40, 95);
-  const asking = m05((0.4 + (rating - 40) / 55 * 2.6) * rf(0.9, 1.1));
+  const asking = m05((0.4 + (rating - 40) / 55 * 2.6) * rf(0.9, 1.1) * (role === 'STC' ? 0.55 : 1));
   const c = {
     id: newId('C'), firstName, lastName, age: ri(32, 68), role, rating,
-    scheme: pick(Object.keys(role === 'OC' ? OC_SCHEMES : DC_SCHEMES)),
+    scheme: pick(Object.keys(COACH_SCHEMES[role])),
     trait: chance(0.4) ? pick(Object.keys(COACH_TRAITS)) : null,
     salary: asking, asking, yearsLeft: ri(1, 4), teamId: null, record: { w: ri(0, 60), l: ri(0, 60) }, blockedUntil: 0,
   };
@@ -485,7 +502,7 @@ function genCoach(role) {
 }
 function newTeam(d) {
   return Object.assign({}, d, {
-    roster: [], depth: {}, oc: null, dc: null, cash: CONFIG.START_CASH, ledger: [], fanHype: 1.0, owner: 60,
+    roster: [], depth: {}, oc: null, dc: null, stc: null, returners: { KR: null, PR: null }, cash: CONFIG.START_CASH, ledger: [], fanHype: 1.0, owner: 60,
     facilities: { train: 0, med: 0, scout: 0, stadium: 0 }, deadCap: [0, 0, 0, 0], prestige: 50, sp: 20,
     rec: { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 }, lastWins: 7, lastPlayoff: false, cups: [],
     userDepth: false, scoutedColleges: [],
@@ -518,8 +535,7 @@ function newLeague(userAbbr, seed, rename) {
     const usage = rf(0.85, 0.97) * S.cap;
     const sum = t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0);
     for (const id of t.roster) { const c = S.players[id].contract; c.salary = clamp(m05(c.salary * usage / sum), CONFIG.MIN_SALARY, m05(S.cap * CONFIG.MAX_SALARY_PCT)); }
-    const oc = genCoach('OC'), dc = genCoach('DC');
-    oc.teamId = dc.teamId = t.abbr; t.oc = oc.id; t.dc = dc.id;
+    for (const [slot, role] of COACH_SLOTS) { const co = genCoach(role); co.teamId = t.abbr; t[slot] = co.id; }
     autoDepth(t);
   });
   for (let i = 0; i < CONFIG.INITIAL_FA; i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
@@ -639,7 +655,7 @@ function refreshCoachMarket(full) {
   const keep = full ? [] : S.coachMarket.filter(id => !S.coaches[id].teamId);
   for (const id of S.coachMarket) if (!keep.includes(id) && !S.coaches[id].teamId) delete S.coaches[id];
   S.coachMarket = keep;
-  for (const role of ['OC', 'DC']) while (S.coachMarket.filter(id => S.coaches[id].role === role).length < 6) S.coachMarket.push(genCoach(role).id);
+  for (const [, role] of COACH_SLOTS) while (S.coachMarket.filter(id => S.coaches[id].role === role).length < (role === 'STC' ? 4 : 6)) S.coachMarket.push(genCoach(role).id);
 }
 function coachOffer(t, c, salary, years) {
   salary = m05(salary);
@@ -648,7 +664,7 @@ function coachOffer(t, c, salary, years) {
   const ratio = salary / c.asking;
   let ok = ratio >= 0.95 || (ratio >= 0.8 && chance((ratio - 0.8) * 5));
   if (!ok) { if (ratio < 0.8) c.blockedUntil = timeKey() + 2; return { result: 'reject', msg: `${c.firstName} ${c.lastName} turned you down.` }; }
-  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  const slot = c.role.toLowerCase();
   if (t[slot]) fireCoach(t, S.coaches[t[slot]]);
   c.teamId = t.abbr; c.salary = salary; c.yearsLeft = years; t[slot] = c.id;
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
@@ -659,7 +675,7 @@ function coachOffer(t, c, salary, years) {
 function fireCoach(t, c) {
   const owed = m2(c.salary * c.yearsLeft * 0.5);
   if (owed > 0) ledger(t, -owed, `Fired ${c.role} ${c.lastName} (buyout)`);
-  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  const slot = c.role.toLowerCase();
   if (t[slot] === c.id) t[slot] = null;
   delete S.coaches[c.id];
 }
@@ -756,6 +772,31 @@ function starters(t) {
   }
   return out;
 }
+// Kick and punt returners: your pick from the depth chart, otherwise the quickest healthy RB/WR/CB/S
+function returnScore(p) { return p.ratings.SPD * 0.45 + p.ratings.AGI * 0.3 + p.ratings.CAR * 0.15 + p.ratings.CTH * 0.1 + (p.traits.includes('Return Man') ? 6 : 0); }
+function returner(t, kind) {
+  const id = t.returners && t.returners[kind], p = id && S.players[id];
+  if (p && p.teamId === t.abbr && p.injury <= 0) return p;
+  return teamPlayers(t).filter(q => RET_POS.includes(q.pos) && q.injury <= 0).sort((a, b) => returnScore(b) - returnScore(a))[0] || null;
+}
+// Older saves: add kickers, punters, special teams coordinators and kicking ratings
+function upgradeSpecialTeams() {
+  for (const p of Object.values(S.players)) { if (p.ratings.KPW == null) p.ratings.KPW = ri(28, 52); if (p.ratings.KAC == null) p.ratings.KAC = ri(28, 52); if (p.noise && p.noise.KPW == null) { p.noise.KPW = ri(-3, 3); p.noise.KAC = ri(-3, 3); } }
+  let added = false;
+  for (const t of Object.values(S.teams)) {
+    if (!t.returners) t.returners = { KR: null, PR: null };
+    if (!('stc' in t) || (!t.stc && t.abbr !== S.user)) { t.stc = null; const co = genCoach('STC'); co.teamId = t.abbr; t.stc = co.id; added = true; }
+    for (const pos of ST_POS) if (!teamPlayers(t).some(p => p.pos === pos)) {
+      const avg = teamPlayers(t).reduce((s, p) => s + p.ovr, 0) / Math.max(1, t.roster.length);
+      const p = genPlayer(pos, Math.round(avg + ri(-5, 5)), ri(23, 33)); signPlayer(t, p, CONFIG.MIN_SALARY, ri(1, 3), 0, true); added = true;
+    }
+    refreshDepth(t);
+  }
+  if (added) {
+    for (let i = 0; i < 4; i++) for (const pos of ST_POS) { const p = genPlayer(pos, ri(50, 70), ri(23, 33)); p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
+    refreshCoachMarket(false); addNews('Special teams arrive: every team now carries a kicker, a punter and a special teams coordinator.');
+  }
+}
 function teamMorale(t) {
   const ps = teamPlayers(t); if (!ps.length) return 70;
   const leader = ps.some(p => p.traits.includes('Leader')) ? 5 : 0;
@@ -795,6 +836,7 @@ function simDrive(off, def, shortField, statsOn, mods) {
     if (dc.scheme === 'Man Press') { pTO += 0.01 * dm; }
     if (dc.scheme === "Bend Don't Break") { pTD -= 0.04 * dm; pFG += 0.03 * dm; }
   }
+  const kk = ro.st.K && ro.st.K[0]; if (kk) pFG *= 0.8 + 0.4 * clamp((kk.ovr - 50) / 45, 0, 1);
   if (shortField) pTD += 0.10;
   if (mods) { pTD += mods.td || 0; pFG += mods.fg || 0; pTO += mods.to || 0; }
   pTD = Math.max(0.03, pTD); pFG = Math.max(0.03, pFG); pTO = Math.max(0.02, pTO);
@@ -938,7 +980,7 @@ function weekEnd() {
   for (const t of Object.values(S.teams)) {
     ledger(t, CONFIG.TV, 'TV revenue');
     ledger(t, -CONFIG.OPERATING, 'Operating costs (travel, staff, stadium)');
-    for (const slot of ['oc', 'dc']) { const c = S.coaches[t[slot]]; if (c && S.phase === 'REGULAR') ledger(t, -m2(c.salary / CONFIG.WEEKS), `${c.role} salary (${c.lastName})`); }
+    for (const slot of ['oc', 'dc', 'stc']) { const c = S.coaches[t[slot]]; if (c && S.phase === 'REGULAR') ledger(t, -m2(c.salary / CONFIG.WEEKS), `${c.role} salary (${c.lastName})`); }
     t.sp = Math.min(CONFIG.SP_MAX, t.sp + CONFIG.SP_WEEKLY + [0, 4, 8, 12][t.facilities.scout]);
     for (const p of teamPlayers(t)) if (p.injury > 0) p.injury--;
     if (S.phase === 'REGULAR' && S.week % 4 === 0) {
@@ -1084,7 +1126,7 @@ function runOffseasonProcessing() {
       }
     }
     // coaches
-    for (const slot of ['oc', 'dc']) {
+    for (const slot of ['oc', 'dc', 'stc']) {
       const c = S.coaches[t[slot]]; if (!c) continue;
       c.record.w += t.rec.w; c.record.l += t.rec.l;
       c.yearsLeft--; c.age++;
@@ -1139,7 +1181,7 @@ function finishResign() {
     refreshDepth(t);
   }
   for (const t of Object.values(S.teams)) {
-    for (const slot of ['oc', 'dc']) if (!t[slot] && t.abbr !== S.user) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+    for (const slot of ['oc', 'dc', 'stc']) if (!t[slot] && t.abbr !== S.user) cpuHireCoach(t, slot.toUpperCase());
     t.rec = { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 };
   }
   startDraft();
@@ -1148,7 +1190,7 @@ function cpuHireCoach(t, role) {
   const cands = S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role && c.asking <= Math.max(1.0, t.cash * 0.25)).sort((a, b) => b.rating - a.rating);
   const c = cands[0] || S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => a.asking - b.asking)[0];
   if (!c) return;
-  c.teamId = t.abbr; c.salary = c.asking; c.yearsLeft = ri(2, 4); t[role === 'OC' ? 'oc' : 'dc'] = c.id;
+  c.teamId = t.abbr; c.salary = c.asking; c.yearsLeft = ri(2, 4); t[role.toLowerCase()] = c.id;
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
   refreshCoachMarket(false);
 }
@@ -1259,7 +1301,7 @@ function cpuManage(t, faDay) {
     const cut = teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort((a, b) => b.contract.salary - a.contract.salary)[0];
     if (!cut) break; releasePlayer(t, cut); c = counts();
   }
-  for (const slot of ['oc', 'dc']) if (!t[slot]) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+  for (const slot of ['oc', 'dc', 'stc']) if (!t[slot]) cpuHireCoach(t, slot.toUpperCase());
   // reach the cap floor by restructuring starters' deals upward (avoids the league penalty)
   const floor = S.cap * CONFIG.CAP_FLOOR_PCT;
   if (!faDay && capHit(t) < floor) {
@@ -1343,7 +1385,7 @@ function collectAlerts() {
   // --- contracts ending after this season (players and coordinators)
   if (inSeason) {
     const exp = ps.filter(p => p.contract.yearsLeft === 1).sort((a, b) => b.ovr - a.ovr);
-    const coaches = ['oc', 'dc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
+    const coaches = ['oc', 'dc', 'stc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
     const stage = S.phase === 'PRESEASON' || wk <= 2 ? 'early' : wk >= CONFIG.WEEKS - 3 && wk <= CONFIG.WEEKS ? 'late' : null;
     if (stage && (exp.length || coaches.length)) {
       const keyP = exp.filter(p => stIds.has(p.id) || p.ovr >= 70);
@@ -1356,7 +1398,7 @@ function collectAlerts() {
     }
   }
   // --- coordinator vacancies
-  for (const [k, role] of [['oc', 'OC'], ['dc', 'DC']]) if (!t[k]) add(`vac-${k}-${yr}-${wk}-${S.phase}`, 'critical', `No ${role} on staff`, `You need a ${role === 'OC' ? 'offensive' : 'defensive'} coordinator. If you don't hire one, the cheapest candidate is hired for you at kickoff.`, { label: 'Hire a coach', go: "UI.go('market','coaches')" });
+  for (const [k, role] of COACH_SLOTS) if (!t[k]) add(`vac-${k}-${yr}-${wk}-${S.phase}`, 'critical', `No ${role} on staff`, `You need a ${COACH_TITLE[role].toLowerCase()}. If you don't hire one, the cheapest candidate is hired for you at kickoff.`, { label: 'Hire a coach', go: "UI.go('market','coaches')" });
   // --- injuries and returns
   for (const p of ps) {
     if (p.injury > 0 && !p.injAlerted) { p.injAlerted = true; add(`inj-${p.id}-${yr}-${wk}`, stIds.has(p.id) || p.ovr >= 70 ? 'warn' : 'info', `${name(p)} is injured`, `Out about ${Math.max(1, p.injury - 1)} week${p.injury - 1 > 1 ? 's' : ''}. ${CONFIG.STARTERS[p.pos] ? 'His backup starts in his place.' : ''}`, { label: 'Depth chart', go: "UI.go('roster','depth')" }); }
@@ -1373,7 +1415,7 @@ function collectAlerts() {
   if (capSpace(t) < 0) add(`cap-${yr}-${wk}-${S.phase}`, 'critical', 'Over the salary cap', `You're ${fmtM(-capSpace(t))} over. You can't start the season until you get under it.`, { label: 'View roster', go: "UI.go('roster','list');UI.sort={key:'salary',dir:-1};UI.render()" });
   if (t.cash < 0) add(`cash-${yr}-${Math.floor(wk / 4)}-${S.phase}`, t.cash < CONFIG.FIRED_CASH + 5 ? 'critical' : 'warn', 'Team funds are negative', `You have ${fmtM(t.cash)}. You can't sign anyone or hire coaches until funds are positive, and the owner fires you if they are below ${fmtM(CONFIG.FIRED_CASH)} at season's end.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
   if (S.phase === 'REGULAR' && wk >= 8 && t.cash > CONFIG.FIRED_CASH) {
-    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const proj = t.cash + (CONFIG.WEEKS - wk + 1) * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
     if (proj < CONFIG.FIRED_CASH) add(`proj-${yr}`, 'critical', "You're on track to be fired", `Team funds are projected to end the season around ${fmtM(proj)}, below the ${fmtM(CONFIG.FIRED_CASH)} limit. Win home games to raise fan hype, or cut costs.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
   }
@@ -1399,7 +1441,7 @@ function startRegularSeason() {
   const t = S.teams[S.user];
   const iss = rosterIssues(t); if (iss.length) return { ok: false, issues: iss };
   for (const tm of Object.values(S.teams)) {
-    if (!tm.oc) cpuHireCoach(tm, 'OC'); if (!tm.dc) cpuHireCoach(tm, 'DC');
+    for (const [slot, role] of COACH_SLOTS) if (!tm[slot]) cpuHireCoach(tm, role);
     const floor = S.cap * CONFIG.CAP_FLOOR_PCT, spent = capHit(tm);
     if (spent < floor) ledger(tm, -m2(floor - spent), 'Cap floor penalty');
   }
@@ -1426,7 +1468,7 @@ function validateState(st) {
   if (!st.teams[st.user]) throw new Error('User team not found');
   return true;
 }
-function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); }
+function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); }
 function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }
@@ -2883,7 +2925,7 @@ function setupKick(kind) {
   const ol = us.filter(p => p.pos === 'OL'), rest = us.filter(p => p.pos !== 'OL' && p.pos !== 'QB');
   const linemen = ol.concat(rest).slice(0, 5);
   linemen.forEach((p, i) => ents.push(E(p, 'O', 'L' + i, bx + line[i], los - 0.6)));
-  const qb = us.find(p => p.pos === 'QB'), kick = us.find(p => p.pos === 'RB') || rest[5] || us[0];
+  const qb = us.find(p => p.pos === 'QB'), kick = (kind === 'PUNT' ? G.uSt.P && G.uSt.P[0] : G.uSt.K && G.uSt.K[0]) || us.find(p => p.pos === 'RB') || us[0];
   if (kind === 'PUNT') {
     ents.push(E(qb, 'O', 'PP', bx, los - 5));
     ents.push(E(kick, 'O', 'K', bx, los - 13));
@@ -2899,13 +2941,23 @@ function setupKick(kind) {
   G.ents = ents; G.carrier = null; G.ctrl = null;
   G.ball = { state: 'tee', x: bx, y: los, h: 0 };
 }
-function fgNeed(D) { return clamp((D / ST.FG_MAX - 0.45) / 0.55, 0, 1); }
+function legOf(kind) {   // your kicker or punter, plus the special teams coach
+  const p = kind === 'PUNT' ? G.uSt.P && G.uSt.P[0] : G.uSt.K && G.uSt.K[0], stc = S.coaches[G.user.stc];
+  const pw = p ? p.ratings.KPW : 45, ac = p ? p.ratings.KAC : 45, spec = stc && stc.scheme === 'Kicking Specialist' ? schemeMult(stc) : 0, cr = stc ? (stc.rating - 60) / 40 : -0.4;
+  const big = p && p.traits.includes('Big Leg') ? 4 : 0;
+  const late = (G.half === 2 || G.ot) && G.clock < 60 && Math.abs(G.score.user - G.score.opp) <= 8;
+  return { p, pw, ac, max: (kind === 'PUNT' ? 40 + 18 * pw / 99 : 47 + 22 * pw / 99) + big + 3 * spec,
+    zoneMul: (0.75 + 0.5 * ac / 99) * (1 + 0.25 * spec) * (1 + 0.05 * cr), steady: p && p.traits.includes('Ice Veins'), late, corner: p && p.traits.includes('Coffin Corner'),
+    noise: (kind === 'PUNT' ? 3.5 - 2 * ac / 99 : 1.5 - 0.9 * ac / 99) };
+}
+function fgNeed(D, max) { return clamp((D / max - 0.45) / 0.55, 0, 1); }
 function startKick(kind) {
   setupKick(kind);
   const d = G.drive, bx = clamp(d.ballX, LIVE.HASH_L, LIVE.HASH_R);
-  const k = { kind, stage: 'power', t: 0, pow: 0, acc: 0, bx };
-  if (kind === 'PUNT') { k.spotY = d.los - 13; k.powPer = 1.25; k.aimPer = 1.15; }
-  else { k.spotY = d.los - 7; k.D = 120 - k.spotY; k.base = Math.atan2(26.67 - bx, k.D); k.powPer = 1.3; k.aimPer = clamp(1.2 - (k.D - 20) / 90, 0.7, 1.2); k.zone = Math.atan(ST.GOAL_HALF / k.D) * 180 / Math.PI / ST.AIM_DEG * 0.95; k.need = fgNeed(k.D + 2); }
+  const leg = legOf(kind), k = { kind, stage: 'power', t: 0, pow: 0, acc: 0, bx, leg, max: leg.max };
+  const nerves = leg.late && !leg.steady ? 0.85 : 1;
+  if (kind === 'PUNT') { k.spotY = d.los - 13; k.powPer = 1.25; k.aimPer = 1.15 * nerves; }
+  else { k.spotY = d.los - 7; k.D = 120 - k.spotY; k.base = Math.atan2(26.67 - bx, k.D); k.powPer = 1.3; k.aimPer = clamp(1.2 - (k.D - 20) / 90, 0.7, 1.2) * (0.85 + 0.3 * leg.ac / 99) * nerves; k.zone = Math.min(0.9, Math.atan(ST.GOAL_HALF / k.D) * 180 / Math.PI / ST.AIM_DEG * leg.zoneMul); k.need = fgNeed(k.D + 2, k.max); }
   G.kick = k; G.play = { name: d.conv === 'xp' ? 'EXTRA POINT' : kind, type: 'kick', cat: 'ST' };
   G.state = 'KICK_AIM'; G.stateT = 0; AUDIO.crowdStart();
   UI.html('#gOverlay', ''); UI.html('#actBar', '');
@@ -2937,14 +2989,14 @@ function kickBallOff() {
   const k = G.kick, kicker = G.ents.find(e => e.role === 'K');
   AUDIO.kick(); shake(2);
   if (k.kind === 'PUNT') {
-    const gross = ST.PUNT_MAX * (0.45 + 0.55 * k.pow), ang = (k.acc * ST.PUNT_DEG + gsn() * 2.5) * Math.PI / 180;
+    const gross = k.max * (0.45 + 0.55 * k.pow), ang = (k.acc * ST.PUNT_DEG + gsn() * k.leg.noise * (k.leg.corner && Math.abs(k.acc) > 0.5 ? 0.4 : 1)) * Math.PI / 180;
     const fx = kicker.x, fy = kicker.y; let lx = fx + gross * Math.sin(ang), ly = fy + gross * Math.cos(ang), oob = null;
     if (lx < 0 || lx > LIVE.FIELD_W) { const edge = lx < 0 ? 0 : LIVE.FIELD_W, f = (edge - fx) / (lx - fx); oob = fy + (ly - fy) * f; }
     const hang = 3.2 + 1.4 * k.pow;      // real hang time (affects coverage)
     k.res = { gross, lx, ly, oob, hang };
     G.ball = { state: 'air', kick: true, fx, fy, tx: lx, ty: ly, x: fx, y: fy, t: 0, dur: 1.7 + 0.8 * k.pow, arc: 9 + 10 * k.pow, h: 0, spin: 0 };
   } else {
-    const carry = ST.FG_MAX * (0.45 + 0.55 * k.pow), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * 0.8) * Math.PI / 180;
+    const carry = k.max * (0.45 + 0.55 * k.pow), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * k.leg.noise) * Math.PI / 180;
     const L = Math.min(carry, k.D + 14), fx = k.bx, fy = k.spotY;
     const arc = carry * 0.2, kAt = Math.min(1, k.D / L), hAt = L >= k.D ? 4 * arc * kAt * (1 - kAt) : 0, xAt = fx + k.D * Math.tan(ang);
     const good = carry >= k.D && hAt >= ST.BAR_H && Math.abs(xAt - 26.67) < ST.GOAL_HALF;
@@ -2998,7 +3050,8 @@ function kickLanded() {
       const pr = G.ents.find(e => e.role === 'PR');
       const fair = r.hang > 4.1 ? chance(0.55) : chance(0.15);
       const side = Math.abs(r.lx - 26.67) > 17 ? 4 : 0;
-      const ret = fair ? 0 : Math.max(-2, Math.round(Math.pow(rnd(), 1.4) * 20 - (r.hang - 3.2) * 4 - side));
+      const stc = S.coaches[G.user.stc], cov = stc ? (stc.rating - 60) / 10 + (stc.scheme === 'Coverage Unit' ? 4 * schemeMult(stc) : 0) : -2;
+      const ret = fair ? 0 : Math.max(-2, Math.round(Math.pow(rnd(), 1.4) * 20 - (r.hang - 3.2) * 4 - side - cov));
       spot = clamp(r.ly - ret, d.los + 1, 109);
       if (pr) { pr.x = r.lx; pr.y = r.ly; G.ball = { state: 'held', holder: pr, x: pr.x, y: pr.y, h: 0 }; G.carrier = pr; k.retTo = spot; k.retT = 0; }
       txt = fair ? `PUNT · ${Math.round(spot - d.los)} YDS · FAIR CATCH` : `PUNT · ${Math.round(spot - d.los)} YDS · ${ret > 0 ? 'RETURNED ' + ret : 'DOWNED'}`;
@@ -3041,7 +3094,7 @@ function drawKickMeter(ctx, W, H) {
   // aim line on the field
   const kicker = G.ents.find(e => e.role === 'K'), from = k.kind === 'PUNT' ? { x: kicker.x, y: kicker.y } : { x: k.bx, y: k.spotY };
   const ang = k.kind === 'PUNT' ? k.acc * ST.PUNT_DEG * Math.PI / 180 : k.base + k.acc * ST.AIM_DEG * Math.PI / 180;
-  const len = k.kind === 'PUNT' ? ST.PUNT_MAX * (0.45 + 0.55 * k.pow) : Math.min(k.D + 4, ST.FG_MAX * (0.45 + 0.55 * k.pow));
+  const len = k.kind === 'PUNT' ? k.max * (0.45 + 0.55 * k.pow) : Math.min(k.D + 4, k.max * (0.45 + 0.55 * k.pow));
   ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = k.stage === 'aim' ? 'rgba(250,204,21,.95)' : 'rgba(255,255,255,.55)';
   ctx.beginPath(); ctx.moveTo(sx(from.x), sy(from.y)); ctx.lineTo(sx(from.x + len * Math.sin(ang)), sy(from.y + len * Math.cos(ang))); ctx.stroke(); ctx.restore();
   // meter panel
@@ -3050,6 +3103,7 @@ function drawKickMeter(ctx, W, H) {
   ctx.fillStyle = '#F8FAFC'; ctx.font = '900 13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const title = k.kind === 'PUNT' ? 'PUNT' : (G.drive.conv ? 'EXTRA POINT' : `${Math.round(k.D)}-YD FIELD GOAL`);
   ctx.fillText(title, px + 14, py + 16);
+  if (k.leg.p) { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.fillText(`${k.leg.p.pos} ${k.leg.p.lastName} · PWR ${k.leg.pw} · ACC ${k.leg.ac}`, px + 14, py + 28); }
   ctx.textAlign = 'right'; ctx.fillStyle = '#FACC15'; ctx.fillText(k.stage === 'power' ? 'TAP TO SET POWER' : k.kind === 'PUNT' ? 'TAP TO AIM · SIDELINES PIN THEM' : 'TAP IN THE GREEN', px + pw - 14, py + 16);
   const bx = px + 14, bw = pw - 28;
   // power bar
@@ -3057,7 +3111,7 @@ function drawKickMeter(ctx, W, H) {
   const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#22C55E'); g.addColorStop(0.7, '#FACC15'); g.addColorStop(1, '#EF4444');
   ctx.fillStyle = g; roundRect(ctx, bx, y, Math.max(14, bw * k.pow), 14, 7); ctx.fill();
   if (k.kind !== 'PUNT') { const nx = bx + bw * k.need; ctx.fillStyle = '#F8FAFC'; ctx.fillRect(nx - 1.5, y - 4, 3, 22); ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('needed', clamp(nx, bx + 20, bx + bw - 20), y + 26); }
-  else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(ST.PUNT_MAX * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
+  else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(k.max * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
   // aim bar
   y = py + 66; ctx.fillStyle = '#1E293B'; roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
   if (k.kind !== 'PUNT') { const zw = bw * k.zone; ctx.fillStyle = 'rgba(34,197,94,.85)'; ctx.fillRect(bx + bw / 2 - zw / 2, y, zw, 14); }
@@ -3100,15 +3154,18 @@ function finishConversion() { G.state = 'BETWEEN'; G.drive = G.savedDrive || G.d
 
 /* ---------- kickoff and punt returns (you have the ball) ---------- */
 function startReturn(kind, landHint, note) {
-  const us = allSt(G.uSt), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const oppK = G.oSt.K && G.oSt.K[0], oppP = G.oSt.P && G.oSt.P[0];
   const E = (p, side, role, x, y) => { const e = mkEnt(p, side, role, x, y); e.pos = p.pos; e.x0 = x; return e; };
   G.drive = null; G.settle = null; G.play = { name: kind === 'KO' ? 'KICKOFF RETURN' : 'PUNT RETURN', type: 'return', cat: 'ST' };
-  const cands = us.filter(p => ['RB', 'WR', 'CB'].includes(p.pos)).sort((a, b) => (b.ratings.SPD + b.ratings.AGI) - (a.ratings.SPD + a.ratings.AGI));
-  const retP = cands[0] || us[0], others = us.filter(p => p !== retP).sort((a, b) => (b.ratings.BLK || 0) - (a.ratings.BLK || 0)).slice(0, 6);
+  const retP = returner(G.user, kind === 'KO' ? 'KR' : 'PR') || us[0], others = us.filter(p => p !== retP && !ST_POS.includes(p.pos)).sort((a, b) => (b.ratings.BLK || 0) - (a.ratings.BLK || 0)).slice(0, 6);
+  const ustc = S.coaches[G.user.stc], ostc = S.coaches[G.opp.stc];
+  G.retMods = { blk: (ustc ? (ustc.rating - 60) / 4 + (ustc.scheme === 'Return Game' ? 6 * schemeMult(ustc) : 0) : -5), retSpd: 1 + (ustc && ustc.scheme === 'Return Game' ? 0.03 * schemeMult(ustc) : 0) + (retP.traits.includes('Return Man') ? 0.05 : 0),
+    covSpd: 1 + (ostc ? (ostc.rating - 60) / 800 + (ostc.scheme === 'Coverage Unit' ? 0.05 * schemeMult(ostc) : 0) : -0.03) };
   const R = { kind, t: 0, phase: 'set', fair: false, note };
   let kickY, kickX = 26.67;
   if (kind === 'KO') {
-    kickY = ST.KO_Y; R.landY = rf(1, 14); R.landX = rf(16, 37); R.hang = rf(2.4, 2.9);
+    const kp = oppK ? oppK.ratings.KPW : 60; kickY = ST.KO_Y; R.landY = clamp(rf(1, 14) + (70 - kp) / 4, -2, 22); R.landX = rf(16, 37); R.hang = rf(2.4, 2.9);
   } else {
     R.landY = clamp((landHint || 38) + rf(-3, 3), 14, 60); R.landX = rf(14, 39); R.hang = rf(2.0, 2.6);
     kickY = clamp(R.landY + rf(38, 46), R.landY + 30, 108);
@@ -3127,7 +3184,8 @@ function startReturn(kind, landHint, note) {
     let x, y;
     if (kind === 'KO') { x = i === 3 ? 26.67 : 5 + i * 7.2; y = i === 3 ? kickY + 5 : kickY + 1; }
     else { x = i === 0 ? 3 : i === 1 ? 50 : i === them.length - 1 ? kickX : kickX + (i - 3.5) * 2.2; y = i === them.length - 1 ? kickY : kickY - 13; }
-    const e = E(p, 'D', i === 3 && kind === 'KO' ? 'K' : 'C' + i, x, y); if (kind !== 'KO' && i === them.length - 1) e.role = 'K'; ents.push(e);
+    const isK = (i === 3 && kind === 'KO') || (kind !== 'KO' && i === them.length - 1), kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
+    const e = E(kp, 'D', isK ? 'K' : 'C' + i, x, y); ents.push(e);
   });
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
@@ -3214,7 +3272,7 @@ function stepReturn(dt) {
     const mul = e.stumble > 0 ? 0.6 : 1;
     if (e === ret) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
-      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1);
+      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1) * (G.retMods ? G.retMods.retSpd : 1);
       if (manual) accelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 3 : 1));
       else if (R.phase === 'run') { const [ax, ay] = returnAutoDir(e); accelTo(e, ax * spd, ay * spd, dt); }
       else steer(e, target.x, target.y - 0.3, mul, dt);
@@ -3228,7 +3286,7 @@ function stepReturn(dt) {
       if (R.phase === 'set' || (R.kind === 'PUNT' && R.t < 1.4)) { accelTo(e, 0, 0, dt); continue; }
       if (near && (v2.dist(near, e) < 9 || R.phase === 'run')) {
         const tx = near.x + (ret.x - near.x) * 0.25, ty = near.y + (ret.y - near.y) * 0.25; steer(e, tx, ty, mul, dt);
-        if (v2.dist(near, e) < LIVE.R * 2.4) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(1.1 + pow / 40 + rf(-0.3, 0.5), 0.4, 2.4); e.blk = near; AUDIO.pads(0, 0.35); }
+        if (v2.dist(near, e) < LIVE.R * 2.4) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(1.1 + pow / 40 + rf(-0.3, 0.5), 0.4, 2.4); e.blk = near; AUDIO.pads(0, 0.35); }
       } else steer(e, (e.x0 * 0.5 + target.x * 0.5), target.y + 10 + (e.role === 'B5' ? -6 : 0), 0.75, dt);
       continue;
     }
@@ -3237,8 +3295,8 @@ function stepReturn(dt) {
     if (e.blkT > 0) { e.blkT -= dt; accelTo(e, e.vx * 0.2, e.vy * 0.2, dt * 2); continue; }
     if (R.phase === 'run' || G.ball.state === 'loose') {
       const c = G.carrier || target, lead = Math.min(0.8, v2.dist(e, c) / entSpeed(e));
-      steer(e, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, mul * (e.role === 'K' ? 0.85 : 1), dt);
-    } else steer(e, R.landX + (e.x0 - 26.67) * 0.45, R.landY + 5 + (e.role === 'K' ? 12 : 0), mul, dt);
+      steer(e, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, mul * (e.role === 'K' ? 0.85 : 1) * (G.retMods ? G.retMods.covSpd : 1), dt);
+    } else steer(e, R.landX + (e.x0 - 26.67) * 0.45, R.landY + 5 + (e.role === 'K' ? 12 : 0), mul * (G.retMods ? G.retMods.covSpd : 1), dt);
   }
   for (const e of G.ents) {
     e.lastPos = { x: e.x, y: e.y }; e.x += e.vx * dt; e.y += e.vy * dt;
@@ -3819,9 +3877,9 @@ const UI = {
   toFloor() { const n = restructureToFloor(S.teams[S.user]); UI.toast(n ? `Added ${fmtM(n)} to starters' salaries. No floor penalty.` : 'Already above the floor.'); UI.autosave(); UI.render(); },
   financeCard(t) {
     const hit = capHit(t), byPos = {}; for (const p of teamPlayers(t)) byPos[p.pos] = (byPos[p.pos] || 0) + p.contract.salary;
-    const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E' };
+    const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E', K: '#A3E635', P: '#94A3B8' };
     const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
-    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const left = S.phase === 'REGULAR' ? CONFIG.WEEKS - S.week + 1 : 0;
     const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
     return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
@@ -3957,19 +4015,26 @@ const UI = {
     return `<p class="muted small">Use the arrows to set your starters. Starters are above the line. Injured players are skipped on game day.</p>` + POS.map(pos => {
       const ids = t.depth[pos];
       return `<div class="card depth"><h4>${pos} <span class="muted small">${CONFIG.STARTERS[pos]} starter${CONFIG.STARTERS[pos] > 1 ? 's' : ''}</span></h4>${ids.map((id, i) => { const p = S.players[id]; return `${i === CONFIG.STARTERS[pos] ? '<div class="divider"></div>' : ''}<div class="drow"><span class="grow" onclick="UI.playerCard('${id}')"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚</span>' : ''}</span>${UI.ovrBadge(p.ovr)}<button class="iconbtn sm" ${i === 0 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},-1)">▲</button><button class="iconbtn sm" ${i === ids.length - 1 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},1)">▼</button></div>`; }).join('')}</div>`;
-    }).join('') + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
+    }).join('') + UI.returnerCard(t) + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
   },
+  returnerCard(t) {
+    const elig = teamPlayers(t).filter(p => RET_POS.includes(p.pos)).sort((a, b) => returnScore(b) - returnScore(a));
+    const row = (kind, label) => { const cur = t.returners && t.returners[kind], now = returner(t, kind);
+      return `<label class="kv"><span>${label}</span><select class="input" onchange="UI.setReturner('${kind}',this.value)"><option value="">Auto (fastest)${!cur && now ? ' · ' + esc(playerName(now, true)) : ''}</option>${elig.map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${p.pos} ${esc(playerName(p, true))} · SPD ${p.ratings.SPD} AGI ${p.ratings.AGI}${p.traits.includes('Return Man') ? ' · Return Man' : ''}${p.injury > 0 ? ' · injured' : ''}</option>`).join('')}</select></label>`; };
+    return `<div class="card depth"><h4>Returners <span class="muted small">any RB, WR, CB or S</span></h4>${row('KR', 'Kick returner')}${row('PR', 'Punt returner')}<p class="muted small">Speed and agility matter most. If your pick is hurt, the fastest healthy player returns.</p></div>`;
+  },
+  setReturner(kind, id) { const t = S.teams[S.user]; t.returners = t.returners || {}; t.returners[kind] = id || null; UI.autosave(); UI.toast(kind === 'KR' ? 'Kick returner set.' : 'Punt returner set.'); },
   moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); UI.autosave(); },
   resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); UI.autosave(); },
   staffView() {
     const t = S.teams[S.user];
-    return ['oc', 'dc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
+    return ['oc', 'dc', 'stc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
       if (!c) return `<div class="card"><h3>${role}: vacant</h3><p class="muted">You need a ${role} before kickoff (the cheapest candidate is hired automatically).</p><button class="btn primary" onclick="UI.go('market','coaches')">Hire a ${role}</button></div>`;
       return UI.coachCard(c, `<button class="btn ghost" onclick="UI.fireCoachUI('${c.id}')">Fire (${fmtM(c.salary * c.yearsLeft * 0.5)} buyout)</button>`);
     }).join('');
   },
   coachCard(c, actions) {
-    const schemes = c.role === 'OC' ? OC_SCHEMES : DC_SCHEMES;
+    const schemes = COACH_SCHEMES[c.role];
     return `<div class="card coach"><div class="row between"><div><span class="pos">${c.role}</span> <b>${esc(c.firstName + ' ' + c.lastName)}</b><div class="muted small">Age ${c.age} · Career ${c.record.w}-${c.record.l}</div></div>${UI.ovrBadge(c.rating)}</div>
       <div class="kv"><span>Scheme</span><b>${c.scheme}</b></div><p class="muted small">${schemes[c.scheme].d}</p>
       ${c.trait ? `<div class="kv"><span>Trait</span><b>${c.trait}</b></div><p class="muted small">${COACH_TRAITS[c.trait]}</p>` : ''}
@@ -3982,7 +4047,7 @@ const UI = {
     const p = S.players[id]; if (!p) return;
     const v = scoutView(p), mine = p.teamId === S.user, t = p.teamId ? S.teams[p.teamId] : null;
     const st = p.stats.season, cr = p.stats.career;
-    const statLine = s => p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
+    const statLine = s => ST_POS.includes(p.pos) ? `Kick power ${p.ratings.KPW}, accuracy ${p.ratings.KAC}` : p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
     const ratingRows = RAT.filter(k => v.ratings[k] || v.exact).sort((a, b) => (WEIGHTS[p.pos][b] || 0) - (WEIGHTS[p.pos][a] || 0)).map(k => {
       const [lo, hi] = v.ratings[k]; const key = WEIGHTS[p.pos][k];
       return `<div class="rrow ${key ? 'key' : ''}"><span>${RAT_NAMES[k]}</span><span class="rbar">${lo === hi ? `<i style="left:0;width:${lo / 99 * 100}%"></i>` : `<i style="left:${lo / 99 * 100}%;width:${Math.max(1.5, (hi - lo) / 99 * 100)}%;opacity:.7"></i>`}</span><b class="num">${lo === hi ? lo : lo + '–' + hi}</b></div>`;
@@ -4091,7 +4156,7 @@ const UI = {
         `<p class="muted small">Re-signing asks: market value ×1.05 if morale ≥ 70, ×1.20 if morale < 50. Loyalty gives +10 interest.</p><div class="list">${exp.map(p => `<div class="prow" onclick="UI.offerSheet('${p.id}',true)"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · Morale ${p.morale} · Asks ${fmtM(p.resignAsk)}/yr</div></span>${UI.ovrBadge(p.ovr)}</div>`).join('') || '<p class="muted">Nobody left to re-sign.</p>'}</div>`;
     } else if (sub === 'coaches') {
       body = `<p class="muted small">Coaches are paid from team funds, not the cap. Offers ≥95% of asking are accepted; 80–95% is a gamble; below 80% they walk for 2 weeks.</p>` +
-        ['OC', 'DC'].map(role => `<h3>${role} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
+        ['OC', 'DC', 'STC'].map(role => `<h3>${COACH_TITLE[role]} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
     } else if (sub === 'facilities') {
       body = Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>

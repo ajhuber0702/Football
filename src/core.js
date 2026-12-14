@@ -10,9 +10,9 @@ const CONFIG = Object.freeze({
   START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
   PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
   SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
-  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2 },
-  ROSTER_MAX: 24,
-  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1 },
+  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2, K: 1, P: 1 },
+  ROSTER_MAX: 26,
+  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1, K: 1, P: 1 },
   WEEKS: 14, DRAFT_ROUNDS: 3, PROSPECTS: 48, FA_DAYS: 5, INITIAL_FA: 30,
   INJURY_CHANCE: 0.02, INJURY_WEEKS: [[1, 50], [2, 30], [3, 15], [4, 5]],
   FACILITIES: {
@@ -53,10 +53,11 @@ const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th'
 /* =====================================================================
    11. DATA
    ===================================================================== */
-const POS = ['QB', 'RB', 'WR', 'OL', 'DL', 'LB', 'CB', 'S'];
+const POS = ['QB', 'RB', 'WR', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P'];
+const ST_POS = ['K', 'P'], RET_POS = ['RB', 'WR', 'CB', 'S'];
 const OFF_POS = ['QB', 'RB', 'WR', 'OL'], DEF_POS = ['DL', 'LB', 'CB', 'S'];
-const RAT = ['SPD', 'ACC', 'AGI', 'STR', 'AWR', 'THP', 'THA', 'CTH', 'RTE', 'CAR', 'BLK', 'PRS', 'TAK', 'COV', 'HIT'];
-const RAT_NAMES = { SPD: 'Speed', ACC: 'Acceleration', AGI: 'Agility', STR: 'Strength', AWR: 'Awareness', THP: 'Throw Power', THA: 'Throw Accuracy', CTH: 'Catching', RTE: 'Route Running', CAR: 'Ball Security', BLK: 'Blocking', PRS: 'Pass Rush', TAK: 'Tackling', COV: 'Coverage', HIT: 'Hit Power' };
+const RAT = ['SPD', 'ACC', 'AGI', 'STR', 'AWR', 'THP', 'THA', 'CTH', 'RTE', 'CAR', 'BLK', 'PRS', 'TAK', 'COV', 'HIT', 'KPW', 'KAC'];
+const RAT_NAMES = { KPW: 'Kick Power', KAC: 'Kick Accuracy', SPD: 'Speed', ACC: 'Acceleration', AGI: 'Agility', STR: 'Strength', AWR: 'Awareness', THP: 'Throw Power', THA: 'Throw Accuracy', CTH: 'Catching', RTE: 'Route Running', CAR: 'Ball Security', BLK: 'Blocking', PRS: 'Pass Rush', TAK: 'Tackling', COV: 'Coverage', HIT: 'Hit Power' };
 const WEIGHTS = {
   QB: { THA: .30, THP: .20, AWR: .25, SPD: .10, AGI: .10, CAR: .05 },
   RB: { SPD: .25, AGI: .20, ACC: .15, CAR: .15, STR: .10, CTH: .10, AWR: .05 },
@@ -66,6 +67,8 @@ const WEIGHTS = {
   LB: { TAK: .30, AWR: .20, SPD: .15, COV: .15, HIT: .10, PRS: .10 },
   CB: { COV: .40, SPD: .25, AGI: .15, AWR: .10, CTH: .05, TAK: .05 },
   S:  { COV: .30, TAK: .20, SPD: .20, AWR: .20, HIT: .10 },
+  K:  { KPW: .45, KAC: .45, AWR: .10 },
+  P:  { KPW: .50, KAC: .35, AWR: .15 },
 };
 const MEANS = {
   QB: { SPD: 60, ACC: 62, AGI: 60, STR: 55, AWR: 72, THP: 76, THA: 74, CAR: 65, CTH: 40 },
@@ -76,9 +79,11 @@ const MEANS = {
   LB: { SPD: 70, ACC: 70, AGI: 62, STR: 68, AWR: 66, PRS: 58, TAK: 72, COV: 60, HIT: 68 },
   CB: { SPD: 84, ACC: 80, AGI: 78, STR: 52, AWR: 64, CTH: 58, COV: 72, TAK: 58, HIT: 52 },
   S:  { SPD: 80, ACC: 76, AGI: 72, STR: 60, AWR: 68, CTH: 56, COV: 68, TAK: 68, HIT: 66 },
+  K:  { SPD: 52, ACC: 54, AGI: 52, STR: 45, AWR: 64, KPW: 76, KAC: 76, TAK: 30 },
+  P:  { SPD: 54, ACC: 54, AGI: 52, STR: 48, AWR: 64, KPW: 76, KAC: 72, TAK: 30, THA: 50 },
 };
-const BODY = { QB: [74, 220], RB: [70, 212], WR: [73, 196], OL: [77, 312], DL: [76, 290], LB: [74, 240], CB: [71, 190], S: [72, 205] };
-const JERSEY = { QB: [[1, 19]], RB: [[20, 49]], WR: [[10, 19], [80, 89]], OL: [[60, 79]], DL: [[90, 99]], LB: [[40, 59]], CB: [[20, 39]], S: [[20, 49]] };
+const BODY = { QB: [74, 220], RB: [70, 212], WR: [73, 196], OL: [77, 312], DL: [76, 290], LB: [74, 240], CB: [71, 190], S: [72, 205], K: [72, 192], P: [74, 208] };
+const JERSEY = { QB: [[1, 19]], RB: [[20, 49]], WR: [[10, 19], [80, 89]], OL: [[60, 79]], DL: [[90, 99]], LB: [[40, 59]], CB: [[20, 39]], S: [[20, 49]], K: [[1, 9]], P: [[1, 19]] };
 const TRAITS = {
   'Speedster':     { d: '+4% max speed', pos: ['QB', 'RB', 'WR', 'LB', 'CB', 'S'] },
   'Sure Hands':    { d: 'Contested catch +10 pts', pos: ['RB', 'WR'] },
@@ -86,6 +91,10 @@ const TRAITS = {
   'Brick Wall':    { d: 'Block duration +0.5 s', pos: ['OL'] },
   'Edge Demon':    { d: 'Only slowed to 60% (not 25%) when blocked', pos: ['DL'] },
   'Escape Artist': { d: 'Juke cooldown −1.0 s', pos: ['QB'] },
+  'Big Leg':       { d: '+4 yards of kick range', pos: ['K', 'P'] },
+  'Ice Veins':     { d: 'Kick meter stays steady late in close games', pos: ['K'] },
+  'Coffin Corner': { d: 'Punts aimed at a sideline drift less', pos: ['P'] },
+  'Return Man':    { d: '+5% speed on kick and punt returns', pos: ['RB', 'WR', 'CB', 'S'] },
   'Clutch':        { d: '+5 all ratings when trailing under 0:30', pos: POS },
   'Iron Man':      { d: 'Never injured', pos: POS },
   'Glass':         { d: 'Injury chance ×2', pos: POS },
@@ -139,6 +148,13 @@ const DC_SCHEMES = {
   'Man Press':         { d: 'Tighter cushion, jams at the line.' },
   "Bend Don't Break":  { d: 'Soft underneath, stingy in the red zone.' },
 };
+const ST_SCHEMES = {
+  'Return Game':        { d: 'Return blockers +6 BLK and hold blocks longer. Returner +3% speed.' },
+  'Coverage Unit':      { d: 'Coverage players +5% speed on kicks and punts. Their punt returns shrink.' },
+  'Kicking Specialist': { d: 'Kick meter green zone +25% and +3 yards of range for your K and P.' },
+};
+const COACH_SCHEMES = { OC: OC_SCHEMES, DC: DC_SCHEMES, STC: ST_SCHEMES }, COACH_SLOTS = [['oc', 'OC'], ['dc', 'DC'], ['stc', 'STC']];
+const COACH_TITLE = { OC: 'Offensive coordinator', DC: 'Defensive coordinator', STC: 'Special teams coordinator' };
 const COACH_TRAITS = { Mentor: '+1 progression for young players on his side', Motivator: '+5 morale for his side', Innovator: 'Scheme effects ×1.5', 'Old School': 'Scheme ×0.75, +2 rating bonus' };
 
 /* =====================================================================
@@ -198,7 +214,7 @@ function marketValue(p) {
   const max = cap * CONFIG.MAX_SALARY_PCT;
   let base = p.ovr >= 50 ? CONFIG.MIN_SALARY + Math.pow((p.ovr - 50) / 49, 2.2) * (max - CONFIG.MIN_SALARY) : CONFIG.MIN_SALARY;
   base *= p.age <= 25 ? 1.10 : p.age <= 29 ? 1.0 : p.age <= 31 ? 0.85 : 0.65;
-  base *= { QB: 1.35, WR: 1.05, CB: 1.05, DL: 1.0, LB: 0.95, S: 0.9, RB: 0.85, OL: 0.9 }[p.pos];
+  base *= { QB: 1.35, WR: 1.05, CB: 1.05, DL: 1.0, LB: 0.95, S: 0.9, RB: 0.85, OL: 0.9, K: 0.4, P: 0.35 }[p.pos];
   return clamp(m05(base), CONFIG.MIN_SALARY, m05(max));
 }
 function assignJersey(team, p) {
@@ -210,10 +226,10 @@ function assignJersey(team, p) {
 function genCoach(role) {
   const [firstName, lastName] = uniqueName();
   const rating = clamp(Math.round(62 + gauss() * 11), 40, 95);
-  const asking = m05((0.4 + (rating - 40) / 55 * 2.6) * rf(0.9, 1.1));
+  const asking = m05((0.4 + (rating - 40) / 55 * 2.6) * rf(0.9, 1.1) * (role === 'STC' ? 0.55 : 1));
   const c = {
     id: newId('C'), firstName, lastName, age: ri(32, 68), role, rating,
-    scheme: pick(Object.keys(role === 'OC' ? OC_SCHEMES : DC_SCHEMES)),
+    scheme: pick(Object.keys(COACH_SCHEMES[role])),
     trait: chance(0.4) ? pick(Object.keys(COACH_TRAITS)) : null,
     salary: asking, asking, yearsLeft: ri(1, 4), teamId: null, record: { w: ri(0, 60), l: ri(0, 60) }, blockedUntil: 0,
   };
@@ -222,7 +238,7 @@ function genCoach(role) {
 }
 function newTeam(d) {
   return Object.assign({}, d, {
-    roster: [], depth: {}, oc: null, dc: null, cash: CONFIG.START_CASH, ledger: [], fanHype: 1.0, owner: 60,
+    roster: [], depth: {}, oc: null, dc: null, stc: null, returners: { KR: null, PR: null }, cash: CONFIG.START_CASH, ledger: [], fanHype: 1.0, owner: 60,
     facilities: { train: 0, med: 0, scout: 0, stadium: 0 }, deadCap: [0, 0, 0, 0], prestige: 50, sp: 20,
     rec: { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 }, lastWins: 7, lastPlayoff: false, cups: [],
     userDepth: false, scoutedColleges: [],
@@ -255,8 +271,7 @@ function newLeague(userAbbr, seed, rename) {
     const usage = rf(0.85, 0.97) * S.cap;
     const sum = t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0);
     for (const id of t.roster) { const c = S.players[id].contract; c.salary = clamp(m05(c.salary * usage / sum), CONFIG.MIN_SALARY, m05(S.cap * CONFIG.MAX_SALARY_PCT)); }
-    const oc = genCoach('OC'), dc = genCoach('DC');
-    oc.teamId = dc.teamId = t.abbr; t.oc = oc.id; t.dc = dc.id;
+    for (const [slot, role] of COACH_SLOTS) { const co = genCoach(role); co.teamId = t.abbr; t[slot] = co.id; }
     autoDepth(t);
   });
   for (let i = 0; i < CONFIG.INITIAL_FA; i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
@@ -376,7 +391,7 @@ function refreshCoachMarket(full) {
   const keep = full ? [] : S.coachMarket.filter(id => !S.coaches[id].teamId);
   for (const id of S.coachMarket) if (!keep.includes(id) && !S.coaches[id].teamId) delete S.coaches[id];
   S.coachMarket = keep;
-  for (const role of ['OC', 'DC']) while (S.coachMarket.filter(id => S.coaches[id].role === role).length < 6) S.coachMarket.push(genCoach(role).id);
+  for (const [, role] of COACH_SLOTS) while (S.coachMarket.filter(id => S.coaches[id].role === role).length < (role === 'STC' ? 4 : 6)) S.coachMarket.push(genCoach(role).id);
 }
 function coachOffer(t, c, salary, years) {
   salary = m05(salary);
@@ -385,7 +400,7 @@ function coachOffer(t, c, salary, years) {
   const ratio = salary / c.asking;
   let ok = ratio >= 0.95 || (ratio >= 0.8 && chance((ratio - 0.8) * 5));
   if (!ok) { if (ratio < 0.8) c.blockedUntil = timeKey() + 2; return { result: 'reject', msg: `${c.firstName} ${c.lastName} turned you down.` }; }
-  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  const slot = c.role.toLowerCase();
   if (t[slot]) fireCoach(t, S.coaches[t[slot]]);
   c.teamId = t.abbr; c.salary = salary; c.yearsLeft = years; t[slot] = c.id;
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
@@ -396,7 +411,7 @@ function coachOffer(t, c, salary, years) {
 function fireCoach(t, c) {
   const owed = m2(c.salary * c.yearsLeft * 0.5);
   if (owed > 0) ledger(t, -owed, `Fired ${c.role} ${c.lastName} (buyout)`);
-  const slot = c.role === 'OC' ? 'oc' : 'dc';
+  const slot = c.role.toLowerCase();
   if (t[slot] === c.id) t[slot] = null;
   delete S.coaches[c.id];
 }
@@ -493,6 +508,31 @@ function starters(t) {
   }
   return out;
 }
+// Kick and punt returners: your pick from the depth chart, otherwise the quickest healthy RB/WR/CB/S
+function returnScore(p) { return p.ratings.SPD * 0.45 + p.ratings.AGI * 0.3 + p.ratings.CAR * 0.15 + p.ratings.CTH * 0.1 + (p.traits.includes('Return Man') ? 6 : 0); }
+function returner(t, kind) {
+  const id = t.returners && t.returners[kind], p = id && S.players[id];
+  if (p && p.teamId === t.abbr && p.injury <= 0) return p;
+  return teamPlayers(t).filter(q => RET_POS.includes(q.pos) && q.injury <= 0).sort((a, b) => returnScore(b) - returnScore(a))[0] || null;
+}
+// Older saves: add kickers, punters, special teams coordinators and kicking ratings
+function upgradeSpecialTeams() {
+  for (const p of Object.values(S.players)) { if (p.ratings.KPW == null) p.ratings.KPW = ri(28, 52); if (p.ratings.KAC == null) p.ratings.KAC = ri(28, 52); if (p.noise && p.noise.KPW == null) { p.noise.KPW = ri(-3, 3); p.noise.KAC = ri(-3, 3); } }
+  let added = false;
+  for (const t of Object.values(S.teams)) {
+    if (!t.returners) t.returners = { KR: null, PR: null };
+    if (!('stc' in t) || (!t.stc && t.abbr !== S.user)) { t.stc = null; const co = genCoach('STC'); co.teamId = t.abbr; t.stc = co.id; added = true; }
+    for (const pos of ST_POS) if (!teamPlayers(t).some(p => p.pos === pos)) {
+      const avg = teamPlayers(t).reduce((s, p) => s + p.ovr, 0) / Math.max(1, t.roster.length);
+      const p = genPlayer(pos, Math.round(avg + ri(-5, 5)), ri(23, 33)); signPlayer(t, p, CONFIG.MIN_SALARY, ri(1, 3), 0, true); added = true;
+    }
+    refreshDepth(t);
+  }
+  if (added) {
+    for (let i = 0; i < 4; i++) for (const pos of ST_POS) { const p = genPlayer(pos, ri(50, 70), ri(23, 33)); p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
+    refreshCoachMarket(false); addNews('Special teams arrive: every team now carries a kicker, a punter and a special teams coordinator.');
+  }
+}
 function teamMorale(t) {
   const ps = teamPlayers(t); if (!ps.length) return 70;
   const leader = ps.some(p => p.traits.includes('Leader')) ? 5 : 0;
@@ -532,6 +572,7 @@ function simDrive(off, def, shortField, statsOn, mods) {
     if (dc.scheme === 'Man Press') { pTO += 0.01 * dm; }
     if (dc.scheme === "Bend Don't Break") { pTD -= 0.04 * dm; pFG += 0.03 * dm; }
   }
+  const kk = ro.st.K && ro.st.K[0]; if (kk) pFG *= 0.8 + 0.4 * clamp((kk.ovr - 50) / 45, 0, 1);
   if (shortField) pTD += 0.10;
   if (mods) { pTD += mods.td || 0; pFG += mods.fg || 0; pTO += mods.to || 0; }
   pTD = Math.max(0.03, pTD); pFG = Math.max(0.03, pFG); pTO = Math.max(0.02, pTO);
@@ -675,7 +716,7 @@ function weekEnd() {
   for (const t of Object.values(S.teams)) {
     ledger(t, CONFIG.TV, 'TV revenue');
     ledger(t, -CONFIG.OPERATING, 'Operating costs (travel, staff, stadium)');
-    for (const slot of ['oc', 'dc']) { const c = S.coaches[t[slot]]; if (c && S.phase === 'REGULAR') ledger(t, -m2(c.salary / CONFIG.WEEKS), `${c.role} salary (${c.lastName})`); }
+    for (const slot of ['oc', 'dc', 'stc']) { const c = S.coaches[t[slot]]; if (c && S.phase === 'REGULAR') ledger(t, -m2(c.salary / CONFIG.WEEKS), `${c.role} salary (${c.lastName})`); }
     t.sp = Math.min(CONFIG.SP_MAX, t.sp + CONFIG.SP_WEEKLY + [0, 4, 8, 12][t.facilities.scout]);
     for (const p of teamPlayers(t)) if (p.injury > 0) p.injury--;
     if (S.phase === 'REGULAR' && S.week % 4 === 0) {
@@ -821,7 +862,7 @@ function runOffseasonProcessing() {
       }
     }
     // coaches
-    for (const slot of ['oc', 'dc']) {
+    for (const slot of ['oc', 'dc', 'stc']) {
       const c = S.coaches[t[slot]]; if (!c) continue;
       c.record.w += t.rec.w; c.record.l += t.rec.l;
       c.yearsLeft--; c.age++;
@@ -876,7 +917,7 @@ function finishResign() {
     refreshDepth(t);
   }
   for (const t of Object.values(S.teams)) {
-    for (const slot of ['oc', 'dc']) if (!t[slot] && t.abbr !== S.user) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+    for (const slot of ['oc', 'dc', 'stc']) if (!t[slot] && t.abbr !== S.user) cpuHireCoach(t, slot.toUpperCase());
     t.rec = { w: 0, l: 0, t: 0, pf: 0, pa: 0, dw: 0, dl: 0, streak: 0 };
   }
   startDraft();
@@ -885,7 +926,7 @@ function cpuHireCoach(t, role) {
   const cands = S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role && c.asking <= Math.max(1.0, t.cash * 0.25)).sort((a, b) => b.rating - a.rating);
   const c = cands[0] || S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => a.asking - b.asking)[0];
   if (!c) return;
-  c.teamId = t.abbr; c.salary = c.asking; c.yearsLeft = ri(2, 4); t[role === 'OC' ? 'oc' : 'dc'] = c.id;
+  c.teamId = t.abbr; c.salary = c.asking; c.yearsLeft = ri(2, 4); t[role.toLowerCase()] = c.id;
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
   refreshCoachMarket(false);
 }
@@ -996,7 +1037,7 @@ function cpuManage(t, faDay) {
     const cut = teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort((a, b) => b.contract.salary - a.contract.salary)[0];
     if (!cut) break; releasePlayer(t, cut); c = counts();
   }
-  for (const slot of ['oc', 'dc']) if (!t[slot]) cpuHireCoach(t, slot === 'oc' ? 'OC' : 'DC');
+  for (const slot of ['oc', 'dc', 'stc']) if (!t[slot]) cpuHireCoach(t, slot.toUpperCase());
   // reach the cap floor by restructuring starters' deals upward (avoids the league penalty)
   const floor = S.cap * CONFIG.CAP_FLOOR_PCT;
   if (!faDay && capHit(t) < floor) {
@@ -1080,7 +1121,7 @@ function collectAlerts() {
   // --- contracts ending after this season (players and coordinators)
   if (inSeason) {
     const exp = ps.filter(p => p.contract.yearsLeft === 1).sort((a, b) => b.ovr - a.ovr);
-    const coaches = ['oc', 'dc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
+    const coaches = ['oc', 'dc', 'stc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
     const stage = S.phase === 'PRESEASON' || wk <= 2 ? 'early' : wk >= CONFIG.WEEKS - 3 && wk <= CONFIG.WEEKS ? 'late' : null;
     if (stage && (exp.length || coaches.length)) {
       const keyP = exp.filter(p => stIds.has(p.id) || p.ovr >= 70);
@@ -1093,7 +1134,7 @@ function collectAlerts() {
     }
   }
   // --- coordinator vacancies
-  for (const [k, role] of [['oc', 'OC'], ['dc', 'DC']]) if (!t[k]) add(`vac-${k}-${yr}-${wk}-${S.phase}`, 'critical', `No ${role} on staff`, `You need a ${role === 'OC' ? 'offensive' : 'defensive'} coordinator. If you don't hire one, the cheapest candidate is hired for you at kickoff.`, { label: 'Hire a coach', go: "UI.go('market','coaches')" });
+  for (const [k, role] of COACH_SLOTS) if (!t[k]) add(`vac-${k}-${yr}-${wk}-${S.phase}`, 'critical', `No ${role} on staff`, `You need a ${COACH_TITLE[role].toLowerCase()}. If you don't hire one, the cheapest candidate is hired for you at kickoff.`, { label: 'Hire a coach', go: "UI.go('market','coaches')" });
   // --- injuries and returns
   for (const p of ps) {
     if (p.injury > 0 && !p.injAlerted) { p.injAlerted = true; add(`inj-${p.id}-${yr}-${wk}`, stIds.has(p.id) || p.ovr >= 70 ? 'warn' : 'info', `${name(p)} is injured`, `Out about ${Math.max(1, p.injury - 1)} week${p.injury - 1 > 1 ? 's' : ''}. ${CONFIG.STARTERS[p.pos] ? 'His backup starts in his place.' : ''}`, { label: 'Depth chart', go: "UI.go('roster','depth')" }); }
@@ -1110,7 +1151,7 @@ function collectAlerts() {
   if (capSpace(t) < 0) add(`cap-${yr}-${wk}-${S.phase}`, 'critical', 'Over the salary cap', `You're ${fmtM(-capSpace(t))} over. You can't start the season until you get under it.`, { label: 'View roster', go: "UI.go('roster','list');UI.sort={key:'salary',dir:-1};UI.render()" });
   if (t.cash < 0) add(`cash-${yr}-${Math.floor(wk / 4)}-${S.phase}`, t.cash < CONFIG.FIRED_CASH + 5 ? 'critical' : 'warn', 'Team funds are negative', `You have ${fmtM(t.cash)}. You can't sign anyone or hire coaches until funds are positive, and the owner fires you if they are below ${fmtM(CONFIG.FIRED_CASH)} at season's end.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
   if (S.phase === 'REGULAR' && wk >= 8 && t.cash > CONFIG.FIRED_CASH) {
-    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const proj = t.cash + (CONFIG.WEEKS - wk + 1) * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
     if (proj < CONFIG.FIRED_CASH) add(`proj-${yr}`, 'critical', "You're on track to be fired", `Team funds are projected to end the season around ${fmtM(proj)}, below the ${fmtM(CONFIG.FIRED_CASH)} limit. Win home games to raise fan hype, or cut costs.`, { label: 'Finances', go: "UI.go('home');UI.ledgerSheet()" });
   }
@@ -1136,7 +1177,7 @@ function startRegularSeason() {
   const t = S.teams[S.user];
   const iss = rosterIssues(t); if (iss.length) return { ok: false, issues: iss };
   for (const tm of Object.values(S.teams)) {
-    if (!tm.oc) cpuHireCoach(tm, 'OC'); if (!tm.dc) cpuHireCoach(tm, 'DC');
+    for (const [slot, role] of COACH_SLOTS) if (!tm[slot]) cpuHireCoach(tm, role);
     const floor = S.cap * CONFIG.CAP_FLOOR_PCT, spent = capHit(tm);
     if (spent < floor) ledger(tm, -m2(floor - spent), 'Cap floor penalty');
   }
@@ -1163,7 +1204,7 @@ function validateState(st) {
   if (!st.teams[st.user]) throw new Error('User team not found');
   return true;
 }
-function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); }
+function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); }
 function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }

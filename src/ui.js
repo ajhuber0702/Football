@@ -265,9 +265,9 @@ const UI = {
   toFloor() { const n = restructureToFloor(S.teams[S.user]); UI.toast(n ? `Added ${fmtM(n)} to starters' salaries. No floor penalty.` : 'Already above the floor.'); UI.autosave(); UI.render(); },
   financeCard(t) {
     const hit = capHit(t), byPos = {}; for (const p of teamPlayers(t)) byPos[p.pos] = (byPos[p.pos] || 0) + p.contract.salary;
-    const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E' };
+    const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E', K: '#A3E635', P: '#94A3B8' };
     const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
-    const coachCost = ['oc', 'dc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
+    const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const left = S.phase === 'REGULAR' ? CONFIG.WEEKS - S.week + 1 : 0;
     const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / CONFIG.WEEKS);
     return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
@@ -403,19 +403,26 @@ const UI = {
     return `<p class="muted small">Use the arrows to set your starters. Starters are above the line. Injured players are skipped on game day.</p>` + POS.map(pos => {
       const ids = t.depth[pos];
       return `<div class="card depth"><h4>${pos} <span class="muted small">${CONFIG.STARTERS[pos]} starter${CONFIG.STARTERS[pos] > 1 ? 's' : ''}</span></h4>${ids.map((id, i) => { const p = S.players[id]; return `${i === CONFIG.STARTERS[pos] ? '<div class="divider"></div>' : ''}<div class="drow"><span class="grow" onclick="UI.playerCard('${id}')"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚</span>' : ''}</span>${UI.ovrBadge(p.ovr)}<button class="iconbtn sm" ${i === 0 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},-1)">▲</button><button class="iconbtn sm" ${i === ids.length - 1 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},1)">▼</button></div>`; }).join('')}</div>`;
-    }).join('') + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
+    }).join('') + UI.returnerCard(t) + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
   },
+  returnerCard(t) {
+    const elig = teamPlayers(t).filter(p => RET_POS.includes(p.pos)).sort((a, b) => returnScore(b) - returnScore(a));
+    const row = (kind, label) => { const cur = t.returners && t.returners[kind], now = returner(t, kind);
+      return `<label class="kv"><span>${label}</span><select class="input" onchange="UI.setReturner('${kind}',this.value)"><option value="">Auto (fastest)${!cur && now ? ' · ' + esc(playerName(now, true)) : ''}</option>${elig.map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${p.pos} ${esc(playerName(p, true))} · SPD ${p.ratings.SPD} AGI ${p.ratings.AGI}${p.traits.includes('Return Man') ? ' · Return Man' : ''}${p.injury > 0 ? ' · injured' : ''}</option>`).join('')}</select></label>`; };
+    return `<div class="card depth"><h4>Returners <span class="muted small">any RB, WR, CB or S</span></h4>${row('KR', 'Kick returner')}${row('PR', 'Punt returner')}<p class="muted small">Speed and agility matter most. If your pick is hurt, the fastest healthy player returns.</p></div>`;
+  },
+  setReturner(kind, id) { const t = S.teams[S.user]; t.returners = t.returners || {}; t.returners[kind] = id || null; UI.autosave(); UI.toast(kind === 'KR' ? 'Kick returner set.' : 'Punt returner set.'); },
   moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); UI.autosave(); },
   resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); UI.autosave(); },
   staffView() {
     const t = S.teams[S.user];
-    return ['oc', 'dc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
+    return ['oc', 'dc', 'stc'].map(k => { const c = S.coaches[t[k]]; const role = k.toUpperCase();
       if (!c) return `<div class="card"><h3>${role}: vacant</h3><p class="muted">You need a ${role} before kickoff (the cheapest candidate is hired automatically).</p><button class="btn primary" onclick="UI.go('market','coaches')">Hire a ${role}</button></div>`;
       return UI.coachCard(c, `<button class="btn ghost" onclick="UI.fireCoachUI('${c.id}')">Fire (${fmtM(c.salary * c.yearsLeft * 0.5)} buyout)</button>`);
     }).join('');
   },
   coachCard(c, actions) {
-    const schemes = c.role === 'OC' ? OC_SCHEMES : DC_SCHEMES;
+    const schemes = COACH_SCHEMES[c.role];
     return `<div class="card coach"><div class="row between"><div><span class="pos">${c.role}</span> <b>${esc(c.firstName + ' ' + c.lastName)}</b><div class="muted small">Age ${c.age} · Career ${c.record.w}-${c.record.l}</div></div>${UI.ovrBadge(c.rating)}</div>
       <div class="kv"><span>Scheme</span><b>${c.scheme}</b></div><p class="muted small">${schemes[c.scheme].d}</p>
       ${c.trait ? `<div class="kv"><span>Trait</span><b>${c.trait}</b></div><p class="muted small">${COACH_TRAITS[c.trait]}</p>` : ''}
@@ -428,7 +435,7 @@ const UI = {
     const p = S.players[id]; if (!p) return;
     const v = scoutView(p), mine = p.teamId === S.user, t = p.teamId ? S.teams[p.teamId] : null;
     const st = p.stats.season, cr = p.stats.career;
-    const statLine = s => p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
+    const statLine = s => ST_POS.includes(p.pos) ? `Kick power ${p.ratings.KPW}, accuracy ${p.ratings.KAC}` : p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
     const ratingRows = RAT.filter(k => v.ratings[k] || v.exact).sort((a, b) => (WEIGHTS[p.pos][b] || 0) - (WEIGHTS[p.pos][a] || 0)).map(k => {
       const [lo, hi] = v.ratings[k]; const key = WEIGHTS[p.pos][k];
       return `<div class="rrow ${key ? 'key' : ''}"><span>${RAT_NAMES[k]}</span><span class="rbar">${lo === hi ? `<i style="left:0;width:${lo / 99 * 100}%"></i>` : `<i style="left:${lo / 99 * 100}%;width:${Math.max(1.5, (hi - lo) / 99 * 100)}%;opacity:.7"></i>`}</span><b class="num">${lo === hi ? lo : lo + '–' + hi}</b></div>`;
@@ -537,7 +544,7 @@ const UI = {
         `<p class="muted small">Re-signing asks: market value ×1.05 if morale ≥ 70, ×1.20 if morale < 50. Loyalty gives +10 interest.</p><div class="list">${exp.map(p => `<div class="prow" onclick="UI.offerSheet('${p.id}',true)"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · Morale ${p.morale} · Asks ${fmtM(p.resignAsk)}/yr</div></span>${UI.ovrBadge(p.ovr)}</div>`).join('') || '<p class="muted">Nobody left to re-sign.</p>'}</div>`;
     } else if (sub === 'coaches') {
       body = `<p class="muted small">Coaches are paid from team funds, not the cap. Offers ≥95% of asking are accepted; 80–95% is a gamble; below 80% they walk for 2 weeks.</p>` +
-        ['OC', 'DC'].map(role => `<h3>${role} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
+        ['OC', 'DC', 'STC'].map(role => `<h3>${COACH_TITLE[role]} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
     } else if (sub === 'facilities') {
       body = Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>

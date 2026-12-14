@@ -89,7 +89,7 @@ function setupKick(kind) {
   const ol = us.filter(p => p.pos === 'OL'), rest = us.filter(p => p.pos !== 'OL' && p.pos !== 'QB');
   const linemen = ol.concat(rest).slice(0, 5);
   linemen.forEach((p, i) => ents.push(E(p, 'O', 'L' + i, bx + line[i], los - 0.6)));
-  const qb = us.find(p => p.pos === 'QB'), kick = us.find(p => p.pos === 'RB') || rest[5] || us[0];
+  const qb = us.find(p => p.pos === 'QB'), kick = (kind === 'PUNT' ? G.uSt.P && G.uSt.P[0] : G.uSt.K && G.uSt.K[0]) || us.find(p => p.pos === 'RB') || us[0];
   if (kind === 'PUNT') {
     ents.push(E(qb, 'O', 'PP', bx, los - 5));
     ents.push(E(kick, 'O', 'K', bx, los - 13));
@@ -105,13 +105,23 @@ function setupKick(kind) {
   G.ents = ents; G.carrier = null; G.ctrl = null;
   G.ball = { state: 'tee', x: bx, y: los, h: 0 };
 }
-function fgNeed(D) { return clamp((D / ST.FG_MAX - 0.45) / 0.55, 0, 1); }
+function legOf(kind) {   // your kicker or punter, plus the special teams coach
+  const p = kind === 'PUNT' ? G.uSt.P && G.uSt.P[0] : G.uSt.K && G.uSt.K[0], stc = S.coaches[G.user.stc];
+  const pw = p ? p.ratings.KPW : 45, ac = p ? p.ratings.KAC : 45, spec = stc && stc.scheme === 'Kicking Specialist' ? schemeMult(stc) : 0, cr = stc ? (stc.rating - 60) / 40 : -0.4;
+  const big = p && p.traits.includes('Big Leg') ? 4 : 0;
+  const late = (G.half === 2 || G.ot) && G.clock < 60 && Math.abs(G.score.user - G.score.opp) <= 8;
+  return { p, pw, ac, max: (kind === 'PUNT' ? 40 + 18 * pw / 99 : 47 + 22 * pw / 99) + big + 3 * spec,
+    zoneMul: (0.75 + 0.5 * ac / 99) * (1 + 0.25 * spec) * (1 + 0.05 * cr), steady: p && p.traits.includes('Ice Veins'), late, corner: p && p.traits.includes('Coffin Corner'),
+    noise: (kind === 'PUNT' ? 3.5 - 2 * ac / 99 : 1.5 - 0.9 * ac / 99) };
+}
+function fgNeed(D, max) { return clamp((D / max - 0.45) / 0.55, 0, 1); }
 function startKick(kind) {
   setupKick(kind);
   const d = G.drive, bx = clamp(d.ballX, LIVE.HASH_L, LIVE.HASH_R);
-  const k = { kind, stage: 'power', t: 0, pow: 0, acc: 0, bx };
-  if (kind === 'PUNT') { k.spotY = d.los - 13; k.powPer = 1.25; k.aimPer = 1.15; }
-  else { k.spotY = d.los - 7; k.D = 120 - k.spotY; k.base = Math.atan2(26.67 - bx, k.D); k.powPer = 1.3; k.aimPer = clamp(1.2 - (k.D - 20) / 90, 0.7, 1.2); k.zone = Math.atan(ST.GOAL_HALF / k.D) * 180 / Math.PI / ST.AIM_DEG * 0.95; k.need = fgNeed(k.D + 2); }
+  const leg = legOf(kind), k = { kind, stage: 'power', t: 0, pow: 0, acc: 0, bx, leg, max: leg.max };
+  const nerves = leg.late && !leg.steady ? 0.85 : 1;
+  if (kind === 'PUNT') { k.spotY = d.los - 13; k.powPer = 1.25; k.aimPer = 1.15 * nerves; }
+  else { k.spotY = d.los - 7; k.D = 120 - k.spotY; k.base = Math.atan2(26.67 - bx, k.D); k.powPer = 1.3; k.aimPer = clamp(1.2 - (k.D - 20) / 90, 0.7, 1.2) * (0.85 + 0.3 * leg.ac / 99) * nerves; k.zone = Math.min(0.9, Math.atan(ST.GOAL_HALF / k.D) * 180 / Math.PI / ST.AIM_DEG * leg.zoneMul); k.need = fgNeed(k.D + 2, k.max); }
   G.kick = k; G.play = { name: d.conv === 'xp' ? 'EXTRA POINT' : kind, type: 'kick', cat: 'ST' };
   G.state = 'KICK_AIM'; G.stateT = 0; AUDIO.crowdStart();
   UI.html('#gOverlay', ''); UI.html('#actBar', '');
@@ -143,14 +153,14 @@ function kickBallOff() {
   const k = G.kick, kicker = G.ents.find(e => e.role === 'K');
   AUDIO.kick(); shake(2);
   if (k.kind === 'PUNT') {
-    const gross = ST.PUNT_MAX * (0.45 + 0.55 * k.pow), ang = (k.acc * ST.PUNT_DEG + gsn() * 2.5) * Math.PI / 180;
+    const gross = k.max * (0.45 + 0.55 * k.pow), ang = (k.acc * ST.PUNT_DEG + gsn() * k.leg.noise * (k.leg.corner && Math.abs(k.acc) > 0.5 ? 0.4 : 1)) * Math.PI / 180;
     const fx = kicker.x, fy = kicker.y; let lx = fx + gross * Math.sin(ang), ly = fy + gross * Math.cos(ang), oob = null;
     if (lx < 0 || lx > LIVE.FIELD_W) { const edge = lx < 0 ? 0 : LIVE.FIELD_W, f = (edge - fx) / (lx - fx); oob = fy + (ly - fy) * f; }
     const hang = 3.2 + 1.4 * k.pow;      // real hang time (affects coverage)
     k.res = { gross, lx, ly, oob, hang };
     G.ball = { state: 'air', kick: true, fx, fy, tx: lx, ty: ly, x: fx, y: fy, t: 0, dur: 1.7 + 0.8 * k.pow, arc: 9 + 10 * k.pow, h: 0, spin: 0 };
   } else {
-    const carry = ST.FG_MAX * (0.45 + 0.55 * k.pow), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * 0.8) * Math.PI / 180;
+    const carry = k.max * (0.45 + 0.55 * k.pow), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * k.leg.noise) * Math.PI / 180;
     const L = Math.min(carry, k.D + 14), fx = k.bx, fy = k.spotY;
     const arc = carry * 0.2, kAt = Math.min(1, k.D / L), hAt = L >= k.D ? 4 * arc * kAt * (1 - kAt) : 0, xAt = fx + k.D * Math.tan(ang);
     const good = carry >= k.D && hAt >= ST.BAR_H && Math.abs(xAt - 26.67) < ST.GOAL_HALF;
@@ -204,7 +214,8 @@ function kickLanded() {
       const pr = G.ents.find(e => e.role === 'PR');
       const fair = r.hang > 4.1 ? chance(0.55) : chance(0.15);
       const side = Math.abs(r.lx - 26.67) > 17 ? 4 : 0;
-      const ret = fair ? 0 : Math.max(-2, Math.round(Math.pow(rnd(), 1.4) * 20 - (r.hang - 3.2) * 4 - side));
+      const stc = S.coaches[G.user.stc], cov = stc ? (stc.rating - 60) / 10 + (stc.scheme === 'Coverage Unit' ? 4 * schemeMult(stc) : 0) : -2;
+      const ret = fair ? 0 : Math.max(-2, Math.round(Math.pow(rnd(), 1.4) * 20 - (r.hang - 3.2) * 4 - side - cov));
       spot = clamp(r.ly - ret, d.los + 1, 109);
       if (pr) { pr.x = r.lx; pr.y = r.ly; G.ball = { state: 'held', holder: pr, x: pr.x, y: pr.y, h: 0 }; G.carrier = pr; k.retTo = spot; k.retT = 0; }
       txt = fair ? `PUNT · ${Math.round(spot - d.los)} YDS · FAIR CATCH` : `PUNT · ${Math.round(spot - d.los)} YDS · ${ret > 0 ? 'RETURNED ' + ret : 'DOWNED'}`;
@@ -247,7 +258,7 @@ function drawKickMeter(ctx, W, H) {
   // aim line on the field
   const kicker = G.ents.find(e => e.role === 'K'), from = k.kind === 'PUNT' ? { x: kicker.x, y: kicker.y } : { x: k.bx, y: k.spotY };
   const ang = k.kind === 'PUNT' ? k.acc * ST.PUNT_DEG * Math.PI / 180 : k.base + k.acc * ST.AIM_DEG * Math.PI / 180;
-  const len = k.kind === 'PUNT' ? ST.PUNT_MAX * (0.45 + 0.55 * k.pow) : Math.min(k.D + 4, ST.FG_MAX * (0.45 + 0.55 * k.pow));
+  const len = k.kind === 'PUNT' ? k.max * (0.45 + 0.55 * k.pow) : Math.min(k.D + 4, k.max * (0.45 + 0.55 * k.pow));
   ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = k.stage === 'aim' ? 'rgba(250,204,21,.95)' : 'rgba(255,255,255,.55)';
   ctx.beginPath(); ctx.moveTo(sx(from.x), sy(from.y)); ctx.lineTo(sx(from.x + len * Math.sin(ang)), sy(from.y + len * Math.cos(ang))); ctx.stroke(); ctx.restore();
   // meter panel
@@ -256,6 +267,7 @@ function drawKickMeter(ctx, W, H) {
   ctx.fillStyle = '#F8FAFC'; ctx.font = '900 13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const title = k.kind === 'PUNT' ? 'PUNT' : (G.drive.conv ? 'EXTRA POINT' : `${Math.round(k.D)}-YD FIELD GOAL`);
   ctx.fillText(title, px + 14, py + 16);
+  if (k.leg.p) { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.fillText(`${k.leg.p.pos} ${k.leg.p.lastName} · PWR ${k.leg.pw} · ACC ${k.leg.ac}`, px + 14, py + 28); }
   ctx.textAlign = 'right'; ctx.fillStyle = '#FACC15'; ctx.fillText(k.stage === 'power' ? 'TAP TO SET POWER' : k.kind === 'PUNT' ? 'TAP TO AIM · SIDELINES PIN THEM' : 'TAP IN THE GREEN', px + pw - 14, py + 16);
   const bx = px + 14, bw = pw - 28;
   // power bar
@@ -263,7 +275,7 @@ function drawKickMeter(ctx, W, H) {
   const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#22C55E'); g.addColorStop(0.7, '#FACC15'); g.addColorStop(1, '#EF4444');
   ctx.fillStyle = g; roundRect(ctx, bx, y, Math.max(14, bw * k.pow), 14, 7); ctx.fill();
   if (k.kind !== 'PUNT') { const nx = bx + bw * k.need; ctx.fillStyle = '#F8FAFC'; ctx.fillRect(nx - 1.5, y - 4, 3, 22); ctx.font = '700 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('needed', clamp(nx, bx + 20, bx + bw - 20), y + 26); }
-  else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(ST.PUNT_MAX * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
+  else { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right'; ctx.fillText(Math.round(k.max * (0.45 + 0.55 * k.pow)) + ' yds', bx + bw, y + 26); }
   // aim bar
   y = py + 66; ctx.fillStyle = '#1E293B'; roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
   if (k.kind !== 'PUNT') { const zw = bw * k.zone; ctx.fillStyle = 'rgba(34,197,94,.85)'; ctx.fillRect(bx + bw / 2 - zw / 2, y, zw, 14); }
@@ -306,15 +318,18 @@ function finishConversion() { G.state = 'BETWEEN'; G.drive = G.savedDrive || G.d
 
 /* ---------- kickoff and punt returns (you have the ball) ---------- */
 function startReturn(kind, landHint, note) {
-  const us = allSt(G.uSt), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const us = allSt(G.uSt).concat(teamPlayers(G.user).filter(p => RET_POS.includes(p.pos) && p.injury <= 0)).filter((p, i, a) => a.indexOf(p) === i), them = allSt(G.oSt).filter(p => DEF_POS.includes(p.pos));
+  const oppK = G.oSt.K && G.oSt.K[0], oppP = G.oSt.P && G.oSt.P[0];
   const E = (p, side, role, x, y) => { const e = mkEnt(p, side, role, x, y); e.pos = p.pos; e.x0 = x; return e; };
   G.drive = null; G.settle = null; G.play = { name: kind === 'KO' ? 'KICKOFF RETURN' : 'PUNT RETURN', type: 'return', cat: 'ST' };
-  const cands = us.filter(p => ['RB', 'WR', 'CB'].includes(p.pos)).sort((a, b) => (b.ratings.SPD + b.ratings.AGI) - (a.ratings.SPD + a.ratings.AGI));
-  const retP = cands[0] || us[0], others = us.filter(p => p !== retP).sort((a, b) => (b.ratings.BLK || 0) - (a.ratings.BLK || 0)).slice(0, 6);
+  const retP = returner(G.user, kind === 'KO' ? 'KR' : 'PR') || us[0], others = us.filter(p => p !== retP && !ST_POS.includes(p.pos)).sort((a, b) => (b.ratings.BLK || 0) - (a.ratings.BLK || 0)).slice(0, 6);
+  const ustc = S.coaches[G.user.stc], ostc = S.coaches[G.opp.stc];
+  G.retMods = { blk: (ustc ? (ustc.rating - 60) / 4 + (ustc.scheme === 'Return Game' ? 6 * schemeMult(ustc) : 0) : -5), retSpd: 1 + (ustc && ustc.scheme === 'Return Game' ? 0.03 * schemeMult(ustc) : 0) + (retP.traits.includes('Return Man') ? 0.05 : 0),
+    covSpd: 1 + (ostc ? (ostc.rating - 60) / 800 + (ostc.scheme === 'Coverage Unit' ? 0.05 * schemeMult(ostc) : 0) : -0.03) };
   const R = { kind, t: 0, phase: 'set', fair: false, note };
   let kickY, kickX = 26.67;
   if (kind === 'KO') {
-    kickY = ST.KO_Y; R.landY = rf(1, 14); R.landX = rf(16, 37); R.hang = rf(2.4, 2.9);
+    const kp = oppK ? oppK.ratings.KPW : 60; kickY = ST.KO_Y; R.landY = clamp(rf(1, 14) + (70 - kp) / 4, -2, 22); R.landX = rf(16, 37); R.hang = rf(2.4, 2.9);
   } else {
     R.landY = clamp((landHint || 38) + rf(-3, 3), 14, 60); R.landX = rf(14, 39); R.hang = rf(2.0, 2.6);
     kickY = clamp(R.landY + rf(38, 46), R.landY + 30, 108);
@@ -333,7 +348,8 @@ function startReturn(kind, landHint, note) {
     let x, y;
     if (kind === 'KO') { x = i === 3 ? 26.67 : 5 + i * 7.2; y = i === 3 ? kickY + 5 : kickY + 1; }
     else { x = i === 0 ? 3 : i === 1 ? 50 : i === them.length - 1 ? kickX : kickX + (i - 3.5) * 2.2; y = i === them.length - 1 ? kickY : kickY - 13; }
-    const e = E(p, 'D', i === 3 && kind === 'KO' ? 'K' : 'C' + i, x, y); if (kind !== 'KO' && i === them.length - 1) e.role = 'K'; ents.push(e);
+    const isK = (i === 3 && kind === 'KO') || (kind !== 'KO' && i === them.length - 1), kp = isK ? (kind === 'KO' ? oppK : oppP) || p : p;
+    const e = E(kp, 'D', isK ? 'K' : 'C' + i, x, y); ents.push(e);
   });
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
@@ -420,7 +436,7 @@ function stepReturn(dt) {
     const mul = e.stumble > 0 ? 0.6 : 1;
     if (e === ret) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
-      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1);
+      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1) * (G.retMods ? G.retMods.retSpd : 1);
       if (manual) accelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 3 : 1));
       else if (R.phase === 'run') { const [ax, ay] = returnAutoDir(e); accelTo(e, ax * spd, ay * spd, dt); }
       else steer(e, target.x, target.y - 0.3, mul, dt);
@@ -434,7 +450,7 @@ function stepReturn(dt) {
       if (R.phase === 'set' || (R.kind === 'PUNT' && R.t < 1.4)) { accelTo(e, 0, 0, dt); continue; }
       if (near && (v2.dist(near, e) < 9 || R.phase === 'run')) {
         const tx = near.x + (ret.x - near.x) * 0.25, ty = near.y + (ret.y - near.y) * 0.25; steer(e, tx, ty, mul, dt);
-        if (v2.dist(near, e) < LIVE.R * 2.4) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(1.1 + pow / 40 + rf(-0.3, 0.5), 0.4, 2.4); e.blk = near; AUDIO.pads(0, 0.35); }
+        if (v2.dist(near, e) < LIVE.R * 2.4) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(1.1 + pow / 40 + rf(-0.3, 0.5), 0.4, 2.4); e.blk = near; AUDIO.pads(0, 0.35); }
       } else steer(e, (e.x0 * 0.5 + target.x * 0.5), target.y + 10 + (e.role === 'B5' ? -6 : 0), 0.75, dt);
       continue;
     }
@@ -443,8 +459,8 @@ function stepReturn(dt) {
     if (e.blkT > 0) { e.blkT -= dt; accelTo(e, e.vx * 0.2, e.vy * 0.2, dt * 2); continue; }
     if (R.phase === 'run' || G.ball.state === 'loose') {
       const c = G.carrier || target, lead = Math.min(0.8, v2.dist(e, c) / entSpeed(e));
-      steer(e, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, mul * (e.role === 'K' ? 0.85 : 1), dt);
-    } else steer(e, R.landX + (e.x0 - 26.67) * 0.45, R.landY + 5 + (e.role === 'K' ? 12 : 0), mul, dt);
+      steer(e, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, mul * (e.role === 'K' ? 0.85 : 1) * (G.retMods ? G.retMods.covSpd : 1), dt);
+    } else steer(e, R.landX + (e.x0 - 26.67) * 0.45, R.landY + 5 + (e.role === 'K' ? 12 : 0), mul * (G.retMods ? G.retMods.covSpd : 1), dt);
   }
   for (const e of G.ents) {
     e.lastPos = { x: e.x, y: e.y }; e.x += e.vx * dt; e.y += e.vy * dt;
