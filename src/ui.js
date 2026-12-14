@@ -35,9 +35,9 @@ const UI = {
     const hasAny = [1, 2, 3].some(s => slotBest(s));
     UI.html('#app', `<div class="title-screen"><div class="stripes"></div>
       <div class="title-inner">
-        <div class="logo-big">CGL</div>
-        <h1 class="banner-text">CONTINENTAL <span class="y">GRIDIRON</span> LEAGUE</h1>
-        <p class="muted">Arcade football · Franchise management</p>
+        ${brandLockup(132)}
+        <p class="brand-tag">Call the plays. Run the front office.</p>
+        <p class="muted small">Continental Gridiron League</p>
         <div class="col gap">
           <button class="btn primary big" onclick="UI.newFranchise()">New Franchise</button>
           ${hasAny ? `<button class="btn big" onclick="UI.continueGame()">Continue</button>` : ''}

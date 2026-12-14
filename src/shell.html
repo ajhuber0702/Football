@@ -7,13 +7,13 @@
 <!--PWA-->
 <title>Gridiron Franchise</title>
 <meta name="claude:search" content="A mobile American football arcade game with a full franchise mode in a fictional eight-team league. Play offense with a joystick and tap-to-pass controls, then manage your team: scout prospects, sign free agents under a salary cap, hire coordinators, run the draft and chase the championship. Similar to a pocket football manager combined with an arcade football game.">
-<style>
+<style>/*__FONTS__*/
 :root{--team-primary:#DC2626;--team-secondary:#fff;--team-accent:#FACC15;--on-primary:#fff;--accent-safe:#FACC15;
 --bg:#0B1120;--card:#111827;--line:#1F2937;--text:#F1F5F9;--muted:#94A3B8;--good:#16A34A;--bad:#EF4444;
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;height:var(--app-h,100%);overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+html,body{margin:0;height:var(--app-h,100%);overflow:hidden;background:var(--bg);color:var(--text);font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}.neg{color:var(--bad)}.pos-t{color:#4ADE80}.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,monospace}
@@ -34,13 +34,13 @@ h1,h2,h3,h4{margin:.2em 0 .5em}h3{font-size:17px}h4{font-size:15px}
 select.input{width:auto;margin:0}
 /* title */
 .title-screen>*{margin-top:auto;margin-bottom:auto}
-.title-screen{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;overflow:hidden;background:#0F172A;display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
-.stripes{position:absolute;inset:-50%;background:repeating-linear-gradient(135deg,#14532D 0 40px,#166534 40px 80px);opacity:.25;animation:slide 12s linear infinite}
+.title-screen{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;overflow:hidden;background:radial-gradient(120% 70% at 50% 30%,#14306E 0%,#081638 70%);display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
+.stripes{position:absolute;inset:-50%;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 40px,transparent 40px 80px);opacity:1;animation:slide 12s linear infinite}
 @keyframes slide{to{transform:translate(113px,113px)}}
 @media (prefers-reduced-motion:reduce){.stripes{animation:none}}
 .title-inner{position:relative;width:100%;max-width:380px;text-align:center}
-.logo-big{font:italic 900 64px system-ui;letter-spacing:.04em;color:#fff;-webkit-text-stroke:3px #0F172A;text-shadow:4px 4px 0 #DC2626}
-.banner-text{font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.04em}
+.brand-lockup{display:flex;flex-direction:column;align-items:center;gap:2px}.brand-mark{display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}.brand-word{display:flex;flex-direction:column;align-items:center;line-height:.95}.bw-1{font:400 58px Anton,Impact,system-ui;letter-spacing:.03em;color:#F8FAFC;text-shadow:0 3px 0 #0B1120}.bw-2{font:800 15px "DM Sans",system-ui;letter-spacing:.55em;margin-right:-.55em;color:#F26A1B;margin-top:6px}.title-screen .btn.primary{background:#F26A1B;border-color:#F26A1B;color:#fff}.brand-tag{font:600 15px "DM Sans",system-ui;color:#CBD5E1;margin:14px 0 2px}
+.banner-text{font-family:Anton,Impact,system-ui;font-weight:400;font-style:normal;text-transform:uppercase;letter-spacing:.03em}
 h1.banner-text{font-size:26px}.y{color:#FACC15}
 /* pages */
 .page{max-width:560px;margin:0 auto;padding:calc(12px + var(--sat)) 14px calc(24px + var(--sab))}
@@ -131,7 +131,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #gOverlay{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end}
 #gOverlay>*{pointer-events:auto}
 .playbook{background:linear-gradient(transparent,rgba(2,6,23,.95) 18%);padding:40px 12px calc(14px + var(--sab));display:flex;flex-direction:column;gap:8px}
-.pb-head{font:italic 900 18px system-ui;text-transform:uppercase;text-align:center;color:#FACC15}
+.pb-head{font:400 19px Anton,Impact,system-ui;letter-spacing:.03em;text-transform:uppercase;text-align:center;color:#FACC15}
 .playcard{display:flex;gap:10px;align-items:center;text-align:left;background:#111827;border:1px solid #334155;border-radius:14px;padding:8px;min-height:72px}.playcard:active{transform:scale(.97);border-color:#FACC15}
 .pdiag{width:96px;height:58px;flex:0 0 auto}
 .pdwrap{background:#2E7D32;border-radius:8px;display:flex;justify-content:center}
@@ -230,7 +230,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
   .tb-money{gap:6px;font-size:12px}.tb-money>div{padding:3px 6px}.topbar{gap:6px;padding-left:8px;padding-right:6px}
   .btn{min-height:46px}.btn.big{min-height:50px;font-size:16px}
   .prow,.lrow,.drow{padding:9px 2px;gap:8px}.ovr{min-width:36px;height:36px}.jn{display:none}
-  .logo-big{font-size:54px}h1.banner-text{font-size:22px}
+  .bw-1{font-size:50px}h1.banner-text{font-size:22px}
   #jukeBtn{width:68px;height:68px;right:16px}#jukeBtn svg{width:80px;height:80px}
   .rcv{min-height:58px}.rcv span{font-size:11px}
 }

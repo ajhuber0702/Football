@@ -17,7 +17,7 @@ pwa = "\n".join([
   '<meta name="application-name" content="Gridiron">',
   '<meta name="format-detection" content="telephone=no">',
 ] + [f'<link rel="apple-touch-startup-image" media="(device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait)" href="/splash/launch-{w}x{h}@{r}x.png">' for w,h,r in SPLASH])
-html = open("src/shell.html").read().replace("/*__SCRIPT__*/", js).replace("<!--PWA-->", pwa)
+html = open("src/shell.html").read().replace("/*__SCRIPT__*/", js).replace("<!--PWA-->", pwa).replace("/*__FONTS__*/", open("src/fonts.css").read())
 open("index.html", "w").write(html)
 ver = hashlib.sha1(html.encode()).hexdigest()[:10]
 open("sw.js", "w").write(open("src/sw.template.js").read().replace("__VERSION__", ver))

@@ -197,3 +197,12 @@ function logoImage(team) {
   }
   return im.complete && im.naturalWidth ? im : null;
 }
+
+/* ---------- Gridiron Franchise brand mark: shield + helmet ---------- */
+const BRAND = { navy:'#0B1E4F', deep:'#081638', orange:'#F26A1B', gold:'#FACC15', chalk:'#F8FAFC' };
+function brandMark(size) {
+  return `<svg class="brand-mark" width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="Gridiron Franchise"><defs><clipPath id="bmc"><path d="M38 52 C37 38 47.5 28 60.5 28 C73.5 28 82 38 82 51.5 C82 60 78.5 66 72.5 70 L59 70 C56 70 54.5 68.6 54 66 L53 61 L43 61 C40 61 38.3 57.5 38 52 Z"/></clipPath></defs><path d="M50 6 L85 17 V46 C85 70 70 84.5 50 94 C30 84.5 15 70 15 46 V17 Z" fill="#081638" stroke="#F8FAFC" stroke-width="3.2" stroke-linejoin="round"/><path d="M50 13 L78.6 22 V46.3 C78.6 66 66.5 78 50 86.3 C33.5 78 21.4 66 21.4 46.3 V22 Z" fill="none" stroke="#F26A1B" stroke-width="3.2" stroke-linejoin="round"/><g transform="translate(50 51) scale(.86) translate(-56.5 -49.5)"><path d="M38 52 C37 38 47.5 28 60.5 28 C73.5 28 82 38 82 51.5 C82 60 78.5 66 72.5 70 L59 70 C56 70 54.5 68.6 54 66 L53 61 L43 61 C40 61 38.3 57.5 38 52 Z" fill="#F8FAFC"/><path d="M44.5 42.5 C49.5 36.5 55 34.6 60.5 34.6 C69.5 34.6 75.6 40 77.8 48" fill="none" stroke="#F26A1B" stroke-width="4.4" stroke-linecap="round" clip-path="url(#bmc)"/><path d="M38 52 C37 38 47.5 28 60.5 28 C73.5 28 82 38 82 51.5 C82 60 78.5 66 72.5 70 L59 70 C56 70 54.5 68.6 54 66 L53 61 L43 61 C40 61 38.3 57.5 38 52 Z" fill="none" stroke="#081638" stroke-width="1.2"/><circle cx="65" cy="56" r="2.5" fill="#081638"/><path d="M66.50,36.90 L68.32,41.99 L73.73,42.15 L69.45,45.46 L70.97,50.65 L66.50,47.60 L62.03,50.65 L63.55,45.46 L59.27,42.15 L64.68,41.99Z" fill="#FACC15" stroke="#081638" stroke-width="0.9" stroke-linejoin="round"/><g fill="none" stroke="#F26A1B" stroke-linecap="round" stroke-linejoin="round"><path d="M45 47.5 C37 47.5 31.5 50.5 31.5 56.5 C31.5 64.5 37.5 71 48 71" stroke-width="3.4"/><path d="M32.2 55.5 H52.5M34.6 64.3 H54" stroke-width="2.8"/><path d="M40.5 48.2 V70.3" stroke-width="2.6"/></g></g></svg>`;
+}
+function brandLockup(markSize) {
+  return `<div class="brand-lockup">${brandMark(markSize)}<div class="brand-word"><span class="bw-1">GRIDIRON</span><span class="bw-2">FRANCHISE</span></div></div>`;
+}
