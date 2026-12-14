@@ -190,6 +190,21 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 @media (min-width:700px){.team-card{flex-basis:46%}}
 .steps{padding-left:20px;line-height:1.6}.steps li{margin-bottom:8px}.ico{display:inline-block;padding:0 4px;border:1px solid #475569;border-radius:6px}
 .depth label.kv{gap:10px;align-items:center}.depth label.kv select.input{flex:1;min-width:0;max-width:64%;width:auto;font-size:14px}
+/* ---- trades ---- */
+.tpartners{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}
+.tpartners.small{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.tpartner{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:1px solid #1E293B;background:#0F172A;color:inherit;min-width:0}
+.tpartner.on{border-color:#FACC15;background:#1E293B}.tpartner b{font-size:13px}.tpartners.small .tpartner{padding:6px 2px}
+.tpartner span{text-align:center;line-height:1.2}
+.toffer{border:1px solid #1E293B;border-radius:12px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}
+.tsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}.tsides>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tside{display:flex;flex-direction:column;gap:6px}.tasset{display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.35;padding:6px 0;border-bottom:1px solid #1E293B}
+.tasset .x{margin-left:auto;flex:none;width:32px;height:32px;border-radius:16px;border:0;background:#1E293B;color:#F8FAFC;font-size:18px}
+.pos.pk{background:#334155;color:#FACC15}
+.tmeter{display:flex;flex-direction:column;gap:4px;margin-top:8px}.tbar{position:relative;height:12px;border-radius:6px;background:#1E293B;overflow:visible}
+.tbar i{display:block;height:100%;border-radius:6px}.tbar b{position:absolute;top:-3px;width:2px;height:18px;background:#F8FAFC}
+.okc{border-color:#16A34A}.badc{border-color:#EF4444}.neg{color:#EF4444}.tag.ok{background:#14532D;color:#BBF7D0}.tag.bad{background:#7F1D1D;color:#FECACA}
+.tpick .prow .prow{border:0;padding:0;flex:1;min-width:0}
 /* ---- autosave ---- */
 .savetag{color:inherit;opacity:.85}.savetag.flash{animation:saveflash 1.2s ease-out}
 @keyframes saveflash{0%{opacity:1;color:#BBF7D0}100%{opacity:.85}}
@@ -971,6 +986,7 @@ function advanceWeek(userResult) {
     else { const r = simGame(g, isPlayoff); finishGame(g, r.hs, r.as, isPlayoff); }
   }
   weekEnd();
+  if (typeof tradeTick === 'function' && S.phase === 'REGULAR') tradeTick();
   if (S.phase === 'REGULAR') {
     if (S.week >= CONFIG.WEEKS) startPlayoffs(); else S.week++;
   } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
@@ -1215,7 +1231,7 @@ function startDraft() {
   if (P.runnerUp) order.push(P.runnerUp);
   if (P.champion) order.push(P.champion);
   const picks = [];
-  for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * 8 + i + 1, round: r + 1, team: abbr, player: null }));
+  for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * 8 + i + 1, round: r + 1, team: (S.pickOwn && S.pickOwn[S.season + '-' + (r + 1) + '-' + abbr]) || abbr, orig: abbr, player: null }));
   S.draft = { picks, cur: 0, board: [] };
   S.phase = 'DRAFT';
   addNews(`Season ${S.season} draft is open. ${S.teams[order[0]].city} picks first.`);
@@ -1257,6 +1273,7 @@ function draftRunCPU() {
   return false;
 }
 function endDraft() {
+  if (S.pickOwn) for (const k of Object.keys(S.pickOwn)) if (+k.split('-')[0] <= S.season) delete S.pickOwn[k];
   for (const p of Object.values(S.players)) if (p.prospect) { p.prospect = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
   S.phase = 'FA'; S.faDay = 1;
   addNews('Free agency is open! 5 days to build your roster.');
@@ -1319,6 +1336,7 @@ function advanceFADay() {
   for (const p of Object.values(S.players)) if (!p.teamId) p.offers = 0;
   S.faDay++;
   if (S.faDay > CONFIG.FA_DAYS) startPreseason();
+  if (typeof tradeTick === 'function') tradeTick();
 }
 function startPreseason() {
   S.phase = 'PRESEASON'; S.faDay = 0;
@@ -1432,6 +1450,7 @@ function collectAlerts() {
   // --- offseason milestones
   if (S.phase === 'RESIGN') { const n = ps.filter(p => p.expiring).length; if (n) add(`resign-${yr}`, 'warn', `${n} contract${n > 1 ? 's' : ''} just expired`, 'Re-sign the players you want to keep now. Anyone left unsigned becomes a free agent when you go to the draft.', { label: 'Re-sign players', go: "UI.go('market','resign')" }); }
   if (S.phase === 'FA' && S.faDay === CONFIG.FA_DAYS) add(`falast-${yr}`, 'info', 'Last day of free agency', 'Other teams sign the best remaining players when the day ends.', { label: 'Free agents', go: "UI.go('market','fa')" });
+  if (typeof tradeAlerts === 'function') tradeAlerts(add);
   const order = { critical: 0, warn: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }
@@ -1497,6 +1516,321 @@ function autoSimSeason() {
   }
 }
 if (typeof module !== 'undefined') module.exports = { marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };
+
+/* =====================================================================
+   TRADES — an NFL-style trade engine
+   - Trade window: opens with the new league year (re-signing period),
+     runs through the draft, free agency, preseason and the first weeks of
+     the season, and closes at the trade deadline. Closed from the deadline
+     until the season ends.
+   - Players move with their contracts. Bonuses already paid stay paid,
+     so the new team takes on the salary only. Both teams must stay under the cap.
+   - Draft picks: this year's and the next two drafts, rounds 1–3, valued
+     with the Jimmy Johnson trade chart, adapted to an 8-team league.
+     Future picks are discounted the way NFL front offices do.
+   - CPU teams value assets on their situation: contenders pay for proven
+     veterans, rebuilders want picks and young players, every team pays for
+     need and discounts spares that wouldn't make its lineup. Packages of many
+     small pieces are worth less than one star (roster-spot consolidation).
+   ===================================================================== */
+const TRADE = { DEADLINE_WEEK: 7, YEARS_AHEAD: 2, MARGIN: 0.05, MAX_OFFERS: 3 };
+const POS_VALUE = { QB: 2.0, DL: 1.15, CB: 1.0, WR: 1.0, OL: 0.95, LB: 0.8, S: 0.75, RB: 0.6, K: 0.16, P: 0.12 };
+const PEAK_END = { QB: 32, RB: 27, WR: 29, OL: 30, DL: 29, LB: 29, CB: 28, S: 29, K: 35, P: 35 };
+// Jimmy Johnson chart (NFL pick → points); our 8-team rounds are spread across a 32-team round
+const JJ = [[1, 3000], [2, 2600], [3, 2200], [4, 1800], [5, 1700], [6, 1600], [8, 1400], [10, 1300], [12, 1200], [16, 1000], [20, 850], [24, 740], [28, 660], [32, 590],
+  [36, 540], [40, 500], [44, 460], [48, 420], [52, 380], [56, 340], [60, 300], [64, 270], [72, 230], [80, 190], [88, 140], [96, 116], [104, 92]];
+function jjValue(n) {
+  if (n <= 1) return JJ[0][1];
+  for (let i = 1; i < JJ.length; i++) if (n <= JJ[i][0]) { const [a, va] = JJ[i - 1], [b, vb] = JJ[i]; return Math.exp(Math.log(va) + (Math.log(vb) - Math.log(va)) * (n - a) / (b - a)); }
+  return JJ[JJ.length - 1][1];
+}
+const pickNoToNfl = no => (no - 1) * 4 + 2.5;
+
+/* ---------- window, picks ---------- */
+function tradeWindow() {
+  if (!S) return { open: false, why: '' };
+  if (S.phase === 'REGULAR' && S.week > TRADE.DEADLINE_WEEK) return { open: false, why: `The trade deadline passed after Week ${TRADE.DEADLINE_WEEK}. Trading reopens when the new league year starts (re-signing period).` };
+  if (S.phase === 'PLAYOFFS' || S.phase === 'AWARDS') return { open: false, why: 'No trades until the new league year starts after the season.' };
+  const note = S.phase === 'REGULAR' ? (S.week === TRADE.DEADLINE_WEEK ? 'Deadline week: last chance to deal before kickoff.' : `Trade deadline: before Week ${TRADE.DEADLINE_WEEK + 1}.`) : 'Trade window is open.';
+  return { open: true, why: note };
+}
+function draftYear0() { return S.phase === 'FA' ? S.season + 1 : S.season; }
+function pickKey(y, r, orig) { return y + '-' + r + '-' + orig; }
+function pickOwner(y, r, orig) {
+  if (S.phase === 'DRAFT' && S.draft && y === S.season) { const pk = S.draft.picks.find(x => x.round === r && (x.orig || x.team) === orig); if (pk) return pk.player ? null : pk.team; }
+  return (S.pickOwn && S.pickOwn[pickKey(y, r, orig)]) || orig;
+}
+function setPickOwner(y, r, orig, owner) {
+  S.pickOwn = S.pickOwn || {};
+  S.pickOwn[pickKey(y, r, orig)] = owner;
+  if (S.phase === 'DRAFT' && S.draft && y === S.season) { const pk = S.draft.picks.find(x => x.round === r && (x.orig || x.team) === orig); if (pk && !pk.player) { pk.orig = pk.orig || orig; pk.team = owner; } }
+}
+function teamPicks(abbr) {
+  const out = [], y0 = draftYear0();
+  for (let y = y0; y <= y0 + TRADE.YEARS_AHEAD; y++) for (let r = 1; r <= CONFIG.DRAFT_ROUNDS; r++) for (const orig of Object.keys(S.teams)) if (pickOwner(y, r, orig) === abbr) out.push({ type: 'pick', y, r, orig });
+  return out;
+}
+// Where a team's pick is likely to land inside its round (1 = first)
+function projectedSlot(orig, y) {
+  if (S.phase === 'DRAFT' && S.draft && y === S.season) { const pk = S.draft.picks.find(x => (x.orig || x.team) === orig); if (pk) return ((pk.no - 1) % 8) + 1; }
+  if (y !== draftYear0() || S.phase === 'FA' || S.phase === 'PRESEASON') return 4.5;
+  const teams = Object.values(S.teams), games = Math.max(0, ...teams.map(t => t.rec.w + t.rec.l + t.rec.t));
+  const score = t => { const r = teamRatings(t).overall; const wp = games ? winPct(t) : 0.5; const w = Math.min(1, games / 8); return (1 - w) * (r - 70) / 20 + w * (wp - 0.5) * 2; };
+  const order = teams.slice().sort((a, b) => score(a) - score(b)).map(t => t.abbr);
+  const slot = order.indexOf(orig) + 1;
+  const sure = Math.min(1, games / CONFIG.WEEKS);
+  return 4.5 + (slot - 4.5) * (0.35 + 0.65 * sure);
+}
+function pickLabel(pk) { return `S${pk.y} Rd ${pk.r} (${pk.orig})`; }
+function pickProjText(pk) { const s = projectedSlot(pk.orig, pk.y), no = Math.round((pk.r - 1) * 8 + s); return pk.y > draftYear0() ? `future · ~mid-round` : (S.phase === 'DRAFT' ? `pick #${no}` : `projected #${no}`); }
+
+/* ---------- team situation ---------- */
+function teamMode(t) {
+  const all = Object.values(S.teams).map(x => [x.abbr, teamRatings(x).overall + (x.rec.w - x.rec.l) * 1.2]).sort((a, b) => b[1] - a[1]);
+  const rank = all.findIndex(a => a[0] === t.abbr);
+  return rank <= 2 ? 'contend' : rank >= 5 ? 'rebuild' : 'middle';
+}
+const MODE_TEXT = { contend: 'contending', rebuild: 'rebuilding', middle: 'in the middle' };
+function posDepth(t, pos, without = [], adding = []) {
+  return teamPlayers(t).filter(p => p.pos === pos && !without.includes(p.id)).concat(adding.filter(p => p.pos === pos)).sort((a, b) => b.ovr - a.ovr);
+}
+function isFranchiseQB(p, t) { return p.pos === 'QB' && p.age <= 31 && p.ovr >= 80 && posDepth(t, 'QB')[0] === p; }
+
+/* ---------- valuation ---------- */
+function growthFactor(age) { return age <= 22 ? 0.65 : age <= 23 ? 0.55 : age <= 25 ? 0.35 : age <= 27 ? 0.12 : 0; }
+function basePlayerValue(p) {
+  const eff = p.ovr + Math.max(0, p.potential - p.ovr) * growthFactor(p.age);
+  const q = clamp((eff - 50) / 45, 0, 1.15);
+  let v = 1500 * Math.pow(q, 2.4) * (POS_VALUE[p.pos] || 0.8);
+  const peak = PEAK_END[p.pos] || 29;
+  v *= p.age <= 24 ? 1.1 : p.age <= peak - 2 ? 1.0 : p.age <= peak ? 0.85 : 0.85 * Math.pow(0.72, p.age - peak);
+  // contract: cheap control is worth more; overpaid deals drag value down
+  const mv = marketValue(p), sal = p.contract.salary, yrs = Math.max(1, p.contract.yearsLeft || 1);
+  const surplus = (mv - sal) / Math.max(1, mv);
+  v *= clamp(1 + 0.32 * surplus * Math.min(yrs, 3) / 2, 0.5, 1.45);
+  if (p.injury > 0) v *= p.injury > 3 ? 0.6 : 0.88;
+  return Math.max(5, v);
+}
+// How much team t values player p. receiving: it would join t; otherwise t would lose him.
+function playerValueFor(p, t, receiving, ctx = {}) {
+  let v = basePlayerValue(p);
+  const mode = teamMode(t), rental = (p.contract.yearsLeft || 0) <= 1;
+  if (mode === 'contend') { if (p.age >= 28) v *= 1.12; if (rental) v *= 1.0; }
+  if (mode === 'rebuild') { if (p.age >= 29) v *= 0.55; else if (p.age <= 25) v *= 1.15; if (rental) v *= 0.7; }
+  if (mode === 'middle' && rental) v *= 0.88;
+  const need = CONFIG.STARTERS[p.pos];
+  if (receiving) {
+    const depth = posDepth(t, p.pos, ctx.leaving || [], ctx.arriving || []);
+    const rank = depth.indexOf(p);
+    if (rank >= 0 && rank < need) {
+      const replaced = posDepth(t, p.pos, ctx.leaving || [])[need - 1];
+      const upgrade = replaced ? p.ovr - replaced.ovr : 15;
+      v *= upgrade >= 8 ? 1.3 : upgrade >= 3 ? 1.15 : 1.0;
+    } else if (rank >= CONFIG.ROSTER_REQ[p.pos]) v *= ST_POS.includes(p.pos) ? 0.1 : 0.45;   // a spare they don't need
+  } else {
+    const depth = posDepth(t, p.pos), rank = depth.indexOf(p);
+    if (rank >= 0 && rank < need) { const next = depth[need]; const drop = next ? p.ovr - next.ovr : 20; if (drop >= 8) v *= 1.15 + Math.min(0.25, (drop - 8) / 40); }
+  }
+  return v;
+}
+function pickValueFor(pk, t) {
+  const slot = projectedSlot(pk.orig, pk.y), no = (pk.r - 1) * 8 + slot;
+  let v = jjValue(pickNoToNfl(no));
+  const ahead = pk.y - draftYear0(); v *= ahead <= 0 ? 1 : ahead === 1 ? 0.8 : 0.68;
+  const mode = teamMode(t); if (mode === 'rebuild') v *= 1.2; else if (mode === 'contend') v *= 0.85;
+  return v;
+}
+function assetPlayer(a) { return a.type === 'player' ? S.players[a.id] : null; }
+function packageValue(assets, t, receiving, ctx) {
+  const vals = assets.map(a => a.type === 'pick' ? { v: pickValueFor(a, t), pick: true } : { v: playerValueFor(S.players[a.id], t, receiving, ctx), pick: false });
+  if (!receiving) return vals.reduce((s, x) => s + x.v, 0);
+  // roster-spot consolidation: extra bodies coming in are worth less than the headline player
+  const players = vals.filter(x => !x.pick).sort((a, b) => b.v - a.v), picks = vals.filter(x => x.pick);
+  return players.reduce((s, x, i) => s + x.v * Math.pow(0.78, i), 0) + picks.reduce((s, x) => s + x.v, 0);
+}
+function assetLabel(a) { if (a.type === 'pick') return pickLabel(a); const p = S.players[a.id]; return `${p.pos} ${playerName(p, true)}`; }
+
+/* ---------- checks ---------- */
+// offer: { partner, send: [assets the user gives], recv: [assets the user gets] }
+function tradeImpact(offer, A = S.user, B = offer.partner) {
+  const ta = S.teams[A], tb = S.teams[B];
+  const salOut = list => list.filter(a => a.type === 'player').reduce((s, a) => s + S.players[a.id].contract.salary, 0);
+  const nOut = list => list.filter(a => a.type === 'player').length;
+  const capA = m2(capHit(ta) - salOut(offer.send) + salOut(offer.recv)), capB = m2(capHit(tb) - salOut(offer.recv) + salOut(offer.send));
+  return { capA, capB, spaceA: m2(S.cap - capA), spaceB: m2(S.cap - capB), rosterA: ta.roster.length - nOut(offer.send) + nOut(offer.recv), rosterB: tb.roster.length - nOut(offer.recv) + nOut(offer.send) };
+}
+function validateOffer(offer, A = S.user) {
+  const w = tradeWindow(); if (!w.open) return w.why;
+  const B = offer.partner; if (!B || B === A) return 'Pick a trade partner.';
+  if (!offer.send.length && !offer.recv.length) return 'Add players or picks to the trade.';
+  if (!offer.send.length || !offer.recv.length) return 'Both teams have to send something.';
+  for (const a of offer.send) if (a.type === 'player' ? S.players[a.id].teamId !== A : pickOwner(a.y, a.r, a.orig) !== A) return assetLabel(a) + ' is no longer yours to trade.';
+  for (const a of offer.recv) if (a.type === 'player' ? S.players[a.id].teamId !== B : pickOwner(a.y, a.r, a.orig) !== B) return assetLabel(a) + ` no longer belongs to ${B}.`;
+  const imp = tradeImpact(offer, A, B);
+  if (imp.spaceA < 0) return `This puts ${A === S.user ? 'you' : A} ${fmtM(-imp.spaceA)} over the salary cap.`;
+  if (imp.spaceB < 0) return `This puts ${B} ${fmtM(-imp.spaceB)} over the salary cap.`;
+  if (imp.rosterB > CONFIG.ROSTER_MAX + 2) return `${B} can't fit that many players (${imp.rosterB} of ${CONFIG.ROSTER_MAX}).`;
+  return null;
+}
+
+/* ---------- the CPU's decision ---------- */
+function evaluateTrade(offer, A = S.user) {
+  const B = offer.partner, tb = S.teams[B];
+  const bad = validateOffer(offer, A); if (bad) return { ok: false, hard: true, reason: bad, meter: 0 };
+  const arriving = offer.send.filter(a => a.type === 'player').map(a => S.players[a.id]), leaving = offer.recv.filter(a => a.type === 'player').map(a => a.id);
+  const ctx = { arriving, leaving };
+  const gain = packageValue(offer.send, tb, true, ctx), loss = packageValue(offer.recv, tb, false, ctx);
+  const mode = teamMode(tb);
+  // franchise quarterbacks are off the table unless it's overwhelming
+  const fqb = offer.recv.map(assetPlayer).find(p => p && isFranchiseQB(p, tb));
+  const qbBack = arriving.some(p => p.pos === 'QB' && p.ovr >= (fqb ? fqb.ovr - 4 : 99));
+  let margin = TRADE.MARGIN + (fqb && !qbBack ? 0.6 : 0);
+  // a team won't leave itself without anyone at a position it needs to field
+  for (const pos of POS) {
+    const have = teamPlayers(tb).filter(p => p.pos === pos && !leaving.includes(p.id)).length + arriving.filter(p => p.pos === pos).length;
+    if (have < CONFIG.STARTERS[pos] && ST_POS.includes(pos)) margin += 0.15;
+  }
+  const need = loss * (1 + margin), ratio = need > 0 ? gain / need : 9;
+  const res = { ok: ratio >= 1, ratio, gain, loss, need, mode, meter: clamp(ratio, 0, 1.3) };
+  if (res.ok) { res.reason = ratio > 1.35 ? `${B} jumps at it.` : `${B} accepts.`; return res; }
+  if (fqb && !qbBack && ratio < 1) res.reason = `${playerName(fqb, true)} is their franchise quarterback. They'd need a haul to move him.`;
+  else if (mode === 'rebuild' && arriving.some(p => p.age >= 29) && !offer.send.some(a => a.type === 'pick')) res.reason = `${B} is rebuilding. They want draft picks and young players, not veterans.`;
+  else if (mode === 'contend' && offer.recv.some(a => a.type === 'player' && starterList(tb).some(s => s.id === a.id)) && !arriving.some(p => p.ovr >= 70)) res.reason = `${B} is contending. They won't give up a starter for backups and future help.`;
+  else if (arriving.length >= 3 && offer.recv.length === 1) res.reason = `Quantity over quality: ${B} doesn't have roster spots for that many players. They want fewer, better pieces.`;
+  else res.reason = ratio >= 0.85 ? `Close. ${B} wants a little more.` : ratio >= 0.6 ? `Not enough. ${B} is looking for quite a bit more.` : `${B} hangs up. That's not close.`;
+  return res;
+}
+// Pieces team `owner` can put in a deal, valued by `judge`
+function tradeableAssets(owner, exclude) {
+  const ex = new Set((exclude || []).map(a => a.type === 'pick' ? pickKey(a.y, a.r, a.orig) : a.id));
+  const ps = teamPlayers(S.teams[owner]).filter(p => !ex.has(p.id)).map(p => ({ type: 'player', id: p.id }));
+  const pk = teamPicks(owner).filter(a => !ex.has(pickKey(a.y, a.r, a.orig)));
+  return ps.concat(pk);
+}
+// Add from the user's side until the CPU would say yes (fewest, closest-fitting pieces). Returns a new offer or null.
+function balanceOffer(offer, A = S.user, maxAdds = 3) {
+  const tb = S.teams[offer.partner]; let cur = { partner: offer.partner, send: offer.send.slice(), recv: offer.recv.slice() };
+  for (let n = 0; n <= maxAdds; n++) {
+    const empty = !cur.send.length;
+    const ev = empty ? { ok: false, gain: 0, need: packageValue(cur.recv, S.teams[cur.partner], false) * (1 + TRADE.MARGIN) } : evaluateTrade(cur, A);
+    if (ev.ok) return n ? cur : null;
+    if (ev.hard && !/over the salary cap|can't fit/.test(ev.reason)) return null;
+    const gap = ev.need - ev.gain;
+    const protect = new Set(starterList(S.teams[A]).filter(p => isFranchiseQB(p, S.teams[A])).map(p => p.id));
+    const cands = tradeableAssets(A, cur.send.concat(cur.recv)).filter(a => !(a.type === 'player' && protect.has(a.id)))
+      .map(a => { const tryOffer = { partner: cur.partner, send: cur.send.concat([a]), recv: cur.recv }; const e = evaluateTrade(tryOffer, A); return { a, add: e.gain - ev.gain, e }; })
+      .filter(x => x.add > 0 && !x.e.hard);
+    if (!cands.length) return null;
+    // prefer the smallest single piece that closes the gap; otherwise the biggest piece and keep going
+    const closers = cands.filter(x => x.e.ok).sort((a, b) => a.add - b.add);
+    const pickIt = closers[0] || cands.sort((a, b) => b.add - a.add)[0];
+    if (!closers.length && pickIt.add < gap * 0.12) return null;
+    cur.send.push(pickIt.a);
+  }
+  return evaluateTrade(cur, A).ok ? cur : null;
+}
+// The CPU builds an offer for one of the user's players (used for "shop him" and incoming offers)
+function cpuOfferFor(team, p) {
+  const t = S.teams[team], user = S.teams[p.teamId]; if (!t || !user) return null;
+  const want = playerValueFor(p, t, true, { arriving: [p], leaving: [] });
+  if (want < 40) return null;
+  // what the user's side will think is fair: roughly the player's value to the user
+  const target = playerValueFor(p, user, false) * rf(0.92, 1.08);
+  const pool = tradeableAssets(team).map(a => ({ a, v: a.type === 'pick' ? pickValueFor(a, t) : playerValueFor(S.players[a.id], t, false), mine: a.type === 'pick' ? pickValueFor(a, user) : playerValueFor(S.players[a.id], user, true, { arriving: [S.players[a.id]], leaving: [p.id] }) }))
+    .filter(x => x.a.type === 'pick' || !starterList(t).some(s => s.id === x.a.id) || S.players[x.a.id].pos !== p.pos)
+    .filter(x => x.v < want * 0.95);
+  const send = []; let given = 0, theirCost = 0;
+  for (const x of pool.sort((a, b) => b.mine - a.mine)) {
+    if (given >= target) break;
+    if (theirCost + x.v > want / (1 + TRADE.MARGIN)) continue;
+    if (given + x.mine > target * 1.35 && given > 0) continue;
+    send.push(x.a); given += x.mine; theirCost += x.v;
+    if (send.length >= 3) break;
+  }
+  if (!send.length || given < target * 0.75) return null;
+  const offer = { partner: team, send: [{ type: 'player', id: p.id }], recv: send };
+  return evaluateTrade(offer).ok && !validateOffer(offer) ? offer : null;
+}
+
+/* ---------- making it happen ---------- */
+function executeTrade(offer, A = S.user) {
+  const B = offer.partner, ta = S.teams[A], tb = S.teams[B];
+  const move = (a, to) => {
+    if (a.type === 'pick') { setPickOwner(a.y, a.r, a.orig, to.abbr); return; }
+    const p = S.players[a.id], from = S.teams[p.teamId];
+    from.roster = from.roster.filter(x => x !== p.id);
+    for (const k in from.depth) from.depth[k] = (from.depth[k] || []).filter(x => x !== p.id);
+    if (from.returners) for (const k in from.returners) if (from.returners[k] === p.id) from.returners[k] = null;
+    p.teamId = to.abbr; to.roster.push(p.id); assignJersey(to, p); p.onBlock = false;
+    p.morale = clamp(p.morale + (teamMode(to) === 'contend' ? 6 : -4) + ri(-4, 4), 20, 100);
+    p.acquired = { season: S.season, from: from.abbr, how: 'trade' };
+  };
+  offer.send.forEach(a => move(a, tb)); offer.recv.forEach(a => move(a, ta));
+  refreshDepth(ta); refreshDepth(tb);
+  for (const t of [ta, tb]) if (t.abbr !== S.user) cpuManage(t, false);
+  const rec = { season: S.season, phase: S.phase, week: S.week, a: A, b: B, aGets: offer.recv.map(assetLabel), bGets: offer.send.map(assetLabel) };
+  S.trades = S.trades || []; S.trades.unshift(rec); if (S.trades.length > 60) S.trades.length = 60;
+  S.tradeOffers = (S.tradeOffers || []).filter(o => !o.send.concat(o.recv).some(a => offer.send.concat(offer.recv).some(b => sameAsset(a, b))));
+  addNews(`TRADE: ${ta.abbr} gets ${rec.aGets.join(', ')}; ${tb.abbr} gets ${rec.bGets.join(', ')}.`);
+  return rec;
+}
+function sameAsset(a, b) { return a.type === b.type && (a.type === 'player' ? a.id === b.id : a.y === b.y && a.r === b.r && a.orig === b.orig); }
+
+/* ---------- the league moves on its own ---------- */
+function tradeTick() {
+  const w = tradeWindow(); if (!w.open) { S.tradeOffers = []; return; }
+  const now = timeKey();
+  S.tradeOffers = (S.tradeOffers || []).filter(o => o.expires >= now && !validateOffer(o));
+  // incoming offers for your players (more likely for players on your trade block)
+  const user = S.teams[S.user];
+  const closingSoon = S.phase === 'REGULAR' && S.week >= TRADE.DEADLINE_WEEK;
+  if (!closingSoon && S.tradeOffers.length < TRADE.MAX_OFFERS && chance(0.45)) {
+    const mine = teamPlayers(user).filter(p => !ST_POS.includes(p.pos));
+    const blk = mine.filter(p => p.onBlock);
+    const pool = blk.length && chance(0.75) ? blk : mine.filter(p => p.ovr >= 66);
+    for (let tries = 0; tries < 6 && pool.length; tries++) {
+      const p = pick(pool), team = pick(Object.keys(S.teams).filter(a => a !== S.user));
+      if (S.tradeOffers.some(o => o.send.some(a => a.id === p.id))) continue;
+      const o = cpuOfferFor(team, p);
+      if (o) { S.tradeOffers.push(Object.assign(o, { id: 'T' + now + '-' + ri(100, 999), expires: now + 1, from: team })); break; }
+    }
+  }
+  // CPU-to-CPU: contenders buy veterans from rebuilders for picks
+  if (chance(0.5)) {
+    const teams = Object.values(S.teams).filter(t => t.abbr !== S.user);
+    const buyers = teams.filter(t => teamMode(t) !== 'rebuild'), sellers = teams.filter(t => teamMode(t) === 'rebuild');
+    for (let tries = 0; tries < 4 && buyers.length && sellers.length; tries++) {
+      const buy = pick(buyers), sell = pick(sellers);
+      const vets = teamPlayers(sell).filter(p => p.age >= 26 && p.ovr >= 64 && !ST_POS.includes(p.pos) && !isFranchiseQB(p, sell) && !(p.acquired && p.acquired.season === S.season))
+        .filter(p => { const d = posDepth(buy, p.pos)[CONFIG.STARTERS[p.pos] - 1]; return !d || p.ovr >= d.ovr + 2; });
+      if (!vets.length) continue;
+      const p = pick(vets), want = playerValueFor(p, sell, false) * (1 + TRADE.MARGIN);
+      const picks = teamPicks(buy.abbr).map(a => ({ a, v: pickValueFor(a, sell) })).sort((a, b) => a.v - b.v);
+      const send = []; let tot = 0;
+      for (const x of picks) { if (tot >= want) break; if (x.v + tot > want * 1.5 && send.length) continue; send.push(x.a); tot += x.v; if (send.length >= 3) break; }
+      const offer = { partner: sell.abbr, send, recv: [{ type: 'player', id: p.id }] };
+      if (tot < want || !evaluateTrade(offer, buy.abbr).ok) continue;
+      if (packageValue(send, buy, false) > playerValueFor(p, buy, true, { arriving: [p], leaving: [] }) * 1.15 + 60) continue;
+      executeTrade(offer, buy.abbr); break;
+    }
+  }
+}
+function acceptIncoming(id) {
+  const o = (S.tradeOffers || []).find(x => x.id === id); if (!o) return { ok: false, reason: 'That offer has expired.' };
+  const bad = validateOffer(o); if (bad) { S.tradeOffers = S.tradeOffers.filter(x => x.id !== id); return { ok: false, reason: bad }; }
+  S.tradeOffers = S.tradeOffers.filter(x => x.id !== id);
+  return { ok: true, rec: executeTrade(o) };
+}
+function declineIncoming(id) { S.tradeOffers = (S.tradeOffers || []).filter(x => x.id !== id); }
+// Front office popups: new offers and the deadline
+function tradeAlerts(add) {
+  const w = tradeWindow();
+  for (const o of w.open ? S.tradeOffers || [] : []) {
+    const t = S.teams[o.from];
+    add('toffer-' + o.id, 'info', `Trade offer from ${t.city} ${t.name}`, `They want ${o.send.map(assetLabel).join(', ')} and would send ${o.recv.map(assetLabel).join(', ')}.`, { label: 'Review offer', go: `UI.go('market','trades')` });
+  }
+  if (S.phase === 'REGULAR' && S.week === TRADE.DEADLINE_WEEK) add('deadline-' + S.season, 'warn', 'Trade deadline this week', `Deals have to be done before Week ${TRADE.DEADLINE_WEEK + 1} kicks off. After that, rosters are set until the offseason.`, { label: 'Trade center', go: `UI.go('market','trades')` });
+}
 
 /* =====================================================================
    BRAND RENDERING (logos shared by canvas and DOM)
@@ -4103,7 +4437,8 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>`;
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
     UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(t.city + ' ' + t.name) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
@@ -4199,6 +4534,8 @@ const UI = {
       body = `${open ? '' : '<div class="warn">Free agent signings are closed during the playoffs and draft.</div>'}
         <div class="filters"><select class="input" onchange="UI.scoutPos=this.value;UI.render()">${['ALL', ...POS].map(p => `<option ${UI.scoutPos === p ? 'selected' : ''}>${p}</option>`).join('')}</select><span class="muted small">Cap space ${fmtM(capSpace(t))} · Roster ${t.roster.length}/${CONFIG.ROSTER_MAX}</span></div>
         <div class="list">${pool.slice(0, 80).map(p => UI.playerRow(p, `Interest ${p.spurned && p.spurnedBy === S.user ? 'soured' : 'open'}`)).join('')}</div>`;
+    } else if (sub === 'trades') {
+      body = UI.tradeCenter();
     } else if (sub === 'resign') {
       const exp = teamPlayers(t).filter(p => p.expiring);
       body = S.phase !== 'RESIGN' ? '<p class="muted">Re-signing happens at the start of the offseason. Contracts with 0 years left show up here.</p>' :
@@ -4211,7 +4548,7 @@ const UI = {
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>
         <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">Upgrade for ${fmtM(f.cost[lvl])}</button>` : '<p class="small">Max level</p>'}</div>`; }).join('');
     }
-    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
+    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
   },
   coachOfferSheet(id) {
     const c = S.coaches[id];
@@ -4285,8 +4622,8 @@ const UI = {
     const recent = D.picks.slice(Math.max(0, D.cur - 6), D.cur).reverse();
     clearInterval(UI._draftTimer); UI._draftLeft = 60;
     UI.html('#app', `<div class="page draft"><div class="pagehead"><button class="chip" onclick="clearInterval(UI._draftTimer);UI.enterHub()">← Hub</button><h2>Draft Room</h2></div>
-      <div class="card onclock"><div>${logoSVG(S.teams[S.user], 48)}</div><div class="grow"><b>You're on the clock</b><div class="muted small">Round ${pk.round} · Pick ${pk.no} · Rookie deal ${fmtM(rookieSalary(pk.no))} × 3 yrs</div></div><div class="clock" id="dClock">60</div></div>
-      <div class="ticker">${recent.map(p => { const pl = S.players[p.player]; return `<span>#${p.no} ${p.team}: ${pl ? pl.pos + ' ' + esc(playerName(pl, true)) : ''}</span>`; }).join('')}</div>
+      <div class="card onclock"><div>${logoSVG(S.teams[S.user], 48)}</div><div class="grow"><b>You're on the clock</b><div class="muted small">Round ${pk.round} · Pick ${pk.no}${pk.orig && pk.orig !== pk.team ? ' (from ' + pk.orig + ')' : ''} · Rookie deal ${fmtM(rookieSalary(pk.no))} × 3 yrs</div><button class="chip mt" onclick="UI.tradeCurrentPick()">Trade this pick</button></div><div class="clock" id="dClock">60</div></div>
+      <div class="ticker">${recent.map(p => { const pl = S.players[p.player]; return `<span>#${p.no} ${p.team}${p.orig && p.orig !== p.team ? ' (via ' + p.orig + ')' : ''}: ${pl ? pl.pos + ' ' + esc(playerName(pl, true)) : ''}</span>`; }).join('')}</div>
       <p class="muted small">★ = on your board (auto-picked if the clock runs out). SP: ${S.teams[S.user].sp}</p>
       <div class="list">${pool.map(p => { const v = scoutView(p), cb = combine(p), onB = D.board.includes(p.id);
         return `<div class="prow"><span class="pos">${p.pos}</span><span class="grow" onclick="UI.playerCard('${p.id}')"><b>${esc(playerName(p, true))}</b> <span class="muted small">${esc(p.college)}</span><div class="muted small">40: ${cb.forty} · POT ${v.potGrade} · Scout L${p.scout}</div></span>
@@ -4558,6 +4895,139 @@ function checkOrientation() {
   if (land && G && VIEW.running && !G.paused) UI.togglePause();
 }
 window.addEventListener('DOMContentLoaded', boot);
+
+/* =====================================================================
+   TRADE CENTER (UI)
+   ===================================================================== */
+Object.assign(UI, {
+  trade: { partner: null, send: [], recv: [], result: null, counter: null },
+  tradeReset(partner) { UI.trade = { partner: partner || null, send: [], recv: [], result: null, counter: null }; },
+  openTrade(partner, recvId, sendId) {
+    UI.tradeReset(partner);
+    if (recvId) UI.trade.recv.push({ type: 'player', id: recvId });
+    if (sendId) UI.trade.send.push({ type: 'player', id: sendId });
+    UI.closeSheet(); UI.sub.market = 'trades'; UI.tradeView = 'build'; UI.go('market', 'trades');
+  },
+  tradeCenter() {
+    const w = tradeWindow();
+    if (UI.tradeView === 'build') return UI.tradeBuilder();
+    const offers = w.open ? S.tradeOffers || [] : [], user = S.teams[S.user];
+    const blk = teamPlayers(user).filter(p => p.onBlock);
+    const teams = Object.values(S.teams).filter(t => t.abbr !== S.user);
+    return `<div class="card"><div class="row between"><h3>Trade center</h3><span class="tag ${w.open ? 'ok' : 'bad'}">${w.open ? 'OPEN' : 'CLOSED'}</span></div><p class="muted small">${esc(w.why)}</p>
+      ${w.open ? `<h4>Start a trade with</h4><div class="tpartners">${teams.map(t => `<button class="tpartner" onclick="UI.openTrade('${t.abbr}')">${logoSVG(t, 40)}<b>${t.abbr}</b><span class="muted small">${t.rec.w}-${t.rec.l} · ${MODE_TEXT[teamMode(t)]}</span></button>`).join('')}</div>` : ''}</div>
+      <div class="card"><h3>Offers for you ${offers.length ? `<span class="tag">${offers.length}</span>` : ''}</h3>${offers.length ? offers.map(o => UI.offerCard(o)).join('') : `<p class="muted small">No offers right now. Put players on your trade block to draw interest. Offers arrive as the weeks go by.</p>`}</div>
+      <div class="card"><h3>Your trade block</h3>${blk.length ? `<div class="list">${blk.map(p => UI.playerRow(p)).join('')}</div>` : '<p class="muted small">Open one of your players and tap "Put on trade block". Teams that need his position will call.</p>'}</div>
+      <div class="card"><h3>Recent trades</h3>${(S.trades || []).slice(0, 8).map(r => `<div class="news"><b>${r.a}</b> gets ${r.aGets.map(esc).join(', ')} · <b>${r.b}</b> gets ${r.bGets.map(esc).join(', ')}<span class="muted small"> S${r.season}${r.phase === 'REGULAR' ? ' W' + r.week : ''}</span></div>`).join('') || '<p class="muted small">No trades yet this league year.</p>'}</div>
+      <div class="card"><h3>How trades work</h3><p class="muted small">The window opens when the new league year starts (re-signing), stays open through the draft, free agency and preseason, and closes at the trade deadline after Week ${TRADE.DEADLINE_WEEK}. Players bring their contracts with them, and both teams must stay under the cap. You can deal picks from this year's draft and the next two. Contenders pay for proven starters, rebuilders want picks and youth, and every team pays more for a position it needs. Ten average players don't add up to one star.</p></div>`;
+  },
+  offerCard(o) {
+    const t = S.teams[o.from];
+    return `<div class="toffer"><div class="row gap">${logoSVG(t, 36)}<div class="grow"><b>${esc(t.city + ' ' + t.name)}</b><div class="muted small">${MODE_TEXT[teamMode(t)]} · expires after ${S.phase === 'REGULAR' ? 'this week' : 'today'}</div></div></div>
+      <div class="tsides"><div><span class="muted small">You give</span>${o.send.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div><div><span class="muted small">You get</span>${o.recv.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div></div>
+      <div class="row gap"><button class="btn primary grow" onclick="UI.acceptOffer('${o.id}')">Accept</button><button class="btn grow" onclick="UI.reviewOffer('${o.id}')">Review</button><button class="btn ghost grow" onclick="UI.declineOffer('${o.id}')">Decline</button></div></div>`;
+  },
+  assetLine(a) {
+    if (a.type === 'pick') return `<span class="pos pk">R${a.r}</span> Season ${a.y} Rd ${a.r} <span class="muted small">${a.orig} pick · ${pickProjText(a)}</span>`;
+    const p = S.players[a.id], v = scoutView(p), o = v.exact ? p.ovr : Math.round((v.ovr[0] + v.ovr[1]) / 2);
+    return `<span class="pos">${p.pos}</span> <a onclick="UI.playerCard('${p.id}')">${esc(playerName(p, true))}</a> <span class="muted small">${v.exact ? o : '~' + o} OVR · ${p.age}y · ${fmtM(p.contract.salary)}×${Math.max(1, p.contract.yearsLeft)}</span>`;
+  },
+  acceptOffer(id) {
+    const o = (S.tradeOffers || []).find(x => x.id === id); if (!o) return;
+    UI.confirm('Accept this trade?', `You give ${o.send.map(assetLabel).join(', ')} for ${o.recv.map(assetLabel).join(', ')}. Trades are final.`, 'Make the trade', () => {
+      const r = acceptIncoming(id); if (!r.ok) { UI.toast(r.reason, 'bad'); UI.render(); return; }
+      UI.autosave(); UI.toast('Trade complete!'); AUDIO.init && AUDIO.click && AUDIO.click(); UI.render(); UI.tradeFollowups();
+    });
+  },
+  declineOffer(id) { declineIncoming(id); UI.autosave(); UI.render(); },
+  reviewOffer(id) { const o = (S.tradeOffers || []).find(x => x.id === id); if (!o) return; UI.trade = { partner: o.from, send: o.send.slice(), recv: o.recv.slice(), result: null, counter: null }; UI.tradeView = 'build'; UI.render(); },
+  tradeFollowups() {
+    const t = S.teams[S.user], iss = rosterIssues(t);
+    if (iss.length) setTimeout(() => UI.toast(iss[0], 'bad'), 1900);
+  },
+
+  /* ---------- builder ---------- */
+  tradeBuilder() {
+    const T = UI.trade, w = tradeWindow(), partner = T.partner && S.teams[T.partner], user = S.teams[S.user];
+    const teams = Object.values(S.teams).filter(t => t.abbr !== S.user);
+    let h = `<div class="row between"><button class="btn ghost" onclick="UI.tradeView=null;UI.render()">← Trade center</button><button class="btn ghost" onclick="UI.tradeReset(UI.trade.partner);UI.render()">Clear</button></div>`;
+    h += `<div class="tpartners small">${teams.map(t => `<button class="tpartner ${T.partner === t.abbr ? 'on' : ''}" onclick="UI.tradeReset('${t.abbr}');UI.render()">${logoSVG(t, 30)}<b>${t.abbr}</b></button>`).join('')}</div>`;
+    if (!w.open) return h + `<div class="warn">${esc(w.why)}</div>`;
+    if (!partner) return h + '<p class="muted">Pick a team to trade with.</p>';
+    const side = (who, list, team) => `<div class="card tside"><div class="row between"><h4>${who === 'send' ? 'You send' : 'You receive'}</h4><span class="muted small">${team.abbr}</span></div>
+      ${list.length ? list.map((a, i) => `<div class="tasset">${UI.assetLine(a)}<button class="x" aria-label="Remove" onclick="UI.trade.${who}.splice(${i},1);UI.trade.result=null;UI.trade.counter=null;UI.render()">×</button></div>`).join('') : '<p class="muted small">Nothing yet.</p>'}
+      <button class="btn grow" onclick="UI.tradePicker('${who}')">+ Add from ${who === 'send' ? 'your team' : team.abbr}</button></div>`;
+    h += `<div class="card"><div class="row gap">${logoSVG(partner, 44)}<div><b>${esc(partner.city + ' ' + partner.name)}</b><div class="muted small">${partner.rec.w}-${partner.rec.l} · ${MODE_TEXT[teamMode(partner)]} · cap space ${fmtM(capSpace(partner))}</div></div></div></div>`;
+    h += side('send', T.send, user) + side('recv', T.recv, partner);
+    if (T.send.length || T.recv.length) {
+      const imp = tradeImpact(T), ev = (T.send.length && T.recv.length) ? evaluateTrade(T) : null;
+      const capRow = (label, before, after) => `<div class="kv"><span>${label}</span><b class="${after < 0 ? 'neg' : ''}">${fmtM(before)} → ${fmtM(after)}</b></div>`;
+      h += `<div class="card"><h4>Impact</h4>${capRow('Your cap space', capSpace(user), imp.spaceA)}${capRow(partner.abbr + ' cap space', capSpace(partner), imp.spaceB)}
+        <div class="kv"><span>Your roster</span><b class="${imp.rosterA > CONFIG.ROSTER_MAX ? 'neg' : ''}">${imp.rosterA} of ${CONFIG.ROSTER_MAX}</b></div>
+        ${imp.rosterA > CONFIG.ROSTER_MAX ? `<p class="small warn">You'd have to release ${imp.rosterA - CONFIG.ROSTER_MAX} player(s) before your next game.</p>` : ''}
+        ${ev ? `<div class="tmeter"><span class="muted small">How ${partner.abbr} sees it</span><div class="tbar"><i style="width:${Math.round(clamp(ev.meter, 0, 1.3) / 1.3 * 100)}%;background:${ev.ok ? '#16A34A' : ev.meter > 0.85 ? '#F59E0B' : '#EF4444'}"></i><b style="left:${Math.round(1 / 1.3 * 100)}%"></b></div><span class="small">${ev.hard ? esc(ev.reason) : ev.ok ? 'They would take this.' : ev.meter > 0.85 ? 'Close.' : ev.meter > 0.6 ? 'Not enough.' : 'Not close.'}</span></div>` : ''}</div>`;
+    }
+    if (T.result) h += `<div class="card ${T.result.ok ? 'okc' : 'badc'}"><b>${esc(T.result.reason)}</b></div>`;
+    if (T.counter) h += `<div class="card"><h4>${partner.abbr} counters</h4><p class="muted small">They'd do it if you add:</p>${T.counter.send.filter(a => !T.send.some(b => sameAsset(a, b))).map(a => `<div>${UI.assetLine(a)}</div>`).join('')}
+      <div class="row gap mt"><button class="btn primary grow" onclick="UI.takeCounter()">Accept counter</button><button class="btn ghost grow" onclick="UI.trade.counter=null;UI.render()">No thanks</button></div></div>`;
+    h += `<div class="row gap"><button class="btn primary big grow" onclick="UI.proposeTrade()" ${T.send.length && T.recv.length ? '' : 'disabled'}>Propose trade</button><button class="btn big grow" onclick="UI.whatWouldItTake()" ${T.recv.length ? '' : 'disabled'}>What would it take?</button></div>`;
+    return h;
+  },
+  tradePicker(who) {
+    const T = UI.trade, abbr = who === 'send' ? S.user : T.partner, t = S.teams[abbr], list = T[who];
+    const inList = a => list.some(b => sameAsset(a, b));
+    const st = new Set(starterList(t).map(p => p.id));
+    const players = teamPlayers(t).filter(p => !inList({ type: 'player', id: p.id })).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
+    const picks = teamPicks(abbr).filter(a => !inList(a)).sort((a, b) => a.y - b.y || a.r - b.r);
+    const pos = UI._tpPos || 'ALL';
+    const filt = players.filter(p => pos === 'ALL' || p.pos === pos || (pos === 'PICKS' && false));
+    UI.sheet(`<h3>${who === 'send' ? 'Add from your team' : 'Add from ' + esc(t.city + ' ' + t.name)}</h3>
+      <div class="filters"><select class="input" onchange="UI._tpPos=this.value;UI.tradePicker('${who}')">${['ALL', 'PICKS', ...POS].map(p => `<option ${pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+      <div class="list tpick">${pos === 'ALL' || pos === 'PICKS' ? picks.map(a => `<div class="prow" onclick='UI.addAsset("${who}", ${JSON.stringify(a)})'><span class="pos pk">R${a.r}</span><span class="grow"><b>Season ${a.y} · Round ${a.r}</b><div class="muted small">${a.orig === abbr ? 'own pick' : 'from ' + a.orig} · ${pickProjText(a)}</div></span></div>`).join('') : ''}
+      ${pos !== 'PICKS' ? filt.map(p => { const v = scoutView(p); return `<div class="prow" onclick='UI.addAsset("${who}", {"type":"player","id":"${p.id}"})'><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b>${st.has(p.id) ? ' <span class="tag">starter</span>' : ''}${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}<div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)} yr</div></span>${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`; }).join('') : ''}</div>`);
+  },
+  addAsset(who, a) { UI.trade[who].push(a); UI.trade.result = null; UI.trade.counter = null; UI.closeSheet(); UI.render(); },
+  proposeTrade() {
+    const T = UI.trade; AUDIO.init && AUDIO.click && AUDIO.click();
+    const ev = evaluateTrade(T);
+    if (ev.ok) {
+      UI.confirm('They accept!', `${esc(ev.reason)} Make it official? Trades are final.`, 'Make the trade', () => {
+        const rec = executeTrade(T); UI.autosave(); UI.tradeReset(T.partner); UI.trade.result = { ok: true, reason: `Done. You get ${rec.aGets.join(', ')}.` }; UI.render(); UI.toast('Trade complete!'); UI.tradeFollowups();
+      });
+      return;
+    }
+    T.result = { ok: false, reason: ev.reason };
+    T.counter = ev.hard ? null : balanceOffer(T);
+    UI.render();
+  },
+  whatWouldItTake() {
+    const T = UI.trade; const base = { partner: T.partner, send: T.send.slice(), recv: T.recv.slice() };
+    const c = balanceOffer(base, S.user, 4);
+    if (!c) { T.result = { ok: false, reason: base.send.length && evaluateTrade(base).ok ? 'They already accept this.' : `${T.partner} can't find a package from your roster that works. Try different pieces.` }; T.counter = null; }
+    else { T.result = null; T.counter = c; }
+    UI.render();
+  },
+  takeCounter() { const T = UI.trade; if (!T.counter) return; T.send = T.counter.send.slice(); T.counter = null; UI.proposeTrade(); },
+  // Ask every team what they'd give for one of your players
+  shopPlayer(id) {
+    const p = S.players[id], w = tradeWindow(); if (!w.open) { UI.toast(w.why, 'bad'); return; }
+    const offers = Object.keys(S.teams).filter(a => a !== S.user).map(a => cpuOfferFor(a, p)).filter(Boolean)
+      .map(o => ({ o, v: packageValue(o.recv, S.teams[S.user], true, { arriving: o.recv.filter(a => a.type === 'player').map(a => S.players[a.id]), leaving: [p.id] }) })).sort((a, b) => b.v - a.v).slice(0, 4);
+    UI._shop = offers.map(x => x.o);
+    UI.sheet(`<h3>Shopping ${esc(playerName(p, true))}</h3>${offers.length ? offers.map((x, i) => { const t = S.teams[x.o.partner]; return `<div class="toffer"><div class="row gap">${logoSVG(t, 30)}<b class="grow">${t.abbr} <span class="muted small">${MODE_TEXT[teamMode(t)]}</span></b></div>${x.o.recv.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}<div class="row gap mt"><button class="btn primary grow" onclick="UI.takeShop(${i})">Take this deal</button><button class="btn grow" onclick="UI.closeSheet();UI.trade={partner:'${t.abbr}',send:UI._shop[${i}].send.slice(),recv:UI._shop[${i}].recv.slice(),result:null,counter:null};UI.tradeView='build';UI.go('market','trades')">Tweak it</button></div></div>`; }).join('') : '<p class="muted">Nobody is offering anything worthwhile right now. Try again after a few weeks, or put him on the trade block.</p>'}`);
+  },
+  takeShop(i) {
+    const o = UI._shop && UI._shop[i]; if (!o) return; UI.closeSheet();
+    const ev = evaluateTrade(o); if (!ev.ok) { UI.toast('That offer is gone.', 'bad'); return; }
+    UI.confirm('Make this trade?', `You give ${o.send.map(assetLabel).join(', ')} for ${o.recv.map(assetLabel).join(', ')}. Trades are final.`, 'Make the trade', () => { executeTrade(o); UI.autosave(); UI.toast('Trade complete!'); UI.render(); UI.tradeFollowups(); });
+  },
+  tradeCurrentPick() {
+    const pk = S.draft && S.draft.picks[S.draft.cur]; if (!pk) return; clearInterval(UI._draftTimer);
+    UI.tradeReset(null); UI.trade.send = [{ type: 'pick', y: S.season, r: pk.round, orig: pk.orig || pk.team }]; UI.tradeView = 'build';
+    UI.enterHub(); UI.go('market', 'trades'); UI.toast('Pick a partner. Head back to the Draft Room when you are done.');
+  },
+  toggleBlock(id) { const p = S.players[id]; p.onBlock = !p.onBlock; UI.autosave(); UI.toast(p.onBlock ? 'On the trade block. Teams will call.' : 'Off the trade block.'); UI.playerCard(id); },
+});
 
 </script>
 </body>

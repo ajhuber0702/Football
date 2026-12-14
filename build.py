@@ -2,7 +2,7 @@
 #   index.html  (game + PWA tags)   sw.js  (service worker, versioned by content)
 import os, hashlib
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "game.js", "special.js", "logos.js", "cloud.js", "ui.js"])
+js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "trades.js", "game.js", "special.js", "logos.js", "cloud.js", "ui.js", "tradeui.js"])
 js = js.replace("</script", "<\\/script")
 SPLASH = [(375,667,2),(390,844,3),(393,852,3),(414,896,2),(414,896,3),(428,926,3),(430,932,3),(375,812,3),(360,780,3)]
 pwa = "\n".join([

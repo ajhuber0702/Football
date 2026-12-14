@@ -707,6 +707,7 @@ function advanceWeek(userResult) {
     else { const r = simGame(g, isPlayoff); finishGame(g, r.hs, r.as, isPlayoff); }
   }
   weekEnd();
+  if (typeof tradeTick === 'function' && S.phase === 'REGULAR') tradeTick();
   if (S.phase === 'REGULAR') {
     if (S.week >= CONFIG.WEEKS) startPlayoffs(); else S.week++;
   } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
@@ -951,7 +952,7 @@ function startDraft() {
   if (P.runnerUp) order.push(P.runnerUp);
   if (P.champion) order.push(P.champion);
   const picks = [];
-  for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * 8 + i + 1, round: r + 1, team: abbr, player: null }));
+  for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * 8 + i + 1, round: r + 1, team: (S.pickOwn && S.pickOwn[S.season + '-' + (r + 1) + '-' + abbr]) || abbr, orig: abbr, player: null }));
   S.draft = { picks, cur: 0, board: [] };
   S.phase = 'DRAFT';
   addNews(`Season ${S.season} draft is open. ${S.teams[order[0]].city} picks first.`);
@@ -993,6 +994,7 @@ function draftRunCPU() {
   return false;
 }
 function endDraft() {
+  if (S.pickOwn) for (const k of Object.keys(S.pickOwn)) if (+k.split('-')[0] <= S.season) delete S.pickOwn[k];
   for (const p of Object.values(S.players)) if (p.prospect) { p.prospect = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
   S.phase = 'FA'; S.faDay = 1;
   addNews('Free agency is open! 5 days to build your roster.');
@@ -1055,6 +1057,7 @@ function advanceFADay() {
   for (const p of Object.values(S.players)) if (!p.teamId) p.offers = 0;
   S.faDay++;
   if (S.faDay > CONFIG.FA_DAYS) startPreseason();
+  if (typeof tradeTick === 'function') tradeTick();
 }
 function startPreseason() {
   S.phase = 'PRESEASON'; S.faDay = 0;
@@ -1168,6 +1171,7 @@ function collectAlerts() {
   // --- offseason milestones
   if (S.phase === 'RESIGN') { const n = ps.filter(p => p.expiring).length; if (n) add(`resign-${yr}`, 'warn', `${n} contract${n > 1 ? 's' : ''} just expired`, 'Re-sign the players you want to keep now. Anyone left unsigned becomes a free agent when you go to the draft.', { label: 'Re-sign players', go: "UI.go('market','resign')" }); }
   if (S.phase === 'FA' && S.faDay === CONFIG.FA_DAYS) add(`falast-${yr}`, 'info', 'Last day of free agency', 'Other teams sign the best remaining players when the day ends.', { label: 'Free agents', go: "UI.go('market','fa')" });
+  if (typeof tradeAlerts === 'function') tradeAlerts(add);
   const order = { critical: 0, warn: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

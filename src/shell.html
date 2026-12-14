@@ -173,6 +173,21 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 @media (min-width:700px){.team-card{flex-basis:46%}}
 .steps{padding-left:20px;line-height:1.6}.steps li{margin-bottom:8px}.ico{display:inline-block;padding:0 4px;border:1px solid #475569;border-radius:6px}
 .depth label.kv{gap:10px;align-items:center}.depth label.kv select.input{flex:1;min-width:0;max-width:64%;width:auto;font-size:14px}
+/* ---- trades ---- */
+.tpartners{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}
+.tpartners.small{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.tpartner{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:1px solid #1E293B;background:#0F172A;color:inherit;min-width:0}
+.tpartner.on{border-color:#FACC15;background:#1E293B}.tpartner b{font-size:13px}.tpartners.small .tpartner{padding:6px 2px}
+.tpartner span{text-align:center;line-height:1.2}
+.toffer{border:1px solid #1E293B;border-radius:12px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}
+.tsides{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}.tsides>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tside{display:flex;flex-direction:column;gap:6px}.tasset{display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.35;padding:6px 0;border-bottom:1px solid #1E293B}
+.tasset .x{margin-left:auto;flex:none;width:32px;height:32px;border-radius:16px;border:0;background:#1E293B;color:#F8FAFC;font-size:18px}
+.pos.pk{background:#334155;color:#FACC15}
+.tmeter{display:flex;flex-direction:column;gap:4px;margin-top:8px}.tbar{position:relative;height:12px;border-radius:6px;background:#1E293B;overflow:visible}
+.tbar i{display:block;height:100%;border-radius:6px}.tbar b{position:absolute;top:-3px;width:2px;height:18px;background:#F8FAFC}
+.okc{border-color:#16A34A}.badc{border-color:#EF4444}.neg{color:#EF4444}.tag.ok{background:#14532D;color:#BBF7D0}.tag.bad{background:#7F1D1D;color:#FECACA}
+.tpick .prow .prow{border:0;padding:0;flex:1;min-width:0}
 /* ---- autosave ---- */
 .savetag{color:inherit;opacity:.85}.savetag.flash{animation:saveflash 1.2s ease-out}
 @keyframes saveflash{0%{opacity:1;color:#BBF7D0}100%{opacity:.85}}

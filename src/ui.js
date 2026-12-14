@@ -442,7 +442,8 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>`;
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
     UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(t.city + ' ' + t.name) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
@@ -538,6 +539,8 @@ const UI = {
       body = `${open ? '' : '<div class="warn">Free agent signings are closed during the playoffs and draft.</div>'}
         <div class="filters"><select class="input" onchange="UI.scoutPos=this.value;UI.render()">${['ALL', ...POS].map(p => `<option ${UI.scoutPos === p ? 'selected' : ''}>${p}</option>`).join('')}</select><span class="muted small">Cap space ${fmtM(capSpace(t))} · Roster ${t.roster.length}/${CONFIG.ROSTER_MAX}</span></div>
         <div class="list">${pool.slice(0, 80).map(p => UI.playerRow(p, `Interest ${p.spurned && p.spurnedBy === S.user ? 'soured' : 'open'}`)).join('')}</div>`;
+    } else if (sub === 'trades') {
+      body = UI.tradeCenter();
     } else if (sub === 'resign') {
       const exp = teamPlayers(t).filter(p => p.expiring);
       body = S.phase !== 'RESIGN' ? '<p class="muted">Re-signing happens at the start of the offseason. Contracts with 0 years left show up here.</p>' :
@@ -550,7 +553,7 @@ const UI = {
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>
         <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">Upgrade for ${fmtM(f.cost[lvl])}</button>` : '<p class="small">Max level</p>'}</div>`; }).join('');
     }
-    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
+    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
   },
   coachOfferSheet(id) {
     const c = S.coaches[id];
@@ -624,8 +627,8 @@ const UI = {
     const recent = D.picks.slice(Math.max(0, D.cur - 6), D.cur).reverse();
     clearInterval(UI._draftTimer); UI._draftLeft = 60;
     UI.html('#app', `<div class="page draft"><div class="pagehead"><button class="chip" onclick="clearInterval(UI._draftTimer);UI.enterHub()">← Hub</button><h2>Draft Room</h2></div>
-      <div class="card onclock"><div>${logoSVG(S.teams[S.user], 48)}</div><div class="grow"><b>You're on the clock</b><div class="muted small">Round ${pk.round} · Pick ${pk.no} · Rookie deal ${fmtM(rookieSalary(pk.no))} × 3 yrs</div></div><div class="clock" id="dClock">60</div></div>
-      <div class="ticker">${recent.map(p => { const pl = S.players[p.player]; return `<span>#${p.no} ${p.team}: ${pl ? pl.pos + ' ' + esc(playerName(pl, true)) : ''}</span>`; }).join('')}</div>
+      <div class="card onclock"><div>${logoSVG(S.teams[S.user], 48)}</div><div class="grow"><b>You're on the clock</b><div class="muted small">Round ${pk.round} · Pick ${pk.no}${pk.orig && pk.orig !== pk.team ? ' (from ' + pk.orig + ')' : ''} · Rookie deal ${fmtM(rookieSalary(pk.no))} × 3 yrs</div><button class="chip mt" onclick="UI.tradeCurrentPick()">Trade this pick</button></div><div class="clock" id="dClock">60</div></div>
+      <div class="ticker">${recent.map(p => { const pl = S.players[p.player]; return `<span>#${p.no} ${p.team}${p.orig && p.orig !== p.team ? ' (via ' + p.orig + ')' : ''}: ${pl ? pl.pos + ' ' + esc(playerName(pl, true)) : ''}</span>`; }).join('')}</div>
       <p class="muted small">★ = on your board (auto-picked if the clock runs out). SP: ${S.teams[S.user].sp}</p>
       <div class="list">${pool.map(p => { const v = scoutView(p), cb = combine(p), onB = D.board.includes(p.id);
         return `<div class="prow"><span class="pos">${p.pos}</span><span class="grow" onclick="UI.playerCard('${p.id}')"><b>${esc(playerName(p, true))}</b> <span class="muted small">${esc(p.college)}</span><div class="muted small">40: ${cb.forty} · POT ${v.potGrade} · Scout L${p.scout}</div></span>
