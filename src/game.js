@@ -1246,17 +1246,36 @@ function drawJoystick(ctx) {
   ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(INPUT.ox + INPUT.jx * 60, INPUT.oy - INPUT.jy * 60, 26, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
 }
 function easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+function bannerLayout(ctx, text, W, small) {
+  // Fit a banner inside the screen: wrap to at most 2 lines (break at " · " first), shrink if needed.
+  const maxW = W - 48, font = s => `400 ${s}px Anton, Impact, system-ui, sans-serif`;
+  const wrap = (s) => {
+    ctx.font = font(s); const parts = text.split(' · '), lines = [];
+    for (const part of parts) {
+      let line = '';
+      for (const w of part.split(' ')) { const t = line ? line + ' ' + w : w; if (line && ctx.measureText(t).width > maxW) { lines.push(line); line = w; } else line = t; }
+      lines.push(line);
+    }
+    return lines;
+  };
+  let size = Math.min(small ? W * 0.06 : W * 0.12, small ? 22 : 54), lines = wrap(size);
+  while (size > 14 && (lines.length > 2 || lines.some(l => ctx.measureText(l).width > maxW))) { size -= 2; lines = wrap(size); }
+  ctx.font = font(size);
+  return { size, lines, w: Math.min(maxW, Math.max(...lines.map(l => ctx.measureText(l).width))) };
+}
 function drawBanners(ctx, W, H) {
-  G.banners.forEach((b, i) => {
+  let y0 = H * 0.36;
+  G.banners.forEach((b) => {
+    if (!b.lay || b.lay.W !== W) { b.lay = bannerLayout(ctx, b.text, W, b.small); b.lay.W = W; }
+    const { size, lines, w } = b.lay, lh = size * 1.12, boxH = lines.length * lh + size * 0.35;
     let x = W / 2, a = 1;
-    if (b.t < 0.28) x = -W / 2 + (W) * easeOutBack(b.t / 0.28);
+    if (b.t < 0.28) x = -W / 2 + W * easeOutBack(b.t / 0.28);
     else if (b.t > 0.28 + b.hold) a = Math.max(0, 1 - (b.t - 0.28 - b.hold) / 0.2);
-    const size = b.small ? W * 0.05 : W * 0.11;
-    const y = H * 0.36 + i * size * 1.3;
-    ctx.globalAlpha = a; ctx.font = `italic 900 ${size}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(b.text).width;
-    ctx.fillStyle = b.color; ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -0.2, 1, 0, 0); ctx.fillRect(-tw / 2 - 16, -size * 0.62, tw + 32, size * 1.24); ctx.restore();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#0F172A'; ctx.strokeText(b.text, x, y); ctx.fillStyle = '#FFFFFF'; ctx.fillText(b.text, x, y);
+    const y = y0 + boxH / 2; y0 += boxH + 8;
+    ctx.globalAlpha = a; ctx.font = `400 ${size}px Anton, Impact, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const bw = Math.min(W - 16, w + 32);
+    ctx.fillStyle = b.color; ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -0.12, 1, 0, 0); ctx.fillRect(-bw / 2, -boxH / 2, bw, boxH); ctx.restore();
+    lines.forEach((l, i) => { const ly = y - (lines.length - 1) * lh / 2 + i * lh; ctx.lineWidth = 4; ctx.strokeStyle = '#0F172A'; ctx.strokeText(l, x, ly); ctx.fillStyle = '#FFFFFF'; ctx.fillText(l, x, ly); });
   });
   ctx.globalAlpha = 1;
 }
