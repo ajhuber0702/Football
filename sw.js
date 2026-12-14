@@ -1,6 +1,6 @@
 /* Gridiron Franchise service worker: works offline, always tries for the newest game first. */
-const CACHE = 'gridiron-716353e506';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/brand/mark.webp'].concat('IVF PCT MRS NRF CHL SLC BPG GCB RWR SHL HPK ASM TML CPP DMK EFP SBG MBB PRM TRS GHW BRI SVS KPM OHP RMO CVV WWC PCS LCL SMH IRR'.split(' ').map(a => '/logos/' + a + '.webp'));
+const CACHE = 'gridiron-8871949915';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=9dd8ef44', '/icons/icon-512.png?v=379ca8d2', '/icons/apple-touch-icon.png?v=54ce893c', '/icons/favicon-32.png?v=2c912787', '/brand/mark.webp'].concat('IVF PCT MRS NRF CHL SLC BPG GCB RWR SHL HPK ASM TML CPP DMK EFP SBG MBB PRM TRS GHW BRI SVS KPM OHP RMO CVV WWC PCS LCL SMH IRR'.split(' ').map(a => '/logos/' + a + '.webp'));
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
