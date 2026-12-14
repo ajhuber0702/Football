@@ -23,7 +23,7 @@ const UI = {
   },
   bar(v, max = 99, color) { return `<span class="bar" role="meter" aria-valuenow="${Math.round(v)}" aria-valuemax="${max}"><i style="width:${clamp(v / max * 100, 0, 100)}%;${color ? 'background:' + color : ''}"></i></span>`; },
   autosave() { if (!S || S.exhibition) return; S.slot = UI.slot; UI._savedAt = Date.now(); const tag = document.getElementById('saveTag'); if (tag) { tag.textContent = '✓ Saved'; tag.classList.remove('flash'); void tag.offsetWidth; tag.classList.add('flash'); } if (!saveGame(UI.slot)) UI.toast('Could not save on this device (storage full?)', 'bad'); cloudQueue(UI.slot); },
-  cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.' : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
+  cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? (PWA.installed() ? 'Saves are kept in this app on your phone. Use Download save file in the ☰ menu for a backup.' : 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.') : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
   cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
   sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
   closeSheet() { $('#modal').className = ''; $('#modal').innerHTML = ''; },
@@ -47,7 +47,7 @@ const UI = {
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
-        <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
+        <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
       </div></div>`);
   },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
@@ -811,6 +811,31 @@ function statDiff(snap) {
 }
 
 /* =====================================================================
+   PWA — install button, offline service worker, persistent storage
+   ===================================================================== */
+const PWA = {
+  deferred: null,
+  installed: () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true,
+  ios: () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  init() {
+    if (!UI.standalone() || location.protocol !== 'https:') return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.deferred = e; if (UI._onTitle) UI.title(); });
+    window.addEventListener('appinstalled', () => { PWA.deferred = null; UI.toast('Installed! Open Gridiron Franchise from your home screen.'); if (UI._onTitle) UI.title(); });
+    // ask the browser not to clear this site's storage (where saves live)
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist(); }); } catch (e) {}
+  },
+  canOffer() { return UI.standalone() && location.protocol === 'https:' && !PWA.installed() && (PWA.deferred || PWA.ios()); },
+  install() {
+    if (PWA.deferred) { const d = PWA.deferred; PWA.deferred = null; d.prompt(); d.userChoice.finally(() => UI._onTitle && UI.title()); return; }
+    UI.sheet(`<h3>Add to your Home Screen</h3>
+      <ol class="steps"><li>Tap the <b>Share</b> button <span class="ico">⬆︎</span> in Safari's toolbar.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Gridiron Franchise opens full screen from your home screen, like an app, and works offline.</li></ol>
+      <p class="muted small">Using Chrome on iPhone? Tap the share icon in the address bar, then Add to Home Screen.</p>
+      <button class="btn primary big" onclick="UI.closeSheet()">Got it</button>`);
+  },
+};
+
+/* =====================================================================
    10. BOOTSTRAP
    ===================================================================== */
 function boot() {
@@ -828,6 +853,7 @@ function boot() {
   document.addEventListener('dblclick', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
   checkOrientation();
+  PWA.init();
   UI.title();
   cloudInit();
   const saveOnLeave = () => { if (S && !S.exhibition && !VIEW.running) UI.autosave(); if (CLOUD.pendingSlot != null) { clearTimeout(CLOUD.timer); cloudFlush(); } };
