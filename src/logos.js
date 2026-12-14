@@ -172,7 +172,7 @@ function logoInner(team) {
   const art = LOGO_ART[team.abbr];
   if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
-  return art({ p: team.primary, s: team.secondary, a: team.accent, ink: LOGO_INK[team.abbr] || '#0B1120' });
+  return art({ p: team.primary, s: team.secondary, a: team.accent, ink: LOGO_INK[team.abbr] || darkenHex(team.primary, 0.78) });
 }
 let LOGO_UID = 0;
 function logoSVG(team, size = 40) {
