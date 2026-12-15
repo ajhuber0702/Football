@@ -1,0 +1,4 @@
+All sounds are CC0 1.0 (public domain), no attribution required.
+tackle*, pads*, catch, kick: Kenney "Impact Sounds" (kenney.nl)
+throw, cheer, clap, fanfare, buzzer: Soundza soundkit (github.com/soundza/soundkit)
+Whistle, crowd murmur, horns and voice calls are synthesized in the game.
