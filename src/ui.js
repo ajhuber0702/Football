@@ -796,7 +796,6 @@ const UI = {
       UI.hint(G.carrier && G.carrier === G.ctrl && isRunner(G.carrier) ? UI.tipFor('run') : '');
     }
     UI.html('#actBar', h);
-    $('#jukeBtn').classList.toggle('raised', !!h);
   },
   gameHudTick() {
     const ring = $('#jukeRing'); if (!ring || !G) return;
@@ -1002,6 +1001,17 @@ function boot() {
       $('#gameUI').classList.toggle('dpad-on', show); $('#gameUI').classList.toggle('dpad-up', show && jb.classList.contains('raised'));
     };
     new MutationObserver(UI.syncDpad).observe(jb, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    // Whenever the bottom action bar has buttons (pass targets, FAIR CATCH / SIM RETURN, CATCH...), lift the
+    // MOVES button and the move pad above it by the bar's real height so they never cover it (suggestion #8).
+    const bar = $('#actBar'), gui = $('#gameUI');
+    let lastH = '';
+    const syncBar = () => {
+      const on = bar.children.length > 0, hh = (on ? bar.offsetHeight || 62 : 62) + 'px';
+      if (hh !== lastH) { lastH = hh; gui.style.setProperty('--act-h', hh); }
+      if (jb.classList.contains('raised') !== on) jb.classList.toggle('raised', on);
+    };
+    new MutationObserver(syncBar).observe(bar, { childList: true });
+    window.addEventListener('resize', syncBar);
   })();
   try { UI.tipsOff = localStorage.getItem('cgl_tipsoff') === '1'; } catch (e) {}
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());

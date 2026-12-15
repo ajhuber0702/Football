@@ -151,14 +151,14 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .rcv.open{background:#15803D;border-color:#86EFAC}.rcv.tight{background:#A16207;border-color:#FDE047}.rcv.covered{background:#7F1D1D;border-color:#FCA5A5;opacity:.85}
 .rcv.act{background:#FACC15;color:#0F172A;border-color:#fff}
 .rcv:active{transform:scale(.94)}
-#jukeBtn.raised{bottom:calc(88px + var(--sab))}
+#jukeBtn.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}
 #dpad{position:absolute;left:18px;bottom:calc(20px + var(--sab));width:124px;height:124px;border-radius:50%;background:rgba(15,23,42,.42);border:2px solid rgba(248,250,252,.35);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dpad::before{content:'';position:absolute;top:-40px;left:-18px;right:0;bottom:-20px;border-radius:50px}
-#dpad.raised{bottom:calc(84px + var(--sab))}
+#dpad.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}
 #dpad .dp-ar{position:absolute;color:rgba(248,250,252,.8);font-size:16px;line-height:1;pointer-events:none}.dp-u{top:9px;left:50%;transform:translateX(-50%)}.dp-d{bottom:9px;left:50%;transform:translateX(-50%)}.dp-l{left:10px;top:50%;transform:translateY(-50%)}.dp-r{right:10px;top:50%;transform:translateY(-50%)}
 #dpadKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(248,250,252,.55);pointer-events:none;transition:transform .08s}
 #dpad.on #dpadKnob{background:rgba(248,250,252,.85);transition:none}
-#gameUI.dpad-on #hint{bottom:calc(var(--sab) + 156px)}#gameUI.dpad-on.dpad-up #hint{bottom:calc(var(--sab) + 220px)}
+#gameUI.dpad-on #hint{bottom:calc(var(--sab) + 156px)}#gameUI.dpad-on.dpad-up #hint{bottom:calc(var(--sab) + var(--act-h,62px) + 158px)}
 #hint{position:absolute;left:12px;right:112px;bottom:calc(var(--sab) + 96px);background:rgba(250,204,21,.95);color:#0F172A;font-weight:800;font-size:14px;padding:10px 12px;border-radius:12px;pointer-events:none}
 #hint[hidden]{display:none}
 .playbook{max-height:80dvh}.playbook>*{flex-shrink:0}.playbook>.pbgrid{flex:1 1 auto;min-height:120px;flex-shrink:1}
