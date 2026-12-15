@@ -161,9 +161,10 @@ const UI = {
     const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs ? ((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'Playoffs' : 'Playoffs', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
     const body = UI['tab_' + UI.tab]();
     UI.html('#app', `<div class="hub">
-      <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel} · <span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></div></div>
-      <div class="tb-money"><div><span class="small muted">Funds</span>${UI.money(t.cash)}</div><div><span class="small muted">Cap space</span>${UI.money(capSpace(t))}</div></div>
-      ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
+      <header class="topbar"><div class="tb-row">
+        <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.city)} ${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
+        ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
+        <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap space</span>${UI.money(capSpace(t))}</div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
       <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
         .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
