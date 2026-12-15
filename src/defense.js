@@ -249,7 +249,6 @@ const DEF = {
       pushBanner(`${G.opp.abbr} FIRST DOWN`, '#DC2626', 0.9);
     } else {
       d.los = Math.max(1, newLos); d.down++;
-      if (r === 'tackle' && gained !== 0) pushBanner((gained > 0 ? '+' : '') + gained + ' YDS', gained > 0 ? '#DC2626' : '#16A34A', 0.8);
       if (d.down > 4) { pushBanner('STOPPED ON DOWNS!', '#16A34A'); AUDIO.crowdSwell(0.4, 1.4); DEF.wait(1.5, () => DEF.end('DOWNS', d.los)); return; }
     }
     DEF.nextPlay();

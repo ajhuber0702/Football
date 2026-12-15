@@ -185,7 +185,7 @@ const LIVE = Object.freeze({
   FIELD_W: 53.33, R: 0.9, HASH_L: 23.58, HASH_R: 29.75,
   BASE: { QB: [6.5, 18], RB: [8.2, 24], WR: [8.0, 22], OL: [5.0, 14], DL: [6.0, 16], LB: [7.2, 20], CB: [7.9, 22], S: [7.7, 21] },
   PASS_SPEED: { short: 22, deep: 28 },
-  HANDOFF_T: 0.35, OPTION_T: 0.6, AUTO_SNAP: 5, DEAD_T: 1.2, SCORE_T: 2.5, TURNOVER_T: 2.0,
+  HANDOFF_T: 0.35, OPTION_T: 0.6, AUTO_SNAP: 5, DEAD_T: 2.4, SCORE_T: 2.5, TURNOVER_T: 2.0,
   CAM_LERP: 0.12, CAM_FRAC: 0.62, ZOOM: 1.45, LOOK_AHEAD: 8, HUD_PX: 100,
   FORMATION: { QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] },
   DFORM: { DL1: [-1.5, 1], DL2: [1.5, 1], LB1: [-4, 5], LB2: [4, 5], CB1: null, CB2: null, S1: [0, 14] },
@@ -423,7 +423,7 @@ function snap() {
   if (G.state === 'KICK_AIM') return kickTap();
   if (G.state !== 'PRE_SNAP') return;
   for (const e of G.ents) if (e.tx != null) { e.x = e.tx; e.y = e.ty; }
-  AUDIO.snap(); vibrate(12);
+  AUDIO.snap(); vibrate(12); G.badge = null;
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
   G.diffSpeed = 1 + 0.08 * diff;
@@ -1115,6 +1115,31 @@ function endPlay(reason, spotY) {
   }
   if (c && c.x >= 0 && c.x <= LIVE.FIELD_W) d.nextX = c.x; else d.nextX = c ? clamp(c.x, 0, LIVE.FIELD_W) : d.ballX;
   G.lastGain = gained;
+  resultBadge(reason, gained, spotY);
+}
+// Instant result chip at the ball the moment the whistle blows: +7 YDS, TOUCHDOWN, INCOMPLETE...
+function resultBadge(reason, gained, spotY) {
+  const mine = !G.def, good = mine ? '#16A34A' : '#DC2626', bad = mine ? '#DC2626' : '#16A34A', g = Math.round(gained);
+  const yd = g === 0 ? 'NO GAIN' : (g > 0 ? '+' : '\u2212') + Math.abs(g) + (Math.abs(g) === 1 ? ' YD' : ' YDS');
+  const T = { td: ['TOUCHDOWN', good], int: ['INTERCEPTED', bad], fumble: ['FUMBLE', bad], safety: ['SAFETY', bad], inc: ['INCOMPLETE', '#475569'],
+    sack: ['SACK ' + yd, bad], pen: ['FLAG', '#CA8A04'], tackle: [yd, g > 0 ? good : g < 0 ? bad : '#475569'], oob: [yd, g > 0 ? good : g < 0 ? bad : '#475569'] }[reason];
+  if (!T) { G.badge = null; return; }
+  const B = G.ball, c = G.carrier, x = reason === 'inc' && B ? B.x : c ? c.x : B ? B.x : 26.67;
+  G.badge = { text: T[0], color: T[1], x: clamp(x, 4, LIVE.FIELD_W - 4), y: reason === 'inc' && B ? B.y : spotY, t: 0, big: reason === 'td' };
+}
+function drawBadge(ctx, ppy) {
+  const b = G.badge; if (!b) return;
+  const k = Math.min(1, b.t / 0.25), sc = 0.4 + 0.6 * easeOutBack(k), a = b.t > 2.3 ? Math.max(0, 1 - (b.t - 2.3) / 0.3) : 1;
+  const size = Math.round(clamp((b.big ? 1.25 : 1.0) * ppy, 15, b.big ? 30 : 24));
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(b.x), sy(b.y) - 2.2 * ppy - Math.min(b.t, 0.6) * 10); ctx.scale(sc, sc);
+  ctx.font = `400 ${size}px Anton, Impact, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(b.text).width + size * 1.1, h = size * 1.55;
+  ctx.fillStyle = 'rgba(15,23,42,0.35)'; roundRect(ctx, -w / 2 + 2, -h / 2 + 3, w, h, h / 2); ctx.fill();
+  ctx.fillStyle = b.color; roundRect(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6, h / 2 - 1); ctx.lineTo(6, h / 2 - 1); ctx.lineTo(0, h / 2 + 7); ctx.closePath(); ctx.fillStyle = b.color; ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.fillText(b.text, 0, 1);
+  ctx.restore();
 }
 function evalDeadBall() {
   if (G.def) return DEF.evalDead();
@@ -1139,7 +1164,6 @@ function evalDeadBall() {
     setTimeout(() => AUDIO.firstDown(), 350);
   } else {
     d.los = Math.max(1, newLos); d.down++;
-    if (r === 'tackle' && gained !== 0) pushBanner((gained > 0 ? '+' : '') + gained + ' YDS', gained > 0 ? '#16A34A' : '#DC2626', 0.8);
     if (d.down > 4) { pushBanner('TURNOVER ON DOWNS', '#DC2626'); AUDIO.crowdGroan(0.25); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = d.los; G.toKind = 'DOWNS'; return; }
   }
   if (G.clock <= 0) { endUserDrive('CLOCK', d.los); return; }
@@ -1425,6 +1449,7 @@ function tick(dt) {
   G.particles = G.particles.filter(p => p.life > 0);
   for (const b of G.banners) b.t += dt; G.banners = G.banners.filter(b => b.t < 0.28 + b.hold + 0.2);
   for (const f of G.flash) f.t += dt; G.flash = G.flash.filter(f => f.t < 1);
+  if (G.badge && (G.badge.t += dt) > 2.6) G.badge = null;
   if (G.shake > 0) G.shake -= dt;
   if (G.state === 'LIVE' || G.state === 'PRE_SNAP') UI.gameHudTick();
 }
@@ -1542,6 +1567,7 @@ function render() {
   ctx.globalAlpha = 1;
   for (const f of G.flash) { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = f.color; ctx.font = `900 italic ${Math.max(12, 0.9 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; const y = sy(f.y) - f.t * 30; ctx.strokeText(f.text, sx(f.x), y); ctx.fillText(f.text, sx(f.x), y); }
   ctx.globalAlpha = 1;
+  drawBadge(ctx, ppy);
   ctx.restore();
   drawWeather(ctx, W, H);
   drawJoystick(ctx);
