@@ -870,7 +870,16 @@ function boot() {
   window.addEventListener('resize', () => { gameResize(); checkOrientation(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G && VIEW.running && !G.paused) UI.togglePause(); });
   window.addEventListener('blur', () => { if (G && VIEW.running && !G.paused) UI.togglePause(); });
-  document.addEventListener('touchmove', e => { if (VIEW.running) e.preventDefault(); }, { passive: false });
+  // during a game, block page bounce on the field, but let lists and tab rows scroll
+  const scrollable = el => {
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.id === 'cv' || el.id === 'pdField') return false;
+      const cs = getComputedStyle(el);
+      if ((/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1)) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchmove', e => { if (VIEW.running && !scrollable(e.target)) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
   checkOrientation();

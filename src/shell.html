@@ -156,8 +156,8 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .playbook{max-height:80dvh}.playbook>*{flex-shrink:0}.playbook>.pbgrid{flex:1 1 auto;min-height:120px;flex-shrink:1}
 .coachbox{display:flex;gap:10px;align-items:center;background:#0F172A;border:2px solid #FACC15;border-radius:14px;padding:10px}
 .coachbox .btn{width:auto;flex:0 0 auto}
-.pbtabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0}.pbtabs button{flex:0 0 auto;border:1px solid #334155;background:#111827;border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;min-height:40px}.pbtabs button.on{background:#FACC15;color:#0F172A;border-color:#FACC15}
-.pbgrid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;align-content:start;gap:8px;overflow-y:auto;max-height:44dvh;padding-bottom:4px}
+.pbtabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none}.pbtabs::-webkit-scrollbar{display:none}.pbtabs button{flex:0 0 auto;border:1px solid #334155;background:#111827;border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;min-height:40px}.pbtabs button.on{background:#FACC15;color:#0F172A;border-color:#FACC15}
+.pbgrid{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;align-content:start;gap:8px;overflow-y:auto;max-height:44dvh;padding-bottom:4px}
 .pbgrid .playcard{flex-direction:column;align-items:stretch;text-align:left;position:relative;gap:4px;min-height:0;padding:8px}
 .pbgrid .pdiag{width:auto;height:58px;max-width:100%}
 .pbgrid .playcard b{font-size:14px;line-height:1.15}.pbgrid .playcard .small{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#CBD5E1}
