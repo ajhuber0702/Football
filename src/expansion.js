@@ -85,7 +85,11 @@ function autoExposed(t) {
 }
 function userExposed() {
   const t = S.teams[S.user], ids = (S.expansion && S.expansion.exposed || []).filter(id => S.players[id] && S.players[id].teamId === S.user);
-  return ids.length === EXPANSION.EXPOSE ? ids : autoExposed(t);
+  if (!S.expansion || !S.expansion.exposed) return autoExposed(t);
+  // the user's picks stand; a short list is topped up with the lowest-value players they didn't choose
+  const chosen = ids.slice(0, EXPANSION.EXPOSE);
+  const fill = teamPlayers(t).filter(p => !ST_POS.includes(p.pos) && !chosen.includes(p.id)).sort((a, b) => protectValue(a) - protectValue(b));
+  return chosen.concat(fill.slice(0, EXPANSION.EXPOSE - chosen.length).map(p => p.id));
 }
 function runExpansion() {      // called from finishResign, before the college draft
   const X = S.expansion; if (!X || X.joinAfter !== S.season) return [];

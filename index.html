@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-15 15:38">
+<meta name="cgl-build" content="2026-12-15 21:51">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -1822,7 +1822,11 @@ function autoExposed(t) {
 }
 function userExposed() {
   const t = S.teams[S.user], ids = (S.expansion && S.expansion.exposed || []).filter(id => S.players[id] && S.players[id].teamId === S.user);
-  return ids.length === EXPANSION.EXPOSE ? ids : autoExposed(t);
+  if (!S.expansion || !S.expansion.exposed) return autoExposed(t);
+  // the user's picks stand; a short list is topped up with the lowest-value players they didn't choose
+  const chosen = ids.slice(0, EXPANSION.EXPOSE);
+  const fill = teamPlayers(t).filter(p => !ST_POS.includes(p.pos) && !chosen.includes(p.id)).sort((a, b) => protectValue(a) - protectValue(b));
+  return chosen.concat(fill.slice(0, EXPANSION.EXPOSE - chosen.length).map(p => p.id));
 }
 function runExpansion() {      // called from finishResign, before the college draft
   const X = S.expansion; if (!X || X.joinAfter !== S.season) return [];
@@ -6210,14 +6214,22 @@ Object.assign(UI, {
   protectSheet() {
     const X = S.expansion; if (!X) { UI.toast('No expansion draft is coming up.'); return; }
     const t = S.teams[S.user];
-    if (!X.exposed || X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user).length !== EXPANSION.EXPOSE) X.exposed = autoExposed(t);
+    // keep the user's own picks (even a partial list); only auto-fill the first time
+    if (!X.exposed) X.exposed = autoExposed(t);
+    X.exposed = X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user && !ST_POS.includes(S.players[id].pos));
     const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
     const list = teamPlayers(t).filter(p => !ST_POS.includes(p.pos)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
     const n = X.exposed.length;
     UI.sheet(`<h3>Expansion draft</h3><p class="muted small">${esc(names)} will each take up to one player from you. Choose exactly ${EXPANSION.EXPOSE} players to leave unprotected. Everyone else is safe. Kickers and punters are always protected.</p>
-      <p><b>${n} of ${EXPANSION.EXPOSE}</b> exposed</p>
+      <p><b>${n} of ${EXPANSION.EXPOSE}</b> exposed${n < EXPANSION.EXPOSE ? ` <span class="muted small">· tap ${EXPANSION.EXPOSE - n} more to expose</span>` : ''}</p>
       <div class="list">${list.map(p => { const on = X.exposed.includes(p.id); return `<div class="prow ${on ? 'exposed' : ''}" onclick="UI.toggleExpose('${p.id}')"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)}</div></span>${UI.ovrBadge(p.ovr)}<span class="tag ${on ? 'bad' : 'ok'}">${on ? 'EXPOSED' : 'safe'}</span></div>`; }).join('')}</div>
-      <button class="btn primary big" onclick="UI.closeSheet()">Done</button>`);
+      <button class="btn primary big" onclick="UI.protectDone()">Done</button>`);
+  },
+  protectDone() {
+    const X = S.expansion, n = X && X.exposed ? X.exposed.length : 0;
+    if (!X || n >= EXPANSION.EXPOSE) { UI.closeSheet(); return; }
+    UI.closeSheet();
+    UI.confirm('Expose more players?', `You've only exposed ${n} of ${EXPANSION.EXPOSE}. If you leave it like this, your lowest-value other players fill the remaining ${EXPANSION.EXPOSE - n} spot${EXPANSION.EXPOSE - n > 1 ? 's' : ''}.`, 'Keep picking', () => UI.protectSheet());
   },
   toggleExpose(id) {
     const X = S.expansion; if (!X) return; const i = X.exposed.indexOf(id);

@@ -131,14 +131,22 @@ Object.assign(UI, {
   protectSheet() {
     const X = S.expansion; if (!X) { UI.toast('No expansion draft is coming up.'); return; }
     const t = S.teams[S.user];
-    if (!X.exposed || X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user).length !== EXPANSION.EXPOSE) X.exposed = autoExposed(t);
+    // keep the user's own picks (even a partial list); only auto-fill the first time
+    if (!X.exposed) X.exposed = autoExposed(t);
+    X.exposed = X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user && !ST_POS.includes(S.players[id].pos));
     const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
     const list = teamPlayers(t).filter(p => !ST_POS.includes(p.pos)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
     const n = X.exposed.length;
     UI.sheet(`<h3>Expansion draft</h3><p class="muted small">${esc(names)} will each take up to one player from you. Choose exactly ${EXPANSION.EXPOSE} players to leave unprotected. Everyone else is safe. Kickers and punters are always protected.</p>
-      <p><b>${n} of ${EXPANSION.EXPOSE}</b> exposed</p>
+      <p><b>${n} of ${EXPANSION.EXPOSE}</b> exposed${n < EXPANSION.EXPOSE ? ` <span class="muted small">· tap ${EXPANSION.EXPOSE - n} more to expose</span>` : ''}</p>
       <div class="list">${list.map(p => { const on = X.exposed.includes(p.id); return `<div class="prow ${on ? 'exposed' : ''}" onclick="UI.toggleExpose('${p.id}')"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b><div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)}</div></span>${UI.ovrBadge(p.ovr)}<span class="tag ${on ? 'bad' : 'ok'}">${on ? 'EXPOSED' : 'safe'}</span></div>`; }).join('')}</div>
-      <button class="btn primary big" onclick="UI.closeSheet()">Done</button>`);
+      <button class="btn primary big" onclick="UI.protectDone()">Done</button>`);
+  },
+  protectDone() {
+    const X = S.expansion, n = X && X.exposed ? X.exposed.length : 0;
+    if (!X || n >= EXPANSION.EXPOSE) { UI.closeSheet(); return; }
+    UI.closeSheet();
+    UI.confirm('Expose more players?', `You've only exposed ${n} of ${EXPANSION.EXPOSE}. If you leave it like this, your lowest-value other players fill the remaining ${EXPANSION.EXPOSE - n} spot${EXPANSION.EXPOSE - n > 1 ? 's' : ''}.`, 'Keep picking', () => UI.protectSheet());
   },
   toggleExpose(id) {
     const X = S.expansion; if (!X) return; const i = X.exposed.indexOf(id);
