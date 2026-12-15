@@ -37,6 +37,9 @@ const INBOX = {
   popups() { try { return localStorage.getItem('cgl_popups') !== 'off'; } catch (e) { return true; } },
   // your game results (played or simmed) become messages
   gameResults() {
+    const V = S.vetDrop;
+    if (V && V.ids.every(id => S.players[id])) { const ps = V.ids.map(id => S.players[id]).filter(p => !p.teamId); if (ps.length) INBOX.add({ key: `vets-${S.season}-${V.week}`, cat: 'league', level: 'info', title: `Veterans on the market`, text: `${ps.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr} OVR)`).join(' and ')} ${ps.length > 1 ? 'were' : 'was'} just released and can sign with anyone.`, act: "UI.go('market','fa')", actLabel: 'Free agents' }); }
+    if (S.cc != null) INBOX.add({ key: 'cc-intro', cat: 'roster', level: 'info', title: 'Coaching credits', text: `You earn credits every game (more for wins, TDs and playoff wins). Spend them on any of your players: open his card and tap + next to a rating. You have ${S.cc} CC.`, act: "UI.go('roster')", actLabel: 'Roster' });
     const mine = (S.results || []).filter(r => (r.home === S.user || r.away === S.user) && r.season === S.season);
     for (const r of mine.slice(-3)) {
       const home = r.home === S.user, us = home ? r.hs : r.as, them = home ? r.as : r.hs, opp = S.teams[home ? r.away : r.home];
@@ -48,6 +51,7 @@ const INBOX = {
         when: `S${r.season} · ${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}`, read: true });   // you just saw this game, so it's filed as read
     }
   },
+  ccFor(r) { const g = (S.schedule[r.week - 1] || []).find(x => x.home === r.home && x.away === r.away); return g && r.season === S.season ? g.cc || 0 : 0; },
   // "Port Calder move to 2-0." — the record right after that game, not today's record
   gameText(r) {
     const t = S.teams[S.user], sw = seasonWeeks(), mineR = x => (x.home === S.user || x.away === S.user) && x.season === r.season;
@@ -57,7 +61,8 @@ const INBOX = {
     const rec = { w: 0, l: 0, t: 0 };
     for (const x of S.results || []) if (mineR(x) && x.week <= r.week && x.week <= sw) rec[res(x)]++;
     const str = `${rec.w}–${rec.l}${rec.t ? '–' + rec.t : ''}`;
-    return `${t.city} ${me === 'w' ? 'improve to' : me === 'l' ? 'fall to' : 'move to'} ${str}.`;
+    const cc = INBOX.ccFor(r);
+    return `${t.city} ${me === 'w' ? 'improve to' : me === 'l' ? 'fall to' : 'move to'} ${str}.${cc ? ` +${cc} coaching credits.` : ''}`;
   },
   // older saves stored the wrong record in game messages: rewrite them from the results
   fixGameTexts() {

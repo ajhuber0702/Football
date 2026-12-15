@@ -488,9 +488,16 @@ function detour(e, tx, ty, ignore) {
 function steerAround(e, tx, ty, mul, dt, ignore) { const [x, y] = detour(e, tx, ty, ignore); steer(e, x, y, mul, dt); }
 // the player you control cuts and stops faster than the AI, more so when reversing direction (and for agile players)
 function ctrlAccelTo(e, tvx, tvy, dt) {
-  const sp = Math.hypot(e.vx, e.vy), ts = Math.hypot(tvx, tvy); let k = 1.35;
-  if (sp > 1) { const cos = ts > 0.1 ? (e.vx * tvx + e.vy * tvy) / (sp * ts) : -1; k += 1.6 * (1 - cos) / 2 * (0.7 + 0.6 * liveRating(e, 'AGI') / 99); }
-  accelTo(e, tvx, tvy, dt * k);
+  // the player you control changes direction instantly (like a real cut), keeping most of his speed;
+  // sharper cuts cost more speed, less for agile players. Then he accelerates toward full speed.
+  const sp = Math.hypot(e.vx, e.vy), ts = Math.hypot(tvx, tvy);
+  if (ts > 0.5 && sp > 0.3 && !(e.jukeT > 0) && !(e.diveT > 0)) {
+    const cos = (e.vx * tvx + e.vy * tvy) / (sp * ts), agi = liveRating(e, 'AGI') / 99;
+    const keep = 1 - (1 - cos) / 2 * (0.55 - 0.3 * agi);          // straight: 100%, reverse: 45-75%
+    const ns = Math.min(sp * keep, ts);
+    e.vx = tvx / ts * ns; e.vy = tvy / ts * ns;
+  }
+  accelTo(e, tvx, tvy, dt * (ts > 0.5 ? 1.35 : 2.2));            // let go of the stick: quick stop
 }
 function accelTo(e, tvx, tvy, dt) {
   const a = entAccel(e) * dt; let ax = tvx - e.vx, ay = tvy - e.vy; const l = Math.hypot(ax, ay);
@@ -880,7 +887,7 @@ function throwTo(r) {
   tx += Math.cos(ang) * err; ty += Math.sin(ang) * err;
   const wd = WEATHER.wind(); if (wd.mph) { tx += wd.x * dist / 420; ty += wd.y * dist / 650; }   // the wind carries the ball
   AUDIO.throwBall();
-  G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist };
+  G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist, timing: G.def ? null : { press: null } };
   G.thrown = true; G.canPass = false; G.carrier = null; G.phase = 'air';
   const pk = (G.picks || []).filter(p => p.t > G.t - 1.6).pop();
   if (pk && chance(r.role === pk.man ? 0.8 : 0.45)) { const pr = ent(pk.r); throwFlag({ type: 'OPI', x: pr.x, y: pr.y, by: pr }); }
@@ -996,6 +1003,17 @@ function resolvePass() {
     pc = clamp(pc + adj / 100 - Math.max(0, B.dist - 15) * 0.012, 0.02, 0.98); pi = Math.max(0, pi - adj / 200);
   }
   if (nearD && nearD.p.traits.includes('Ballhawk')) pi += 0.08;
+  // your CATCH timing
+  let grade = null;
+  if (B.timing && recv) {
+    const d = B.timing.press == null ? null : B.timing.press - B.dur;     // seconds before arrival (negative)
+    grade = d == null ? 'none' : d >= -0.13 ? 'perfect' : d >= -0.3 ? 'good' : 'early';
+    if (grade === 'perfect') { pc = Math.min(0.99, pc + 0.18); pi *= 0.4; }
+    else if (grade === 'good') pc = Math.min(0.97, pc + 0.04);
+    else if (grade === 'early') pc *= 0.6;
+    else pc *= 0.35;
+    G.lastTiming = grade;
+  }
   if (recv && G.wxFx && G.wxFx.catch) pc = Math.max(0.02, pc - G.wxFx.catch);   // wet or frozen ball
   const pInc = Math.max(0, 1 - pc - pi), tot = pc + pi + pInc;
   const r = rnd() * tot;
@@ -1010,7 +1028,9 @@ function resolvePass() {
     G.carrier = recv; if (!G.def) G.ctrl = recv; G.phase = 'run'; recv.route = null;
     G.catchSpot = recv.y; G.passer = qb; recv.stumble = 0.12; recv.burst = 0.9;
     addStat(qb.p, 'comp', 1); addStat(recv.p, 'rec', 1);
-    AUDIO.catch(); floatText('CATCH', recv.x, recv.y + 1.5, '#F8FAFC');
+    AUDIO.catch(); floatText(grade === 'perfect' ? 'PERFECT CATCH!' : 'CATCH', recv.x, recv.y + 1.5, grade === 'perfect' ? '#FACC15' : '#F8FAFC');
+    if (grade === 'perfect') { recv.burst = 1.4; recv.stumble = 0; }
+    UI.gameActions();
     if (G.oppDc && G.oppDc.scheme === 'Man Press') recv.manPress = 5 * schemeMult(G.oppDc);
     return;
   }
@@ -1261,6 +1281,14 @@ function moveBreak(c, d) {
 function doJuke() {
   const sx = (INPUT.jx + INPUT.kx) || (G.carrier ? 0 : 1); return doMove('juke', sx < 0 ? -1 : 1);
 }
+function catchPress() {
+  const B = G.ball; if (!B || B.state !== 'air' || !B.timing || B.timing.press != null) return;
+  B.timing.press = B.t; const d = B.t - B.dur;
+  const g = d >= -0.13 ? 'PERFECT' : d >= -0.3 ? 'GOOD' : 'EARLY';
+  floatText(g, B.tx, B.ty + 2.4, g === 'PERFECT' ? '#22C55E' : g === 'GOOD' ? '#FACC15' : '#EF4444');
+  vibrate(g === 'PERFECT' ? 25 : 10); AUDIO.osc('triangle', g === 'PERFECT' ? 880 : g === 'GOOD' ? 660 : 300, 0.1, 0.18);
+  UI.gameActions();
+}
 function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* =====================================================================
@@ -1315,7 +1343,9 @@ function loop(ts) {
   requestAnimationFrame(loop);
   const now = ts / 1000; let frame = Math.min(0.25, now - (VIEW.last || now)); VIEW.last = now;
   if (G && !G.paused) {
-    VIEW.acc += frame;
+    const slow = G.ball && G.ball.state === 'air' && G.ball.timing && G.state === 'LIVE' ? 0.4 : 1;
+    VIEW.tscale = (VIEW.tscale || 1) + (slow - (VIEW.tscale || 1)) * 0.25;
+    VIEW.acc += frame * VIEW.tscale;
     while (VIEW.acc >= 1 / 60) { tick(1 / 60); VIEW.acc -= 1 / 60; }
   }
   if (G) render();
@@ -1434,6 +1464,15 @@ function render() {
     ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 7); ctx.fill();
     if (b.off) { ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.stroke(); }
     ctx.fillStyle = '#0F172A'; ctx.font = `900 ${rad * 1.2}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.off ? (b.x < 30 ? '◂' : b.x > W - 30 ? '▸' : '') + b.n : b.n, b.x, b.y + 1); ctx.globalAlpha = 1;
+  }
+  // catch timing ring: shrinks onto the landing spot; tap CATCH as it closes
+  if (G.ball && G.ball.state === 'air' && G.ball.timing && G.state === 'LIVE') {
+    const B = G.ball, left = B.dur - B.t, cx = sx(B.tx), cy = sy(B.ty), r0 = 1.1 * ppy, pr = B.timing.press;
+    const zone = left <= 0.13 ? '#22C55E' : left <= 0.3 ? '#FACC15' : '#F8FAFC';
+    ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.stroke();
+    if (pr == null) { ctx.strokeStyle = zone; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r0 + Math.max(0, left) * 7 * ppy, 0, 7); ctx.stroke(); }
+    else { const g = pr - B.dur >= -0.13 ? '#22C55E' : pr - B.dur >= -0.3 ? '#FACC15' : '#EF4444'; ctx.fillStyle = g; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.fill(); }
+    ctx.restore();
   }
   // ball
   if (G.ball && G.ball.state !== 'dead') {
@@ -1573,6 +1612,7 @@ function setupGameInput(cv) {
     const x = ev.clientX, y = ev.clientY;
     if (G.state === 'KICK_AIM') { kickTap(); return; }
     if (G.def && G.state === 'PRE_SNAP') { if (DEF.pickAt({ x: wx(x), y: wy(y) })) return; }
+    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { catchPress(); return; }
     if (G.state === 'LIVE' && !G.def) {
       // tap a receiver?
       const w = { x: wx(x), y: wy(y) };
@@ -1604,7 +1644,7 @@ function setupGameInput(cv) {
     if (!G || !VIEW.running) return;
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
-    if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.def) DEF.pad('stiff'); else doJuke(); }
+    if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def) DEF.pad('stiff'); else doJuke(); }
     const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) { if (G.def) DEF.pad(mk[0], mk[1]); else doMove(mk[0], mk[1]); }
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();

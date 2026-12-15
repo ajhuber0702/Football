@@ -275,6 +275,7 @@ function newLeague(userAbbr, seed, rename) {
     autoDepth(t);
   });
   for (let i = 0; i < CONFIG.INITIAL_FA; i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
+  addStarFAs(8, 72, 83);
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
   refreshCoachMarket(true);
   S.schedule = makeSchedule(Object.keys(S.teams));
@@ -304,6 +305,16 @@ function makeSchedule(abbrs) {
 function seasonWeeks() { return (S && S.weeks) || CONFIG.WEEKS; }
 function nTeams() { return Object.keys(S.teams).length; }
 function leagueDivs() { const seen = []; for (const t of Object.values(S.teams)) if (!seen.includes(t.div)) seen.push(t.div); return seen; }
+// real talent on the market: proven veterans looking for a new team
+function addStarFAs(n, lo, hi) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const pos = pick(POS.filter(x => x !== 'K' && x !== 'P').concat(['QB', 'WR', 'RB', 'CB', 'DL']));
+    const p = genPlayer(pos, ri(lo, hi), ri(26, 31));
+    p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; out.push(p);
+  }
+  return out.sort((a, b) => b.ovr - a.ovr);
+}
 function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }); if (S.news.length > 40) S.news.length = 40; }
 
 /* =====================================================================
@@ -680,6 +691,7 @@ function finishGame(g, hs, as, isPlayoff, userTDs) {
   ledger(away, CONFIG.AWAY_SHARE, `Away share at ${home.abbr}`);
   if (isPlayoff) { ledger(home, CONFIG.PLAYOFF_GAME, 'Playoff game'); ledger(away, CONFIG.PLAYOFF_GAME, 'Playoff game'); }
   const winner = hs > as ? home : as > hs ? away : null, loser = winner === home ? away : winner === away ? home : null;
+  if ((g.home === S.user || g.away === S.user) && typeof CC !== 'undefined') { const me = S.teams[S.user]; g.cc = CC.afterGame(winner === me, isPlayoff, userTDs != null ? userTDs : Math.floor((g.home === S.user ? hs : as) / 7)); }
   if (winner) ledger(winner, CONFIG.WIN_BONUS, 'Win bonus');
   for (const [t, pts, opp] of [[home, hs, as], [away, as, hs]]) {
     const tds = t.abbr === S.user && userTDs != null ? userTDs : Math.floor(pts / 7);
@@ -723,7 +735,7 @@ function advanceWeek(userResult) {
   weekEnd();
   if (typeof tradeTick === 'function' && S.phase === 'REGULAR') tradeTick();
   if (S.phase === 'REGULAR') {
-    if (S.week >= seasonWeeks()) startPlayoffs(); else S.week++;
+    if (S.week >= seasonWeeks()) startPlayoffs(); else { S.week++; if (S.week % 3 === 0) { const vets = addStarFAs(ri(1, 2), 70, 80); const t = pick(Object.values(S.teams).filter(x => x.abbr !== S.user)); addNews(`${t.city} released ${vets.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(' and ')} in a cap move. ${vets.length > 1 ? 'They\'re' : 'He\'s'} a free agent.`); S.vetDrop = { week: S.week, ids: vets.map(p => p.id), team: t.abbr }; } }
   } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
   S.lastPlayed = Date.now();
 }
@@ -1036,7 +1048,8 @@ function endDraft() {
   if (S.pickOwn) for (const k of Object.keys(S.pickOwn)) if (+k.split('-')[0] <= S.season) delete S.pickOwn[k];
   for (const p of Object.values(S.players)) if (p.prospect) { p.prospect = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
   S.phase = 'FA'; S.faDay = 1;
-  addNews('Free agency is open! 5 days to build your roster.');
+  const stars = addStarFAs(ri(9, 12), 75, 89);
+  addNews(`Free agency is open! 5 days to build your roster. Top names: ${stars.slice(0, 3).map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(', ')}.`);
 }
 // CPU free agency bidding for one day
 function cpuFreeAgencyDay() {
@@ -1099,6 +1112,7 @@ function advanceFADay() {
   if (typeof tradeTick === 'function') tradeTick();
 }
 function startPreseason() {
+  for (const p of Object.values(S.players)) p.upThis = 0;   // new season: upgrade limits reset
   S.phase = 'PRESEASON'; S.faDay = 0;
   for (const t of Object.values(S.teams)) if (t.abbr !== S.user) cpuManage(t, false);
   const fas = Object.values(S.players).filter(p => !p.teamId && !p.prospect).sort((a, b) => b.ovr - a.ovr);
