@@ -230,18 +230,17 @@ const DEF = {
     D.yds += r === 'td' ? 110 - d.los : (r === 'inc' || r === 'int' || r === 'fumble') ? 0 : gained;
     G.clock = Math.max(0, G.clock - Math.round(7 * G.halfLen / 180));   // the huddle and the play clock run between snaps
     if (r === 'td') {
-      G.score.opp += 6; pushBanner(`${G.opp.abbr} TOUCHDOWN`, '#DC2626'); AUDIO.crowdGroan(0.35);
+      G.score.opp += 6; AUDIO.crowdGroan(0.35);
       const xp = rnd() < 0.94; G.score.opp += xp ? 1 : 0;
       DEF.wait(0.9, () => { pushBanner(xp ? 'EXTRA POINT GOOD' : 'EXTRA POINT MISSED', xp ? '#475569' : '#16A34A', 0.9, true); DEF.wait(1.0, () => DEF.end('TD', 110, xp ? 1 : 0)); }); return;
     }
     if (r === 'int' || r === 'fumble') {
-      D.tos++; pushBanner(r === 'int' ? 'INTERCEPTION!' : 'FUMBLE RECOVERED!', '#16A34A'); AUDIO.crowdSwell(0.45, 1.6, 2.5); AUDIO.play('cheer', 0.6); confetti();
+      D.tos++; AUDIO.crowdSwell(0.45, 1.6, 2.5); AUDIO.play('cheer', 0.6); confetti();
       DEF.wait(1.5, () => DEF.end('TO', spot)); return;
     }
-    if (r === 'safety') { G.score.user += 2; pushBanner('SAFETY!', '#16A34A'); AUDIO.crowdSwell(0.4, 1.4); DEF.wait(1.5, () => DEF.end('SAFETY', spot)); return; }
-    if (r === 'inc') { pushBanner('INCOMPLETE', '#16A34A', 0.9); AUDIO.crowdSwell(0.18, 0.4); }
-    else if (r === 'sack') { D.sacks++; pushBanner('SACK!  ' + gained + ' YDS', '#16A34A', 0.9); AUDIO.crowdSwell(0.35, 0.8); }
-    else if (r === 'oob') pushBanner((gained >= 0 ? '+' : '') + gained + ' YDS · OUT OF BOUNDS', '#475569', 0.9);
+    if (r === 'safety') { G.score.user += 2; AUDIO.crowdSwell(0.4, 1.4); DEF.wait(1.5, () => DEF.end('SAFETY', spot)); return; }
+    if (r === 'inc') AUDIO.crowdSwell(0.18, 0.4);
+    else if (r === 'sack') { D.sacks++; AUDIO.crowdSwell(0.35, 0.8); }
     const newLos = r === 'inc' ? d.los : spot;
     let x = d.nextX != null ? d.nextX : d.ballX; d.ballX = clamp(x, LIVE.HASH_L, LIVE.HASH_R); d.nextX = null;
     if (newLos >= d.firstLine) {

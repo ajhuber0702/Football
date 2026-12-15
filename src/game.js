@@ -423,7 +423,7 @@ function snap() {
   if (G.state === 'KICK_AIM') return kickTap();
   if (G.state !== 'PRE_SNAP') return;
   for (const e of G.ents) if (e.tx != null) { e.x = e.tx; e.y = e.ty; }
-  AUDIO.snap(); vibrate(12); G.badge = null;
+  AUDIO.snap(); vibrate(12);
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
   G.diffSpeed = 1 + 0.08 * diff;
@@ -1119,31 +1119,18 @@ function endPlay(reason, spotY) {
   }
   if (c && c.x >= 0 && c.x <= LIVE.FIELD_W) d.nextX = c.x; else d.nextX = c ? clamp(c.x, 0, LIVE.FIELD_W) : d.ballX;
   G.lastGain = gained;
-  resultBadge(reason, gained, spotY);
+  resultBanner(reason, gained);
 }
-// Instant result chip at the ball the moment the whistle blows: +7 YDS, TOUCHDOWN, INCOMPLETE...
-function resultBadge(reason, gained, spotY) {
-  const mine = !G.def, good = mine ? '#16A34A' : '#DC2626', bad = mine ? '#DC2626' : '#16A34A', g = Math.round(gained);
-  const yd = g === 0 ? 'NO GAIN' : (g > 0 ? '+' : '\u2212') + Math.abs(g) + (Math.abs(g) === 1 ? ' YD' : ' YDS');
-  const T = { td: ['TOUCHDOWN', good], int: ['INTERCEPTED', bad], fumble: ['FUMBLE', bad], safety: ['SAFETY', bad], inc: ['INCOMPLETE', '#475569'],
-    sack: ['SACK ' + yd, bad], pen: ['FLAG', '#CA8A04'], tackle: [yd, g > 0 ? good : g < 0 ? bad : '#475569'], oob: [yd, g > 0 ? good : g < 0 ? bad : '#475569'] }[reason];
-  if (!T) { G.badge = null; return; }
-  const B = G.ball, c = G.carrier, x = reason === 'inc' && B ? B.x : c ? c.x : B ? B.x : 26.67;
-  G.badge = { text: T[0], color: T[1], x: clamp(x, 4, LIVE.FIELD_W - 4), y: reason === 'inc' && B ? B.y : spotY, t: 0, big: reason === 'td' };
-}
-function drawBadge(ctx, ppy) {
-  const b = G.badge; if (!b) return;
-  const k = Math.min(1, b.t / 0.25), sc = 0.4 + 0.6 * easeOutBack(k), a = b.t > 2.3 ? Math.max(0, 1 - (b.t - 2.3) / 0.3) : 1;
-  const size = Math.round(clamp((b.big ? 1.25 : 1.0) * ppy, 15, b.big ? 30 : 24));
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(sx(b.x), sy(b.y) - 2.2 * ppy - Math.min(b.t, 0.6) * 10); ctx.scale(sc, sc);
-  ctx.font = `400 ${size}px Anton, Impact, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(b.text).width + size * 1.1, h = size * 1.55;
-  ctx.fillStyle = 'rgba(15,23,42,0.35)'; roundRect(ctx, -w / 2 + 2, -h / 2 + 3, w, h, h / 2); ctx.fill();
-  ctx.fillStyle = b.color; roundRect(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = '#FFFFFF'; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-6, h / 2 - 1); ctx.lineTo(6, h / 2 - 1); ctx.lineTo(0, h / 2 + 7); ctx.closePath(); ctx.fillStyle = b.color; ctx.fill();
-  ctx.fillStyle = '#FFFFFF'; ctx.fillText(b.text, 0, 1);
-  ctx.restore();
+// The big result banner (TOUCHDOWN, +7 YDS, INCOMPLETE...) goes up the moment the whistle blows
+function resultBanner(reason, gained) {
+  const g = Math.round(gained), yds = (g >= 0 ? '+' : '') + g + ' YDS', D = !!G.def;
+  const T = D ? { td: [`${G.opp.abbr} TOUCHDOWN`, '#DC2626'], int: ['INTERCEPTION!', '#16A34A'], fumble: ['FUMBLE RECOVERED!', '#16A34A'], safety: ['SAFETY!', '#16A34A'],
+      inc: ['INCOMPLETE', '#16A34A'], sack: ['SACK!  ' + g + ' YDS', '#16A34A'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
+      tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#DC2626' : g < 0 ? '#16A34A' : '#475569'] }
+    : { td: ['TOUCHDOWN!', '#16A34A'], int: ['INTERCEPTED', '#DC2626'], fumble: ['FUMBLE LOST', '#DC2626'], safety: ['SAFETY', '#DC2626'],
+      inc: ['INCOMPLETE', '#475569'], sack: ['SACK  ' + g + ' YDS', '#DC2626'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
+      tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#16A34A' : g < 0 ? '#DC2626' : '#475569'] };
+  const t = T[reason]; if (t) pushBanner(t[0], t[1], 1.1);
 }
 function evalDeadBall() {
   if (G.def) return DEF.evalDead();
@@ -1153,13 +1140,11 @@ function evalDeadBall() {
   if (d.conv) { convResult(r); return; }
   if (G.play) { G.playLog = G.playLog || {}; const pl = G.playLog[G.play.name] = G.playLog[G.play.name] || { n: 0, yds: 0, to: 0 }; pl.n++; pl.to += (r === 'int' || r === 'fumble') ? 1 : 0; pl.yds += (r === 'td' ? Math.min(25, 110 - d.los) : r === 'int' || r === 'fumble' || r === 'inc' ? 0 : Math.min(25, G.lastGain || 0)); }
   if (G.play) { G.catStats = G.catStats || {}; const k = G.play.cat === 'OPTION' ? (G.play.type === 'pass' ? 'SHORT' : 'RUN') : G.play.cat; const cs = G.catStats[k] = G.catStats[k] || { n: 0, yds: 0 }; cs.n++; cs.yds += (r === 'td' ? 110 - d.los : r === 'int' || r === 'fumble' ? -10 : G.lastGain || 0); }
-  if (r === 'td') { G.score.user += 6; G.userTDs++; pushBanner('TOUCHDOWN!', '#16A34A'); AUDIO.td(); confetti(); G.state = 'SCORE'; G.stateT = 0; return; }
-  if (r === 'int' || r === 'fumble') { pushBanner(r === 'int' ? 'INTERCEPTED' : 'FUMBLE LOST', '#DC2626'); if (r === 'fumble') AUDIO.crowdGroan(0.3); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
-  if (r === 'safety') { G.score.opp += 2; pushBanner('SAFETY', '#DC2626'); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
+  if (r === 'td') { G.score.user += 6; G.userTDs++; AUDIO.td(); confetti(); G.state = 'SCORE'; G.stateT = 0; return; }
+  if (r === 'int' || r === 'fumble') { if (r === 'fumble') AUDIO.crowdGroan(0.3); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
+  if (r === 'safety') { G.score.opp += 2; G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
   const gained = G.lastGain;
-  if (r === 'inc') { pushBanner('INCOMPLETE', '#475569', 0.9); AUDIO.incomplete(); }
-  else if (r === 'sack') pushBanner('SACK  ' + gained + ' YDS', '#DC2626', 0.9);
-  else if (r === 'oob') pushBanner((gained >= 0 ? '+' : '') + gained + ' YDS · OUT OF BOUNDS', '#475569', 0.9);
+  if (r === 'inc') AUDIO.incomplete();
   const newLos = r === 'inc' ? d.los : spot;
   let x = d.nextX != null ? d.nextX : d.ballX; if (x < LIVE.HASH_L) x = LIVE.HASH_L; if (x > LIVE.HASH_R) x = LIVE.HASH_R; d.ballX = x; d.nextX = null;
   if (newLos >= d.firstLine) {
@@ -1453,7 +1438,6 @@ function tick(dt) {
   G.particles = G.particles.filter(p => p.life > 0);
   for (const b of G.banners) b.t += dt; G.banners = G.banners.filter(b => b.t < 0.28 + b.hold + 0.2);
   for (const f of G.flash) f.t += dt; G.flash = G.flash.filter(f => f.t < 1);
-  if (G.badge && (G.badge.t += dt) > 2.6) G.badge = null;
   if (G.shake > 0) G.shake -= dt;
   if (G.state === 'LIVE' || G.state === 'PRE_SNAP') UI.gameHudTick();
 }
@@ -1571,7 +1555,6 @@ function render() {
   ctx.globalAlpha = 1;
   for (const f of G.flash) { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = f.color; ctx.font = `900 italic ${Math.max(12, 0.9 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; const y = sy(f.y) - f.t * 30; ctx.strokeText(f.text, sx(f.x), y); ctx.fillText(f.text, sx(f.x), y); }
   ctx.globalAlpha = 1;
-  drawBadge(ctx, ppy);
   ctx.restore();
   drawWeather(ctx, W, H);
   drawJoystick(ctx);
