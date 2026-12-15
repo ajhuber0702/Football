@@ -389,7 +389,7 @@ function returnActions() {
   if (R.phase === 'run' && R.kind === 'KO' && G.carrier && G.carrier.y < 10 && !R.leftEz) h += `<button class="rcv act" onpointerdown="event.preventDefault();takeKnee()"><b>⤓</b><span>TAKE A KNEE</span><i>touchback · own 25</i></button>`;
   h += `<button class="rcv" onpointerdown="event.preventDefault();simReturn()"><b>»</b><span>SIM RETURN</span><i>skip it</i></button>`;
   UI.html('#actBar', h);
-  UI.hint(R.phase === 'run' ? 'Drag to steer. Follow your blockers and use JUKE to make a man miss.' : 'Drag to line up under the ball. Your blockers will set up a wall.');
+  UI.hint(R.phase === 'run' ? 'Drag to steer. Follow your blockers and swipe the MOVES pad to make a man miss.' : 'Drag to line up under the ball. Your blockers will set up a wall.');
 }
 function callFairCatch() { if (!G.ret || G.ret.phase === 'run') return; G.ret.fair = true; AUDIO.click(); returnActions(); }
 function takeKnee() { if (!G.ret || G.state !== 'RETURN') return; endReturn('knee', 35); }
@@ -452,12 +452,12 @@ function stepReturn(dt) {
   // movement
   const target = G.ball.state === 'held' ? ret : G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : G.ball;
   for (const e of G.ents) {
-    if (e.jukeT > 0) e.jukeT -= dt; if (e.stumble > 0) e.stumble -= dt;
+    if (e.jukeT > 0) e.jukeT -= dt; if (e.stumble > 0) e.stumble -= dt; moveTick(e, dt);
     const mul = e.stumble > 0 ? 0.6 : 1;
     if (e === ret) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
-      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1) * (G.retMods ? G.retMods.retSpd : 1);
-      if (manual) accelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 3 : 1));
+      const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.25 : 1) * moveSpd(e) * (G.retMods ? G.retMods.retSpd : 1);
+      if (manual) ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       else if (R.phase === 'run') { const [ax, ay] = returnAutoDir(e); accelTo(e, ax * spd, ay * spd, dt); }
       else steer(e, target.x, target.y - 0.3, mul, dt);
       continue;
@@ -527,6 +527,7 @@ function stepReturn(dt) {
     if (d.side !== 'D' || d.blkT > 0 || d.diveT > 0) { if (d.side === 'D') d.contact = 0; continue; }
     if (v2.dist(d, c) < LIVE.R * 2) d.contact = (d.contact || 0) + 1; else d.contact = 0;
     if (d.contact >= 2 && c.jukeT <= 0) {
+      if (moveBreak(c, d)) continue;
       c.broke = c.broke || {};
       if (!c.broke[d.role]) {
         c.broke[d.role] = true;

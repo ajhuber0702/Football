@@ -124,7 +124,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #gameUI>*{pointer-events:auto}
 #pauseBtn{position:absolute;top:calc(var(--sat) + 80px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-weight:900;color:#fff}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-#jukeBtn.spent{opacity:.45}#jukeBtn svg{position:absolute;inset:-6px;width:88px;height:88px;transform:rotate(-90deg);pointer-events:none}
+#jukeBtn.spent{opacity:.45}#jukeBtn{touch-action:none;width:92px;height:92px;font-size:12px;letter-spacing:.5px}#jukeBtn .mv-ar{position:absolute;font-size:9px;opacity:.55;line-height:1}.mv-u{top:7px;left:50%;transform:translateX(-50%)}.mv-d{bottom:7px;left:50%;transform:translateX(-50%)}.mv-l{left:8px;top:50%;transform:translateY(-50%)}.mv-r{right:8px;top:50%;transform:translateY(-50%)}#moveLbl{display:block;max-width:64px;margin:0 auto;line-height:1.05}#moveLbl.pop{animation:mvpop .5s}@keyframes mvpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}#jukeBtn svg{position:absolute;inset:-6px;width:104px;height:104px;transform:rotate(-90deg);pointer-events:none}
 #jukeCount{position:absolute;top:-4px;right:-4px;background:#0F172A;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;display:flex;align-items:center;justify-content:center}
 #snapBtn{touch-action:none;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);width:120px;height:56px;border-radius:28px;border:3px solid #fff;background:var(--team-primary);color:var(--on-primary);font:italic 900 22px system-ui;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{transform:translateX(-50%) scale(1.07)}}
@@ -231,7 +231,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
   .btn{min-height:46px}.btn.big{min-height:50px;font-size:16px}
   .prow,.lrow,.drow{padding:9px 2px;gap:8px}.ovr{min-width:36px;height:36px}.jn{display:none}
   .bw-1{font-size:50px}h1.banner-text{font-size:22px}
-  #jukeBtn{width:68px;height:68px;right:16px}#jukeBtn svg{width:80px;height:80px}
+  #jukeBtn{width:84px;height:84px;right:14px}#jukeBtn svg{width:96px;height:96px}
   .rcv{min-height:58px}.rcv span{font-size:11px}
 }
 /* short screens: keep the field visible behind the playbook */
@@ -296,7 +296,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
   <div id="hint" hidden></div>
   <div id="actBar"></div>
   <button id="snapBtn" hidden>SNAP</button>
-  <button id="jukeBtn" hidden>JUKE<span id="jukeCount">2</span><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36" fill="none" stroke="rgba(15,23,42,.65)" stroke-width="6" stroke-dasharray="226" stroke-dashoffset="226" id="jukeRing"/></svg></button>
+  <button id="jukeBtn" hidden><span class="mv-ar mv-u">▲</span><span class="mv-ar mv-d">▼</span><span class="mv-ar mv-l">◀</span><span class="mv-ar mv-r">▶</span><b id="moveLbl">MOVES</b><span id="jukeCount">2</span><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36" fill="none" stroke="rgba(15,23,42,.65)" stroke-width="6" stroke-dasharray="226" stroke-dashoffset="226" id="jukeRing"/></svg></button>
   <div id="pauseOverlay" hidden></div>
 </div>
 <div id="modal"></div>

@@ -484,6 +484,12 @@ function detour(e, tx, ty, ignore) {
   return [o.x + px * s * 2.0 + dx * 0.9, o.y + py * s * 2.0 + dy * 0.9];
 }
 function steerAround(e, tx, ty, mul, dt, ignore) { const [x, y] = detour(e, tx, ty, ignore); steer(e, x, y, mul, dt); }
+// the player you control cuts and stops faster than the AI, more so when reversing direction (and for agile players)
+function ctrlAccelTo(e, tvx, tvy, dt) {
+  const sp = Math.hypot(e.vx, e.vy), ts = Math.hypot(tvx, tvy); let k = 1.35;
+  if (sp > 1) { const cos = ts > 0.1 ? (e.vx * tvx + e.vy * tvy) / (sp * ts) : -1; k += 1.6 * (1 - cos) / 2 * (0.7 + 0.6 * liveRating(e, 'AGI') / 99); }
+  accelTo(e, tvx, tvy, dt * k);
+}
 function accelTo(e, tvx, tvy, dt) {
   const a = entAccel(e) * dt; let ax = tvx - e.vx, ay = tvy - e.vy; const l = Math.hypot(ax, ay);
   if (l > a) { ax = ax / l * a; ay = ay / l * a; }
@@ -552,17 +558,18 @@ function stepLive(dt) {
   for (const e of G.ents) {
     if (e.stumble > 0) e.stumble -= dt;
     if (e.jukeT > 0) e.jukeT -= dt;
+    moveTick(e, dt);
     if (e.burst > 0) e.burst -= dt;
     let mul = e.stumble > 0 ? 0.6 : 1;
     if (e === G.ctrl) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; let l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; l = 1; }
       const manual = l > 0.15;
-      let spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.6 : 1);
+      let spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.25 : 1) * moveSpd(e);
       if (e === G.carrier && G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2)) spd *= 0.92;
       if (!manual && isRunner(e)) { [jx, jy] = autoRunDir(e); }
       else if (!manual && e.role === 'QB') { const tg = qbScript(e); if (tg) { steer(e, tg[0], tg[1], mul, dt); continue; } [jx, jy] = autoRunDir(e); }
       if (e.jukeT > 0 && !manual) { jx = jx * 0.5 + e.fx * 0.5; jy = jy * 0.5 + e.fy * 0.5; const k = Math.hypot(jx, jy) || 1; jx /= k; jy /= k; }
-      accelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 3 : 1));
+      ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       continue;
     }
     if (e.side === 'O') offenseAI(e, dt, mul, qb, los);
@@ -1020,6 +1027,7 @@ function tackleCheck(c) {
     if (engaged && ((d.pos === 'DL' && d.blockLeft > 0) || (d.pos !== 'DL' && d.rblock > 0))) { d.contact = 0; continue; }
     if (v2.dist(d, c) < LIVE.R * 2) d.contact++; else d.contact = 0;
     if (d.contact >= 2 && c.jukeT <= 0) {
+      if (moveBreak(c, d)) return;
       c.broke = c.broke || {};
       if (!c.broke[d.role]) {
         c.broke[d.role] = true;
@@ -1191,14 +1199,57 @@ function finishLiveGame() {
   const result = { hs: userHome ? G.score.user : G.score.opp, as: userHome ? G.score.opp : G.score.user, userTDs: G.userTDs, stats: G.stats, user: G.score.user, opp: G.score.opp };
   setTimeout(() => G.opts.onEnd(result), 400);
 }
-function doJuke() {
-  if (G.state !== 'LIVE' && G.state !== 'RETURN') return;
+/* ---- ball-carrier moves (Madden right-stick style): tap = stiff arm, swipe left/right = juke,
+   up = truck, down = dead leg, half circle = spin. They share the per-play budget and cooldown. ---- */
+const MOVE_INFO = { juke: ['JUKE', 0.35], spin: ['SPIN', 0.5], truck: ['TRUCK', 0.6], stiff: ['STIFF ARM', 0.7], deadleg: ['DEAD LEG', 0.55] };
+function moveTick(e, dt) { if (e.move) { e.move.t += dt; if (e.move.t > e.move.dur) e.move = null; } }
+function moveSpd(e) {
+  const m = e.move; if (!m) return 1;
+  return m.type === 'spin' ? 0.85 : m.type === 'truck' ? 0.95 : m.type === 'stiff' ? 0.93 : m.type === 'deadleg' ? (m.t < 0.16 ? 0.4 : 1.3) : 1;
+}
+function doMove(type, dir) {
+  if (G.state !== 'LIVE' && G.state !== 'RETURN') return false;
   const c = G.carrier;
-  if (!c || c !== G.ctrl || G.jukeCd > 0 || G.jukesUsed >= G.jukesMax) return;
-  c.jukeT = 0.25 + 0.20 * liveRating(c, 'AGI') / 99;
-  G.jukeCd = 3.6 - 1.2 * liveRating(c, 'AGI') / 99 - (c.p.traits.includes('Escape Artist') ? 1.0 : 0);
+  if (!c || c !== G.ctrl || G.jukeCd > 0 || G.jukesUsed >= G.jukesMax) return false;
+  const agi = liveRating(c, 'AGI') / 99, sp = Math.hypot(c.vx, c.vy), fx = sp > 0.5 ? c.vx / sp : c.fx, fy = sp > 0.5 ? c.vy / sp : c.fy;
+  c.move = { type, t: 0, dur: MOVE_INFO[type][1], used: false };
+  if (type === 'juke') {   // hard sideways cut relative to the way he's running
+    dir = dir || 1; const px = fy * dir, py = -fx * dir, v = entSpeed(c);
+    c.vx = px * v * (0.8 + 0.3 * agi) + fx * v * 0.45; c.vy = py * v * (0.8 + 0.3 * agi) + fy * v * 0.45;
+    c.jukeT = 0.18 + 0.2 * agi;
+  }
+  if (type === 'juke' || type === 'deadleg') {   // defenders closing in can bite on it and stumble
+    for (const d of G.ents) {
+      if (d.side !== 'D' || d.stumble > 0) continue; const dist = v2.dist(d, c); if (dist > 3.5) continue;
+      const closing = ((c.x - d.x) * d.vx + (c.y - d.y) * d.vy) / (dist || 1);
+      if (closing > 2 && rnd() < clamp(0.35 + (liveRating(c, 'AGI') - liveRating(d, 'TAK')) / 90, 0.15, 0.7)) { d.stumble = 0.45; d.vx *= 0.3; d.vy *= 0.3; if (type === 'deadleg') floatText('BIT ON IT', d.x, d.y + 1.5, '#FACC15'); }
+    }
+  }
+  G.jukeCd = (type === 'juke' || type === 'deadleg' ? 2.8 : 3.4) - 1.1 * agi - (c.p.traits.includes('Escape Artist') ? 1.0 : 0);
   G.jukeCdMax = G.jukeCd; G.jukesUsed++;
-  vibrate(12); AUDIO.osc('triangle', 300, 0.12, 0.2, 600);
+  floatText(MOVE_INFO[type][0], c.x, c.y + 2.2, '#F8FAFC');
+  vibrate(type === 'truck' ? 25 : 12); AUDIO.osc('triangle', type === 'truck' ? 160 : 300, 0.12, 0.2, type === 'truck' ? 110 : 600);
+  return true;
+}
+// at contact: does an active spin / truck / stiff arm win? true = tackle beaten
+function moveBreak(c, d) {
+  const m = c.move; if (!m || m.used || !['spin', 'truck', 'stiff'].includes(m.type)) return false;
+  m.used = true;
+  const agi = liveRating(c, 'AGI'), str = liveRating(c, 'STR'), tak = liveRating(d, 'TAK'), hit = liveRating(d, 'HIT'), small = ['CB', 'S'].includes(d.pos) ? 10 : d.pos === 'DL' ? -12 : 0;
+  const ch = m.type === 'spin' ? 38 + 0.55 * (agi - 50) - 0.45 * (tak - 60)
+           : m.type === 'truck' ? 36 + 0.6 * (str - 50) - 0.4 * (hit - 60) + small
+           : 36 + 0.5 * (str - 50) - 0.4 * (tak - 60) + small * 0.5;
+  c.broke = c.broke || {}; c.broke[d.role] = true;
+  if (rnd() * 100 >= clamp(ch, 8, 80)) return false;
+  const dx = d.x - c.x, dy = d.y - c.y, l = Math.hypot(dx, dy) || 1, push = m.type === 'truck' ? 2.4 : 1.5;
+  d.x += dx / l * push; d.y += dy / l * push; d.vx = 0; d.vy = 0; d.contact = -25; d.stumble = m.type === 'truck' ? 1.3 : 0.6;
+  if (m.type === 'truck') { c.stumble = 0.15; shake(5); }
+  floatText(m.type === 'spin' ? 'SPUN OUT!' : m.type === 'truck' ? 'TRUCKED!' : 'STIFF ARM!', c.x, c.y + 1.5, '#FACC15');
+  AUDIO.pads(0, m.type === 'truck' ? 1.4 : 0.9); AUDIO.crowdSwell(0.24, 0.6);
+  return true;
+}
+function doJuke() {
+  const sx = (INPUT.jx + INPUT.kx) || (G.carrier ? 0 : 1); return doMove('juke', sx < 0 ? -1 : 1);
 }
 function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
@@ -1346,7 +1397,9 @@ function render() {
     if (e.jukeT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x - e.fx * r * 1.2 + i * 4 * e.fy, y + e.fy * r * 1.2 + i * 4 * e.fx); ctx.lineTo(x - e.fx * r * 2.6 + i * 4 * e.fy, y + e.fy * r * 2.6 + i * 4 * e.fx); ctx.stroke(); } }
     ctx.fillStyle = u.body; ctx.strokeStyle = darken(u.body === '#F8FAFC' ? '#94A3B8' : u.body, 0.35); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
-    const hx = x + e.fx * 0.3 * ppy, hy = y - e.fy * 0.3 * ppy;
+    let hfx = e.fx, hfy = e.fy; if (e.move && e.move.type === 'spin') { const an = e.move.t / e.move.dur * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an); hfx = e.fx * ca - e.fy * sa; hfy = e.fx * sa + e.fy * ca; }
+    if (e.move && (e.move.type === 'stiff' || e.move.type === 'truck') && e.move.t < e.move.dur) { ctx.strokeStyle = e.move.type === 'truck' ? '#F97316' : '#F8FAFC'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + e.fx * r * 1.9, y - e.fy * r * 1.9); ctx.stroke(); }
+    const hx = x + hfx * 0.3 * ppy, hy = y - hfy * 0.3 * ppy;
     ctx.fillStyle = u.helmet; ctx.beginPath(); ctx.arc(hx, hy, 0.55 * ppy, 0, 7); ctx.fill();
     ctx.strokeStyle = u.stripe; ctx.lineWidth = Math.max(1.5, 0.12 * ppy); ctx.beginPath(); ctx.moveTo(hx - e.fx * 0.5 * ppy, hy + e.fy * 0.5 * ppy); ctx.lineTo(hx + e.fx * 0.5 * ppy, hy - e.fy * 0.5 * ppy); ctx.stroke();
     ctx.fillStyle = u.num; ctx.font = `800 ${Math.max(9, 0.75 * ppy)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1432,8 +1485,8 @@ function drawField(ctx, W, H, ppy) {
 }
 function drawJoystick(ctx) {
   if (!INPUT.active) return;
-  ctx.globalAlpha = 0.35; ctx.fillStyle = '#F8FAFC'; ctx.beginPath(); ctx.arc(INPUT.ox, INPUT.oy, 60, 0, 7); ctx.fill();
-  ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(INPUT.ox + INPUT.jx * 60, INPUT.oy - INPUT.jy * 60, 26, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.35; ctx.fillStyle = '#F8FAFC'; ctx.beginPath(); ctx.arc(INPUT.ox, INPUT.oy, 52, 0, 7); ctx.fill();
+  ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(INPUT.ox + INPUT.jx * 45, INPUT.oy - INPUT.jy * 45, 26, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
 }
 function easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
 function bannerLayout(ctx, text, W, small) {
@@ -1528,8 +1581,8 @@ function setupGameInput(cv) {
   });
   cv.addEventListener('pointermove', ev => {
     if (!INPUT.active || ev.pointerId !== INPUT.id) return;
-    let dx = (ev.clientX - INPUT.ox) / 60, dy = -(ev.clientY - INPUT.oy) / 60; const l = Math.hypot(dx, dy);
-    if (l > 1) { dx /= l; dy /= l; }
+    let dx = (ev.clientX - INPUT.ox) / 45, dy = -(ev.clientY - INPUT.oy) / 45; const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; INPUT.ox = ev.clientX - dx * 45; INPUT.oy = ev.clientY + dy * 45; }   // drag the stick's center along
     if (l < 0.1) { dx = 0; dy = 0; }
     INPUT.jx = dx; INPUT.jy = dy;
   });
@@ -1540,6 +1593,7 @@ function setupGameInput(cv) {
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
     if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else doJuke(); }
+    const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) doMove(mk[0], mk[1]);
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE') { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();
   });

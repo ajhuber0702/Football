@@ -96,7 +96,7 @@ const UI = {
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Drag anywhere on the lower part of the screen to steer him yourself, and let go to hand control back.</li>
-      <li><b>JUKE</b> gives a burst of speed and a moment where you can't be tackled. Max 2 per play.</li>
+      <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 2 moves per play (3 with a top OC).</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
       <li>4 downs to gain 10 yards. Touchdowns are worth 7. When your drive ends, the opponent's drive is simulated against <b>your defense and your DC</b>.</li></ul></div>
       <div class="card"><h3>Running the franchise</h3><ul>
@@ -106,7 +106,7 @@ const UI = {
       <li>Hire an <b>OC and DC</b>. Their scheme changes your playbook and how the league plays.</li>
       <li>14-game season, top 4 make the playoffs, winner lifts the <b>Continental Cup</b>.</li>
       <li>If team funds fall below −$10M at season end, the owner fires you.</li></ul></div>
-      <div class="card"><h3>Keyboard (desktop)</h3><p class="muted">WASD/arrows move · Space snap/juke · 1–4 throw · P pause</p></div></div>`);
+      <div class="card"><h3>Keyboard (desktop)</h3><p class="muted">WASD/arrows move · Space snap/juke · Q/E juke · R truck · F spin · C dead leg · X stiff arm · 1–4 throw · P pause</p></div></div>`);
   },
   newFranchise() {
     UI._onTitle = false;
@@ -813,7 +813,7 @@ const UI = {
     let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {} if (!n || typeof n !== 'object') n = {};
     if ((n[kind] || 0) >= 4 || UI.tipsOff) return '';
     n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
-    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer, tap JUKE to dodge.' }[kind];
+    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer. Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
   },
   hint(t) { const h = $('#hint'); if (!h) return; if (t) { h.textContent = t; h.hidden = false; clearTimeout(UI._hintT); UI._hintT = setTimeout(() => h.hidden = true, 4200); } else if (t === '') { h.hidden = true; } },
   gameOppDrive(info) {
@@ -903,7 +903,35 @@ function boot() {
   sbtn.addEventListener('click', () => { if (performance.now() - sbAt < 700) return; AUDIO.init(); snap(); });
   const unlock = () => AUDIO.init(); document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!AUDIO.ctx) return; if (document.hidden) AUDIO.ctx.suspend(); else if (typeof VIEW !== 'undefined' && VIEW.running) AUDIO.ctx.resume(); });
-  $('#jukeBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); AUDIO.init(); doJuke(); });
+  // MOVES pad: tap = stiff arm, swipe left/right = juke, up = truck, down = dead leg, half circle = spin
+  (() => {
+    const pad = $('#jukeBtn'); let g = null;
+    const show = t => { const l = $('#moveLbl'); if (l) { l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); clearTimeout(show.t); show.t = setTimeout(() => { l.textContent = 'MOVES'; }, 900); } };
+    const fire = (type, dir) => { if (doMove(type, dir)) show(MOVE_INFO[type][0]); g.done = true; };
+    const classify = (final) => {
+      const P = g.pts, a = P[0], b = P[P.length - 1], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+      let turn = 0, len = 0;
+      for (let i = 2; i < P.length; i++) {
+        const ux = P[i - 1].x - P[i - 2].x, uy = P[i - 1].y - P[i - 2].y, vx = P[i].x - P[i - 1].x, vy = P[i].y - P[i - 1].y;
+        if (Math.hypot(ux, uy) < 2 || Math.hypot(vx, vy) < 2) continue;
+        turn += Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); len += Math.hypot(vx, vy);
+      }
+      if (Math.abs(turn) > 2.4 && len > 45) return fire('spin');                       // a half circle or more
+      if (!final) { if (dist < 34 || Math.abs(turn) > 0.9 || performance.now() - g.t0 < 60) return; }   // still drawing
+      else if (dist < 16) return fire('stiff');                                            // a tap
+      if (Math.abs(dx) > Math.abs(dy)) fire('juke', dx < 0 ? -1 : 1); else fire(dy < 0 ? 'truck' : 'deadleg');
+    };
+    pad.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); AUDIO.init(); try { pad.setPointerCapture(ev.pointerId); } catch (e) {}
+      g = { id: ev.pointerId, pts: [{ x: ev.clientX, y: ev.clientY }], t0: performance.now(), done: false };
+    });
+    pad.addEventListener('pointermove', ev => {
+      if (!g || g.done || ev.pointerId !== g.id) return;
+      g.pts.push({ x: ev.clientX, y: ev.clientY }); classify(false);
+    });
+    const end = ev => { if (!g || ev.pointerId !== g.id) return; if (!g.done) { g.pts.push({ x: ev.clientX, y: ev.clientY }); classify(true); } g = null; };
+    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  })();
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());
   for (const b of ['#snapBtn', '#jukeBtn', '#pauseBtn']) $(b).addEventListener('pointerdown', ev => { ev.currentTarget.classList.add('pressed'); vibrate(12); setTimeout(() => ev.currentTarget && ev.currentTarget.classList.remove('pressed'), 80); });
   window.addEventListener('resize', () => { gameResize(); checkOrientation(); });
