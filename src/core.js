@@ -499,6 +499,7 @@ function refreshDepth(t) {
   }
 }
 // Starting lineup: healthy players in depth order; fill gaps with best healthy leftover anywhere.
+function kickScore(p, pos) { return pos === 'P' ? p.ratings.KPW * 0.6 + p.ratings.KAC * 0.4 : p.ratings.KPW * 0.5 + p.ratings.KAC * 0.5; }
 function starters(t) {
   refreshDepth(t);
   const used = new Set(), out = {};
@@ -508,8 +509,12 @@ function starters(t) {
   }
   for (const pos of POS) {
     while (out[pos].length < CONFIG.STARTERS[pos]) {
-      const fill = teamPlayers(t).filter(p => !used.has(p.id) && p.injury <= 0).sort((a, b) => b.ovr - a.ovr)[0]
-        || teamPlayers(t).filter(p => !used.has(p.id)).sort((a, b) => b.ovr - a.ovr)[0];
+      const kickPos = pos === 'K' || pos === 'P', em = kickPos && t.emergency && S.players[t.emergency[pos]];
+      const score = kickPos ? (p => kickScore(p, pos)) : (p => p.ovr);   // no healthy kicker/punter: use whoever kicks best, not the best athlete
+      const free = p => !used.has(p.id) || (kickPos && !out[pos].includes(p));   // a starter elsewhere can still kick in an emergency
+      const fill = (em && em.teamId === t.abbr && free(em) && em.injury <= 0 ? em : null)
+        || teamPlayers(t).filter(p => free(p) && p.injury <= 0).sort((a, b) => score(b) - score(a))[0]
+        || teamPlayers(t).filter(p => !used.has(p.id)).sort((a, b) => score(b) - score(a))[0];
       if (!fill) break;
       out[pos].push(fill); used.add(fill.id);
     }

@@ -411,7 +411,7 @@ const UI = {
     return `<p class="muted small">Use the arrows to set your starters. Starters are above the line. Injured players are skipped on game day.</p>` + POS.map(pos => {
       const ids = t.depth[pos];
       return `<div class="card depth"><h4>${pos} <span class="muted small">${CONFIG.STARTERS[pos]} starter${CONFIG.STARTERS[pos] > 1 ? 's' : ''}</span></h4>${ids.map((id, i) => { const p = S.players[id]; return `${i === CONFIG.STARTERS[pos] ? '<div class="divider"></div>' : ''}<div class="drow"><span class="grow" onclick="UI.playerCard('${id}')"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚</span>' : ''}</span>${UI.ovrBadge(p.ovr)}<button class="iconbtn sm" ${i === 0 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},-1)">▲</button><button class="iconbtn sm" ${i === ids.length - 1 ? 'disabled' : ''} onclick="UI.moveDepth('${pos}',${i},1)">▼</button></div>`; }).join('')}</div>`;
-    }).join('') + UI.returnerCard(t) + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
+    }).join('') + UI.returnerCard(t) + UI.emergencyCard(t) + `<button class="btn ghost" onclick="UI.resetDepth()">Auto-sort by overall</button>`;
   },
   returnerCard(t) {
     const elig = teamPlayers(t).filter(p => RET_POS.includes(p.pos)).sort((a, b) => returnScore(b) - returnScore(a));
@@ -419,6 +419,13 @@ const UI = {
       return `<label class="kv"><span>${label}</span><select class="input" onchange="UI.setReturner('${kind}',this.value)"><option value="">Auto (fastest)${!cur && now ? ' · ' + esc(playerName(now, true)) : ''}</option>${elig.map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${p.pos} ${esc(playerName(p, true))} · SPD ${p.ratings.SPD} AGI ${p.ratings.AGI}${p.traits.includes('Return Man') ? ' · Return Man' : ''}${p.injury > 0 ? ' · injured' : ''}</option>`).join('')}</select></label>`; };
     return `<div class="card depth"><h4>Returners <span class="muted small">any RB, WR, CB or S</span></h4>${row('KR', 'Kick returner')}${row('PR', 'Punt returner')}<p class="muted small">Speed and agility matter most. If your pick is hurt, the fastest healthy player returns.</p></div>`;
   },
+  emergencyCard(t) {
+    const others = teamPlayers(t).filter(p => p.pos !== 'K' && p.pos !== 'P');
+    const row = pos => { const cur = t.emergency && t.emergency[pos], list = others.slice().sort((a, b) => kickScore(b, pos) - kickScore(a, pos)), best = list[0];
+      return `<label class="kv"><span>Emergency ${pos === 'K' ? 'kicker' : 'punter'}</span><select class="input" onchange="UI.setEmergency('${pos}',this.value)"><option value="">Auto (best leg)${best ? ' · ' + esc(playerName(best, true)) : ''}</option>${list.map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${p.pos} ${esc(playerName(p, true))} · PWR ${p.ratings.KPW} ACC ${p.ratings.KAC}</option>`).join('')}</select></label>`; };
+    return `<div class="card depth"><h4>Emergency kicker & punter <span class="muted small">any position</span></h4>${row('K')}${row('P')}<p class="muted small">Only used when you have no healthy ${'K'} or ${'P'}. Position players kick much worse than a real kicker, so keep one on the roster.</p></div>`;
+  },
+  setEmergency(pos, id) { const t = S.teams[S.user]; t.emergency = t.emergency || {}; t.emergency[pos] = id || null; UI.autosave(); UI.toast(`Emergency ${pos === 'K' ? 'kicker' : 'punter'} set.`); },
   setReturner(kind, id) { const t = S.teams[S.user]; t.returners = t.returners || {}; t.returners[kind] = id || null; UI.autosave(); UI.toast(kind === 'KR' ? 'Kick returner set.' : 'Punt returner set.'); },
   moveDepth(pos, i, d) { const t = S.teams[S.user], a = t.depth[pos]; [a[i], a[i + d]] = [a[i + d], a[i]]; t.userDepth = true; UI.render(); UI.autosave(); },
   resetDepth() { const t = S.teams[S.user]; t.userDepth = false; autoDepth(t); UI.render(); UI.autosave(); },
@@ -444,7 +451,7 @@ const UI = {
     const v = scoutView(p), mine = p.teamId === S.user, t = p.teamId ? S.teams[p.teamId] : null;
     const st = p.stats.season, cr = p.stats.career;
     const statLine = s => ST_POS.includes(p.pos) ? `Kick power ${p.ratings.KPW}, accuracy ${p.ratings.KAC}` : p.pos === 'QB' ? `${s.comp}/${s.att}, ${s.passYds} yds, ${s.passTD} TD, ${s.int} INT · ${s.rushYds} rush` : OFF_POS.includes(p.pos) ? `${s.rec} rec, ${s.recYds} yds, ${s.recTD} TD · ${s.rushYds} rush, ${s.rushTD} TD` : `${s.tkl} tkl, ${s.sacks} sacks, ${s.defInt} INT`;
-    const ratingRows = RAT.filter(k => v.ratings[k] || v.exact).sort((a, b) => (WEIGHTS[p.pos][b] || 0) - (WEIGHTS[p.pos][a] || 0)).map(k => {
+    const ratingRows = RAT.filter(k => (v.ratings[k] || v.exact) && (!(k === 'KPW' || k === 'KAC') || p.pos === 'K' || p.pos === 'P')).sort((a, b) => (WEIGHTS[p.pos][b] || 0) - (WEIGHTS[p.pos][a] || 0)).map(k => {
       const [lo, hi] = v.ratings[k]; const key = WEIGHTS[p.pos][k];
       return `<div class="rrow ${key ? 'key' : ''}"><span>${RAT_NAMES[k]}</span><span class="rbar">${lo === hi ? `<i style="left:0;width:${lo / 99 * 100}%"></i>` : `<i style="left:${lo / 99 * 100}%;width:${Math.max(1.5, (hi - lo) / 99 * 100)}%;opacity:.7"></i>`}</span><b class="num">${lo === hi ? lo : lo + '–' + hi}</b></div>`;
     }).join('');
