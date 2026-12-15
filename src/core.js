@@ -252,7 +252,7 @@ function newLeague(userAbbr, seed, rename) {
   S = { version: CONFIG.VERSION, rng: seed >>> 0, rngCalls: 0, nextId: 1, season: 1, week: 1, phase: 'PRESEASON', faDay: 0,
     cap: CONFIG.SALARY_CAP, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
     news: [], history: { champions: [], awards: [] }, draft: null, coachMarket: [], created: Date.now(), lastPlayed: Date.now() };
-  NAMESET = new Set();
+  NAMESET = new Set(); S.wxSeed = seed >>> 0;
   const targets = shuffle(TEAMS_DATA.map((_, i) => 68 + i * 10 / 7));
   TEAMS_DATA.forEach((d, i) => {
     const t = newTeam(d);
@@ -628,10 +628,11 @@ function simGame(g, isPlayoff) {
   home._r = teamRatings(home); away._r = teamRatings(away);
   home._r.offense += 1.5; home._r.defense += 1.0;                                 // small home edge
   let hs = 0, as = 0, short = [false, false];
+  const wm = typeof WEATHER !== 'undefined' ? WEATHER.simMods(WEATHER.forGame(g)) : undefined;
   let off = chance(0.5) ? 0 : 1;
   for (let d = 0; d < 12; d++) {
     const o = off === 0 ? home : away, de = off === 0 ? away : home;
-    const r = simDrive(o, de, short[off], true);
+    const r = simDrive(o, de, short[off], true, wm);
     if (off === 0) hs += r.pts; else as += r.pts;
     short[1 - off] = r.result === 'TO' && chance(0.6);
     short[off] = false;
@@ -639,7 +640,7 @@ function simGame(g, isPlayoff) {
   }
   let ot = 0;
   while (hs === as && (isPlayoff || ot < 1)) {
-    const a = simDrive(home, away, false, true), b = simDrive(away, home, false, true);
+    const a = simDrive(home, away, false, true, wm), b = simDrive(away, home, false, true, wm);
     hs += a.pts; as += b.pts; ot++;
     if (ot > 10) { hs += 3; break; }
   }

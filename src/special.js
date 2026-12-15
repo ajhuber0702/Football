@@ -156,14 +156,14 @@ function kickBallOff() {
   const k = G.kick, kicker = G.ents.find(e => e.role === 'K');
   AUDIO.kick(); shake(2);
   if (k.kind === 'PUNT') {
-    const gross = k.max * (0.45 + 0.55 * k.pow), ang = (k.acc * ST.PUNT_DEG + gsn() * k.leg.noise * (k.leg.corner && Math.abs(k.acc) > 0.5 ? 0.4 : 1)) * Math.PI / 180;
-    const fx = kicker.x, fy = kicker.y; let lx = fx + gross * Math.sin(ang), ly = fy + gross * Math.cos(ang), oob = null;
+    const wd = WEATHER.wind(), gross = k.max * (0.45 + 0.55 * k.pow) * (G.wxFx ? G.wxFx.kick : 1) * (1 + wd.y / 110), ang = (k.acc * ST.PUNT_DEG + gsn() * k.leg.noise * (k.leg.corner && Math.abs(k.acc) > 0.5 ? 0.4 : 1)) * Math.PI / 180;
+    const fx = kicker.x, fy = kicker.y; let lx = fx + gross * Math.sin(ang) + wd.x * 0.18, ly = fy + gross * Math.cos(ang), oob = null;
     if (lx < 0 || lx > LIVE.FIELD_W) { const edge = lx < 0 ? 0 : LIVE.FIELD_W, f = (edge - fx) / (lx - fx); oob = fy + (ly - fy) * f; }
     const hang = 3.2 + 1.4 * k.pow;      // real hang time (affects coverage)
     k.res = { gross, lx, ly, oob, hang };
     G.ball = { state: 'air', kick: true, fx, fy, tx: lx, ty: ly, x: fx, y: fy, t: 0, dur: 1.7 + 0.8 * k.pow, arc: 9 + 10 * k.pow, h: 0, spin: 0 };
   } else {
-    const carry = k.max * (0.45 + 0.55 * k.pow), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * k.leg.noise) * Math.PI / 180;
+    const wd = WEATHER.wind(), carry = k.max * (0.45 + 0.55 * k.pow) * (G.wxFx ? G.wxFx.kick : 1) * (1 + wd.y / 140), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * k.leg.noise + wd.x * 0.1) * Math.PI / 180;
     const L = Math.min(carry, k.D + 14), fx = k.bx, fy = k.spotY;
     const arc = carry * 0.2, kAt = Math.min(1, k.D / L), hAt = L >= k.D ? 4 * arc * kAt * (1 - kAt) : 0, xAt = fx + k.D * Math.tan(ang);
     const good = carry >= k.D && hAt >= ST.BAR_H && Math.abs(xAt - 26.67) < ST.GOAL_HALF;
@@ -270,7 +270,7 @@ function drawKickMeter(ctx, W, H) {
   ctx.fillStyle = '#F8FAFC'; ctx.font = '900 13px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const title = k.kind === 'PUNT' ? 'PUNT' : (G.drive.conv ? 'EXTRA POINT' : `${Math.round(k.D)}-YD FIELD GOAL`);
   ctx.fillText(title, px + 14, py + 16);
-  if (k.leg.p) { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.fillText(`${k.leg.p.pos} ${k.leg.p.lastName} · PWR ${k.leg.pw} · ACC ${k.leg.ac}`, px + 14, py + 28); }
+  if (k.leg.p) { ctx.font = '700 10px system-ui'; ctx.fillStyle = '#94A3B8'; const wd = WEATHER.wind(); ctx.fillText(`${k.leg.p.pos} ${k.leg.p.lastName} · PWR ${k.leg.pw} · ACC ${k.leg.ac}${wd.mph >= 6 ? ` · wind ${wd.mph} mph ${Math.abs(wd.x) > Math.abs(wd.y) ? (wd.x > 0 ? 'pushes right →' : '← pushes left') : (wd.y > 0 ? 'at your back' : 'in your face')}` : ''}`, px + 14, py + 28); }
   ctx.textAlign = 'right'; ctx.fillStyle = '#FACC15'; ctx.fillText(k.stage === 'power' ? 'TAP TO SET POWER' : k.kind === 'PUNT' ? 'TAP TO AIM · SIDELINES PIN THEM' : 'TAP IN THE GREEN', px + pw - 14, py + 16);
   const bx = px + 14, bw = pw - 28;
   // power bar

@@ -266,9 +266,11 @@ function startLiveGame(opts) {
     log: [], paused: false, firstReceiver: null,
   };
   G.oppR.defense += g.home === oppAbbr ? 1.0 : 0;
+  G.wx = WEATHER.forGame(g); G.wxFx = WEATHER.fx(G.wx);
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
+  if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') startReturn('KO', null, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);
@@ -307,9 +309,10 @@ function entSpeed(e) {
   if (e.burst > 0) s *= 1.07;
   if (e.side === 'O' && G.oc && G.oc.scheme === 'Air Raid' && e === G.carrier && G.play && G.play.cat === 'RUN') s *= 0.97;
   if (e.side === 'D' && G.diffSpeed) s *= G.diffSpeed;
+  if (G.wxFx) s *= G.wxFx.spd;
   return s;
 }
-function entAccel(e) { const b = LIVE.BASE[e.pos] || LIVE.BASE.WR; return b[1] * (0.75 + 0.40 * liveRating(e, 'ACC') / 99); }
+function entAccel(e) { const b = LIVE.BASE[e.pos] || LIVE.BASE.WR; return b[1] * (0.75 + 0.40 * liveRating(e, 'ACC') / 99) * (G.wxFx ? G.wxFx.acc : 1); }
 const SIDE = { WR1: -1, WR2: 1, WR3: 1 };
 function setupFormation(playName) {
   const d = G.drive, bx = d.ballX, los = d.los, ents = [];
@@ -841,8 +844,9 @@ function throwTo(r) {
   for (let i = 0; i < 4; i++) { const t = Math.hypot(tx - qb.x, ty - qb.y) / speed; [tx, ty] = predictPos(r, t); }
   ty = Math.min(ty, 119.2); tx = clamp(tx, 0.8, LIVE.FIELD_W - 0.8);
   const dist = Math.hypot(tx - qb.x, ty - qb.y);
-  const err = (0.35 + (1 - liveRating(qb, 'THA') / 99) * 4.0) * (dist / 25) * Math.sqrt(rnd()), ang = rnd() * Math.PI * 2;
+  const err = (0.35 + (1 - liveRating(qb, 'THA') / 99) * 4.0) * (dist / 25) * Math.sqrt(rnd()) * (G.wxFx ? G.wxFx.throwErr : 1), ang = rnd() * Math.PI * 2;
   tx += Math.cos(ang) * err; ty += Math.sin(ang) * err;
+  const wd = WEATHER.wind(); if (wd.mph) { tx += wd.x * dist / 420; ty += wd.y * dist / 650; }   // the wind carries the ball
   AUDIO.throwBall();
   G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist };
   G.thrown = true; G.canPass = false; G.carrier = null; G.phase = 'air';
@@ -960,6 +964,7 @@ function resolvePass() {
     pc = clamp(pc + adj / 100 - Math.max(0, B.dist - 15) * 0.012, 0.02, 0.98); pi = Math.max(0, pi - adj / 200);
   }
   if (nearD && nearD.p.traits.includes('Ballhawk')) pi += 0.08;
+  if (recv && G.wxFx && G.wxFx.catch) pc = Math.max(0.02, pc - G.wxFx.catch);   // wet or frozen ball
   const pInc = Math.max(0, 1 - pc - pi), tot = pc + pi + pInc;
   const r = rnd() * tot;
   const qb = ent('QB');
@@ -1010,7 +1015,7 @@ function tackleCheck(c) {
       const sack = c === qb && !G.thrown && c.y < G.drive.los && G.play.type === 'pass' && !G.qbRunner;
       if (sack) addStat(d.p, 'sacks', 1);
       shake(sack ? 8 : 4); dust(c.x, c.y); AUDIO.tackle(sack); vibrate(20);
-      const fum = clamp((liveRating(d, 'HIT') - liveRating(c, 'CAR')) / 8, 0, 6);
+      const fum = clamp((liveRating(d, 'HIT') - liveRating(c, 'CAR')) / 8, 0, 6) * (G.wxFx ? G.wxFx.fumble : 1);
       if (rnd() * 100 < fum && chance(0.6)) { floatText('FUMBLE!', c.x, c.y + 1.5, '#EF4444'); return endPlay('fumble', c.y); }
       // runners fall forward through contact (more for strong backs and QB sneaks)
       let fall = sack ? 0 : clamp(Math.max(0, c.vy) * 0.12 + (liveRating(c, 'STR') - 55) / 40, 0, 1.6);
@@ -1072,7 +1077,7 @@ function evalDeadBall() {
   if (G.clock <= 0) { endUserDrive('CLOCK', d.los); return; }
   toPlaySelect();
 }
-function fgInfo() { const d = G.drive, dist = Math.round(110 - d.los + 17); const p = dist > 62 ? 0 : clamp(0.99 - Math.max(0, dist - 25) * 0.014, 0.05, 0.99); return { dist, p }; }
+function fgInfo() { const d = G.drive, dist = Math.round(110 - d.los + 17); let p = dist > 62 ? 0 : clamp(0.99 - Math.max(0, dist - 25) * 0.014, 0.05, 0.99); if (p > 0 && G.wx) { const w = WEATHER.wind(); p = clamp(p - Math.abs(w.x) * 0.004 * dist / 30 + w.y * 0.002 - (G.wx.type === 'snow' ? 0.05 : G.wx.type === 'rain' ? 0.02 : 0), 0.03, 0.99); } return { dist, p }; }
 function specialTeams(kind) {
   if (G.state !== 'PLAY_SELECT') return;
   AUDIO.init(); AUDIO.click();
@@ -1119,7 +1124,7 @@ function runOppDrive(short) {
 function resolveOppDrive(call) {
   if (G.state !== 'DEF_CALL') return;
   const short = G.pendingShort;
-  const mods = defMods(call); if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false;
+  const mods = defMods(call); { const wm = WEATHER.simMods(G.wx); mods.td += wm.td; mods.fg += wm.fg; mods.to += wm.to; } if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false;
   const r = simDrive(G.opp, G.user, short, true, mods); G.lastOppResult = r.result;
   r.call = call;
   G.score.opp += r.pts;
@@ -1364,10 +1369,12 @@ function render() {
   for (const f of G.flash) { ctx.globalAlpha = 1 - f.t; ctx.fillStyle = f.color; ctx.font = `900 italic ${Math.max(12, 0.9 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; const y = sy(f.y) - f.t * 30; ctx.strokeText(f.text, sx(f.x), y); ctx.fillText(f.text, sx(f.x), y); }
   ctx.globalAlpha = 1;
   ctx.restore();
+  drawWeather(ctx, W, H);
   drawJoystick(ctx);
   drawKickMeter(ctx, W, H);
   drawBanners(ctx, W, H);
   drawHUD(ctx, W);
+  drawWeatherChip(ctx, W);
 }
 function drawField(ctx, W, H, ppy) {
   const y0 = Math.floor(wy(H)) - 1, y1 = Math.ceil(wy(0)) + 1;

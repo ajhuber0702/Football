@@ -102,6 +102,7 @@ const UI = {
       <div class="card"><h3>Running the franchise</h3><ul>
       <li><b>Salary cap</b> limits player salaries. <b>Team funds</b> (cash) pay coaches, signing bonuses, scouting trips and facilities.</li>
       <li><b>Scout</b> players with Scout Points to reveal their real ratings. Unscouted players only show ranges.</li>
+      <li><b>Weather</b> changes games a little. <b>Rain</b>: a slick ball, so more drops, fumbles and wild throws. <b>Snow</b>: slower players, worse footing, shorter kicks. <b>Wind</b>: pushes passes and kicks; the arrow under the scoreboard shows which way, and teams switch ends at halftime. Domes are always calm. Check forecasts on the League › Schedule board.</li>
       <li>Hire an <b>OC and DC</b>. Their scheme changes your playbook and how the league plays.</li>
       <li>14-game season, top 4 make the playoffs, winner lifts the <b>Continental Cup</b>.</li>
       <li>If team funds fall below −$10M at season end, the owner fires you.</li></ul></div>
@@ -218,6 +219,7 @@ const UI = {
       if (g && !g.played) {
         const opp = S.teams[g.home === S.user ? g.away : g.home], ur = teamRatings(t), or = teamRatings(opp);
         main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
+          <div class="ng-wx">${(w => `${WEATHER.ICON[w.type]} Forecast: ${WEATHER.text(w)}`)(WEATHER.forGame(g))}</div>
           <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vs">VS</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
           ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
           ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
@@ -579,10 +581,25 @@ const UI = {
       body = leagueDivs().map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(t.city)}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
         (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span><b>${g.played ? g.as + '–' + g.hs : ''}</b></div>`).join('')).join('')}</div>` : '');
     } else if (sub === 'schedule') {
-      body = `<div class="card">${S.schedule.map((wk, i) => { const g = wk.find(x => x.home === S.user || x.away === S.user); const opp = S.teams[g.home === S.user ? g.away : g.home];
-        const res = g.played ? (() => { const us = g.home === S.user ? g.hs : g.as, them = g.home === S.user ? g.as : g.hs; return `<b class="${us > them ? 'pos-t' : us < them ? 'neg' : ''}">${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}–${them}</b>`; })() : '';
-        return `<div class="lrow ${i + 1 === S.week && S.phase === 'REGULAR' ? 'me' : ''}"><span class="muted" style="width:44px">Wk ${i + 1}</span><span class="grow">${g.home === S.user ? 'vs' : '@'} ${logoSVG(opp, 20)} ${esc(opp.city)}</span>${res}</div>`; }).join('')}</div>
-        <div class="card"><h3>Last week's scores</h3>${(S.results.filter(r => r.season === S.season && r.week === (S.phase === 'REGULAR' ? S.week - 1 : seasonWeeks()))).map(r => `<div class="lrow"><span class="grow">${r.away} @ ${r.home}</span><b>${r.as}–${r.hs}</b></div>`).join('') || '<p class="muted">No games yet.</p>'}</div>`;
+      const mode = UI.schedMode || 'week', weeks = S.schedule.length;
+      const wkNow = S.phase === 'REGULAR' ? Math.min(S.week, weeks) : S.phase === 'PRESEASON' ? 1 : weeks;
+      const wk = clamp(UI.schedWeek || wkNow, 1, weeks);
+      const wxTag = g => { const w = WEATHER.forGame(g); return `<span class="wxtag" title="${esc(WEATHER.text(w))}">${WEATHER.short(w)}</span>`; };
+      const seg = `<div class="seg schedseg"><button class="chip ${mode === 'week' ? 'on' : ''}" onclick="UI.schedMode='week';UI.render()">League board</button><button class="chip ${mode === 'mine' ? 'on' : ''}" onclick="UI.schedMode='mine';UI.render()">My games</button></div>`;
+      if (mode === 'mine') {
+        body = seg + `<div class="card">${S.schedule.map((wkG, i) => { const g = wkG.find(x => x.home === S.user || x.away === S.user); if (!g) return `<div class="lrow"><span class="muted" style="width:44px">Wk ${i + 1}</span><span class="grow muted">Bye</span></div>`; const opp = S.teams[g.home === S.user ? g.away : g.home];
+          const res = g.played ? (() => { const us = g.home === S.user ? g.hs : g.as, them = g.home === S.user ? g.as : g.hs; return `<b class="${us > them ? 'pos-t' : us < them ? 'neg' : ''}">${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}–${them}</b>`; })() : wxTag(g);
+          return `<div class="lrow ${i + 1 === S.week && S.phase === 'REGULAR' ? 'me' : ''}"><span class="muted" style="width:44px">Wk ${i + 1}</span><span class="grow">${g.home === S.user ? 'vs' : '@'} ${logoSVG(opp, 20)} ${esc(opp.city)}</span>${res}</div>`; }).join('')}</div>`;
+      } else {
+        const games = S.schedule[wk - 1] || [];
+        const row = g => { const h = S.teams[g.home], a = S.teams[g.away], mine = g.home === S.user || g.away === S.user;
+          const right = g.played ? `<b class="num">${g.as}–${g.hs}</b>` : wxTag(g);
+          return `<div class="lrow board ${mine ? 'me' : ''}"><span class="bteam">${logoSVG(a, 22)}<b>${a.abbr}</b><span class="muted small">${a.rec.w}-${a.rec.l}</span></span><span class="muted small">@</span><span class="bteam">${logoSVG(h, 22)}<b>${h.abbr}</b><span class="muted small">${h.rec.w}-${h.rec.l}</span></span><span class="grow"></span>${right}</div>`; };
+        body = seg + `<div class="card"><div class="row gap weeknav"><button class="chip" ${wk <= 1 ? 'disabled' : ''} onclick="UI.schedWeek=${wk - 1};UI.render()">‹</button><h3 class="grow center">Week ${wk}${wk === wkNow && S.phase === 'REGULAR' ? ' · this week' : ''}</h3><button class="chip" ${wk >= weeks ? 'disabled' : ''} onclick="UI.schedWeek=${wk + 1};UI.render()">›</button></div>
+          ${games.slice().sort((x, y) => (y.home === S.user || y.away === S.user) - (x.home === S.user || x.away === S.user)).map(row).join('')}
+          <p class="small muted mt">Weather is a forecast until kickoff. Rain, snow and wind change the game a little: see How to Play.</p></div>` +
+          (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span>${g.played ? `<b>${g.as}–${g.hs}</b>` : wxTag(g)}</div>`).join('')).join('')}</div>` : '');
+      }
     } else if (sub === 'leaders') {
       const all = Object.values(S.players).filter(p => p.teamId);
       const cats = [['passYds', 'Passing yards'], ['passTD', 'Passing TDs'], ['rushYds', 'Rushing yards'], ['recYds', 'Receiving yards'], ['recTD', 'Receiving TDs'], ['tkl', 'Tackles'], ['sacks', 'Sacks'], ['defInt', 'Interceptions']];
