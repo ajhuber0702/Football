@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-15 22:41">
+<meta name="cgl-build" content="2026-12-15 23:13">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -3043,8 +3043,7 @@ function throwFlag(f) {
 function penaltyCall(f, reason, spotY) {
   if (f.type === 'OPI') return ['int', 'fumble', 'safety'].includes(reason) ? 'decline' : 'accept';
   if (reason === 'td') return 'decline';
-  if (['int', 'fumble', 'inc', 'sack', 'safety'].includes(reason)) return 'accept';
-  return spotY >= Math.min(f.y, 109) ? 'ask' : 'accept';
+  return 'ask';   // the flag is in your favor: you choose to take it or keep the play
 }
 function applyPenalty(f) {
   const d = G.drive, los0 = d.los;
@@ -3065,18 +3064,23 @@ function applyPenalty(f) {
   toPlaySelect();
 }
 function penaltyChoice() {
-  const P = G.penChoice, f = P.flag, d = G.drive, y = Math.max(d.los + 1, Math.min(f.y, 109));
+  const P = G.penChoice, f = P.flag, d = G.drive, y = Math.max(d.los + 1, Math.min(f.y, 109)), r = P.reason || 'tackle';
   G.state = 'PEN_CHOICE';
   const where = v => v <= 60 ? 'own ' + Math.round(v - 10) : 'opp ' + Math.round(110 - v);
+  const g = Math.round(P.spotY - d.los);
+  const keep = r === 'int' ? 'keep the interception' : r === 'fumble' ? 'keep the fumble' : r === 'inc' ? 'keep the incompletion'
+    : r === 'sack' ? `keep the ${Math.abs(g)}-yd sack` : r === 'safety' ? 'keep the safety' : g >= 0 ? `keep the ${g}-yd play` : `keep the ${Math.abs(g)}-yd loss`;
+  const take = d.conv ? 'replay the try' : `1st down at the ${where(y)}`;
+  const better = ['int', 'fumble', 'inc', 'sack', 'safety'].includes(r) || P.spotY < y;
   UI.html('#gOverlay', `<div class="oppcard center"><b class="banner-text big-t" style="color:#FACC15">FLAG · DEFENSIVE PASS INTERFERENCE</b>
     <div class="small">On ${esc(f.by.p.lastName)} (${f.by.pos}). Take the penalty, or keep the play?</div>
-    <div class="row gap mt" style="justify-content:center;flex-wrap:wrap"><button class="btn primary big" onclick="acceptPenalty(true)">Accept · 1st down at the ${where(y)}</button>
-    <button class="btn big" onclick="acceptPenalty(false)">Decline · keep the ${Math.round(P.spotY - d.los)}-yd play</button></div></div>`);
+    <div class="row gap mt" style="justify-content:center;flex-wrap:wrap"><button class="btn ${better ? 'primary ' : ''}big" onclick="acceptPenalty(true)">Accept · ${take}</button>
+    <button class="btn ${better ? '' : 'primary '}big" onclick="acceptPenalty(false)">Decline · ${keep}</button></div></div>`);
 }
 function acceptPenalty(yes) {
   if (G.state !== 'PEN_CHOICE') return; AUDIO.init(); AUDIO.click();
   const P = G.penChoice; G.penChoice = null; UI.html('#gOverlay', '');
-  if (yes) applyPenalty(P.flag); else { G.state = 'DEAD'; evalDeadBall(); }
+  if (yes) applyPenalty(P.flag); else { pushBanner('PENALTY DECLINED', '#EAB308', 0.8, true); G.state = 'DEAD'; evalDeadBall(); }
 }
 function handoff(r) {
   G.handed = true; G.carrier = r; if (!G.def) G.ctrl = r; G.ball.state = 'held'; G.ball.holder = r; G.phase = 'run'; G.canPass = false; r.route = null; r.blocker = false; r.burst = (G.play.run && (G.play.run.draw || G.play.type === 'jet')) ? 1.0 : 0.5;
@@ -3317,7 +3321,7 @@ function endPlay(reason, spotY) {
   if (G.flag) {
     const call = penaltyCall(G.flag, reason, spotY), f = G.flag; G.flag = null;
     if (call === 'accept') { G.penalty = f; reason = 'pen'; G.deadReason = 'pen'; spotY = d.los; G.deadSpot = d.los; }
-    else if (call === 'ask') G.penChoice = { flag: f, spotY };
+    else if (call === 'ask') G.penChoice = { flag: f, spotY, reason };
     else pushBanner('FLAG DECLINED', '#EAB308', 0.8, true);
   }
   const gained = (reason === 'inc' || reason === 'int' || reason === 'pen') ? 0 : Math.round((spotY - d.los) * 2) / 2;
