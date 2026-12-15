@@ -902,7 +902,7 @@ function throwTo(r) {
   tx += Math.cos(ang) * err; ty += Math.sin(ang) * err;
   const wd = WEATHER.wind(); if (wd.mph) { tx += wd.x * dist / 420; ty += wd.y * dist / 650; }   // the wind carries the ball
   AUDIO.throwBall();
-  G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist, timing: G.def ? null : { press: null } };
+  G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist, timing: G.def ? null : { press: null }, dtiming: G.def ? { press: null } : null };
   G.thrown = true; G.canPass = false; G.carrier = null; G.phase = 'air';
   const pk = (G.picks || []).filter(p => p.t > G.t - 1.6).pop();
   if (pk && chance(r.role === pk.man ? 0.8 : 0.45)) { const pr = ent(pk.r); throwFlag({ type: 'OPI', x: pr.x, y: pr.y, by: pr }); }
@@ -1029,7 +1029,18 @@ function resolvePass() {
     else pc *= 0.35;
     G.lastTiming = grade;
   }
-  if (recv && G.wxFx && G.wxFx.catch) pc = Math.max(0.02, pc - G.wxFx.catch);   // wet or frozen ball
+  // your SWAT timing on defense: a defender of yours near the ball can break it up (and now and then pick it)
+  let swat = null, swatBy = null;
+  if (B.dtiming && B.dtiming.press != null) {
+    const d = B.dtiming.press - B.dur, me = G.ctrl && G.ctrl.side === 'D' ? G.ctrl : null;
+    swatBy = me && Math.hypot(me.x - spot.x, me.y - spot.y) <= 3.0 ? me : (defs[0] && defs[0][1] <= 2.2 ? defs[0][0] : null);
+    swat = !swatBy ? 'far' : d >= -0.13 ? 'perfect' : d >= -0.3 ? 'good' : 'early';
+    const own = swatBy === me ? 1 : 0.75;                    // the man you're playing reaches it best
+    if (swat === 'perfect') { pc *= 1 - 0.6 * own; pi += 0.07 * own; }
+    else if (swat === 'good') { pc *= 1 - 0.3 * own; pi += 0.02 * own; }
+    else if (swat === 'early') pc = Math.min(0.98, pc * 1.05);   // bit too soon: he's beaten
+    G.lastSwat = swat;
+  }
   const pInc = Math.max(0, 1 - pc - pi), tot = pc + pi + pInc;
   const r = rnd() * tot;
   const qb = ent('QB');
@@ -1049,15 +1060,16 @@ function resolvePass() {
     if (G.oppDc && G.oppDc.scheme === 'Man Press') recv.manPress = 5 * schemeMult(G.oppDc);
     return;
   }
-  if (r < pc + pi && (nearD || defs[0])) {
-    const d = nearD || defs[0][0];
+  if (r < pc + pi && (swatBy || nearD || defs[0])) {
+    const d = (swat === 'perfect' || swat === 'good') && swatBy ? swatBy : nearD || defs[0][0];
     addStat(qb.p, 'int', 1); addStat(d.p, 'defInt', 1); G.stats.ints++;
     G.ball = { state: 'held', holder: d, x: d.x, y: d.y, h: 0 };
     AUDIO.pick(); floatText('PICKED!', d.x, d.y + 1.5, '#EF4444');
     return endPlay('int', d.y);
   }
   G.ball.state = 'dead';
-  floatText('INCOMPLETE', spot.x, spot.y + 1.5, '#CBD5E1');
+  if (recv && (swat === 'perfect' || swat === 'good')) { floatText('SWATTED!', spot.x, spot.y + 1.5, '#22C55E'); AUDIO.pads(0, 0.7); }
+  else floatText('INCOMPLETE', spot.x, spot.y + 1.5, '#CBD5E1');
   endPlay('inc', G.drive.los);
 }
 function tackleCheck(c) {
@@ -1317,6 +1329,16 @@ function catchPress() {
   vibrate(g === 'PERFECT' ? 25 : 10); AUDIO.osc('triangle', g === 'PERFECT' ? 880 : g === 'GOOD' ? 660 : 300, 0.1, 0.18);
   UI.gameActions();
 }
+// on defense: tap SWAT as the ring closes on the landing spot
+function swatPress() {
+  const B = G.ball; if (!B || B.state !== 'air' || !B.dtiming || B.dtiming.press != null) return false;
+  B.dtiming.press = B.t; const d = B.t - B.dur;
+  const g = d >= -0.13 ? 'PERFECT' : d >= -0.3 ? 'GOOD' : 'EARLY';
+  floatText(g, B.tx, B.ty + 2.4, g === 'PERFECT' ? '#22C55E' : g === 'GOOD' ? '#FACC15' : '#EF4444');
+  vibrate(g === 'PERFECT' ? 25 : 10); AUDIO.osc('triangle', g === 'PERFECT' ? 880 : g === 'GOOD' ? 660 : 300, 0.1, 0.18);
+  UI.gameActions();
+  return true;
+}
 function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* =====================================================================
@@ -1392,7 +1414,7 @@ function loop(ts) {
   requestAnimationFrame(loop);
   const now = ts / 1000; let frame = Math.min(0.25, now - (VIEW.last || now)); VIEW.last = now;
   if (G && !G.paused) {
-    const slow = G.ball && G.ball.state === 'air' && G.ball.timing && G.state === 'LIVE' ? 0.4 : 1;
+    const slow = G.ball && G.ball.state === 'air' && (G.ball.timing || G.ball.dtiming) && G.state === 'LIVE' ? 0.4 : 1;
     VIEW.tscale = (VIEW.tscale || 1) + (slow - (VIEW.tscale || 1)) * 0.25;
     if (!isFinite(VIEW.acc) || !isFinite(VIEW.tscale)) { VIEW.acc = 0; VIEW.tscale = 1; }
     VIEW.acc += frame * VIEW.tscale;
@@ -1534,12 +1556,13 @@ function render() {
     ctx.fillStyle = '#0F172A'; ctx.font = `900 ${rad * 1.2}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.off ? (b.x < 30 ? '◂' : b.x > W - 30 ? '▸' : '') + b.n : b.n, b.x, b.y + 1); ctx.globalAlpha = 1;
   }
   // catch timing ring: shrinks onto the landing spot; tap CATCH as it closes
-  if (G.ball && G.ball.state === 'air' && G.ball.timing && G.state === 'LIVE') {
-    const B = G.ball, left = B.dur - B.t, cx = sx(B.tx), cy = sy(B.ty), r0 = 1.1 * ppy, pr = B.timing.press;
+  if (G.ball && G.ball.state === 'air' && (G.ball.timing || G.ball.dtiming) && G.state === 'LIVE') {
+    const B = G.ball, left = B.dur - B.t, cx = sx(B.tx), cy = sy(B.ty), r0 = 1.1 * ppy, pr = (B.timing || B.dtiming).press;
     const zone = left <= 0.13 ? '#22C55E' : left <= 0.3 ? '#FACC15' : '#F8FAFC';
     ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.stroke();
     if (pr == null) { ctx.strokeStyle = zone; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r0 + Math.max(0, left) * 7 * ppy, 0, 7); ctx.stroke(); }
     else { const g = pr - B.dur >= -0.13 ? '#22C55E' : pr - B.dur >= -0.3 ? '#FACC15' : '#EF4444'; ctx.fillStyle = g; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.fill(); }
+    if (B.dtiming && pr == null) { ctx.globalAlpha = 1; ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; ctx.font = `900 ${Math.max(11, 0.7 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeText('SWAT', cx, cy - r0 - 6); ctx.fillText('SWAT', cx, cy - r0 - 6); }
     ctx.restore();
   }
   // ball
@@ -1681,6 +1704,7 @@ function setupGameInput(cv) {
     if (G.state === 'KICK_AIM') { kickTap(); return; }
     if (G.def && G.state === 'PRE_SNAP') { if (DEF.pickAt({ x: wx(x), y: wy(y) })) return; }
     if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { catchPress(); return; }
+    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null && !(UI.dpadOn === false && zone(x, y))) { swatPress(); return; }
     if (G.state === 'LIVE' && !G.def) {
       // tap a receiver?
       const w = { x: wx(x), y: wy(y) };
@@ -1715,7 +1739,7 @@ function setupGameInput(cv) {
     if (!G || !VIEW.running || typing(ev)) return;
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
-    if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def) DEF.pad('stiff'); else doJuke(); }
+    if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def && !swatPress()) DEF.pad('stiff'); else doJuke(); }
     const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) { if (G.def) DEF.pad(mk[0], mk[1]); else doMove(mk[0], mk[1]); }
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();

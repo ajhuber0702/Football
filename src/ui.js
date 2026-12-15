@@ -100,6 +100,7 @@ const UI = {
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Touch the move pad in the bottom-left corner (or just around it) toward any direction to steer him yourself: hold to keep going, tap for a quick step, slide to change direction; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
+      <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap <b>SWAT</b> (the TACKLE pad, or the field) as it closes to break the pass up, if one of your defenders is close. The man you're playing reaches it best; a perfect swat now and then turns into an interception. Too early and the receiver beats you.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
@@ -777,6 +778,7 @@ const UI = {
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
     if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { UI.html('#actBar', G.ball.timing.press == null ? '<button class="btn primary block catchbtn" onpointerdown="event.preventDefault();catchPress()">CATCH</button>' : ''); return; }
+    if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', G.ball.dtiming.press == null ? '<button class="btn primary block catchbtn swatbtn" onpointerdown="event.preventDefault();swatPress()">SWAT</button>' : ''); return; }
     if (!G || G.state !== 'LIVE' || G.def) { UI.html('#actBar', ''); return; }
     const p = G.play, qb = ent('QB');
     let h = '';

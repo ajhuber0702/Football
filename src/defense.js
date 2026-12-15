@@ -183,6 +183,7 @@ const DEF = {
     if (!G.def || G.state !== 'LIVE') return false;
     const e = G.ctrl; if (!e) return false;
     if (type === 'juke') return DEF.switchMan(dir);
+    if (G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) return swatPress();   // pass in the air: tap = SWAT
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
     let dx = e.fx, dy = e.fy;
@@ -191,7 +192,7 @@ const DEF = {
     vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
     return true;
   },
-  padLabel(type) { return type === 'juke' ? 'SWITCH' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  padLabel(type) { return type === 'juke' ? 'SWITCH' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
   switchMan(dir) {
     const ref = G.carrier || G.ball, cur = G.ctrl;
     const list = G.ents.filter(x => x.side === 'D' && x !== cur).sort((a, b) => v2.dist(a, ref) - v2.dist(b, ref));
