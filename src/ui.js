@@ -96,7 +96,7 @@ const UI = {
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Drag anywhere on the lower part of the screen to steer him yourself, and let go to hand control back.</li>
-      <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 2 moves per play (3 with a top OC).</li>
+      <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
       <li>4 downs to gain 10 yards. Touchdowns are worth 7. When your drive ends, the opponent's drive is simulated against <b>your defense and your DC</b>.</li></ul></div>
       <div class="card"><h3>Running the franchise</h3><ul>

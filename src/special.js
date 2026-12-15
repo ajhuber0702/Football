@@ -367,7 +367,7 @@ function startReturn(kind, landHint, note) {
   const kEnt = cov.find(e => e.role === 'K'); if (kEnt) kEnt.lane = 'kicker';
   G.ents = ents; G.ctrl = ret; G.carrier = null; G.ret = R;
   G.ball = { state: 'tee', x: kickX, y: kind === 'KO' ? kickY : kickY, h: 0 };
-  G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0; G.t = 0;
+  G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0; G.t = 0;
   G.state = 'RETURN'; G.stateT = 0; AUDIO.crowdStart();
   if (note) pushBanner(note, '#0F172A', 1.4, true);
   $('#snapBtn').hidden = true; $('#jukeBtn').hidden = false;

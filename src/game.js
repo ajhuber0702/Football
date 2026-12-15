@@ -446,7 +446,7 @@ function snap() {
   if (play.type === 'jet') { const w3 = ent('WR3'); w3.x = G.drive.ballX + 4; w3.y = G.drive.los - 2.2; w3.vx = -entSpeed(w3) * 0.9; }
   G.t = 0; G.thrown = false; G.handed = false; G.optionDone = false; G.qbRunner = false; G.optionPitchOpen = true;
   G.canPass = play.type === 'pass';
-  G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0;
+  G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
   G.catchSpot = null; G.phase = 'pre';
   G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
@@ -1225,8 +1225,8 @@ function doMove(type, dir) {
       if (closing > 2 && rnd() < clamp(0.35 + (liveRating(c, 'AGI') - liveRating(d, 'TAK')) / 90, 0.15, 0.7)) { d.stumble = 0.45; d.vx *= 0.3; d.vy *= 0.3; if (type === 'deadleg') floatText('BIT ON IT', d.x, d.y + 1.5, '#FACC15'); }
     }
   }
-  G.jukeCd = (type === 'juke' || type === 'deadleg' ? 2.8 : 3.4) - 1.1 * agi - (c.p.traits.includes('Escape Artist') ? 1.0 : 0);
-  G.jukeCdMax = G.jukeCd; G.jukesUsed++;
+  G.jukeCd = 0; G.jukeCdMax = 0;   // no cooldown: moves can be chained back to back
+  G.jukesUsed++;
   floatText(MOVE_INFO[type][0], c.x, c.y + 2.2, '#F8FAFC');
   vibrate(type === 'truck' ? 25 : 12); AUDIO.osc('triangle', type === 'truck' ? 160 : 300, 0.12, 0.2, type === 'truck' ? 110 : 600);
   return true;
