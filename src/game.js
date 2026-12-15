@@ -1204,6 +1204,7 @@ function runOppDrive(short) {
   G.pendingShort = short; saveLive('def'); G.state = 'DEF_CALL'; G.stateT = 0;
   G.defAdvice = dcAdvice();
   if (UI.autoDef && !G.h2h) { resolveOppDrive(G.defAdvice.call); return; }
+  if (!G.h2h) { DEF.start(); return; }        // playing defense is the default; "Sim drive" sits next to SNAP
   UI.gameDefCall(G.defAdvice);
 }
 function resolveOppDrive(call) {

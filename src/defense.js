@@ -130,9 +130,9 @@ const DEF = {
     UI.html('#actBar', `<div class="defbar">
       <div class="dftip">Pick a call, tap the defender you want to play (or tap him on the field), then SNAP.</div>
       <div class="dfrow">${Object.keys(DEF_CALLS).map(k => `<button class="chip ${k === D.call ? 'on' : ''}" onclick="DEF.setCall('${k}')">${k}${k === adv ? ' ★' : ''}</button>`).join('')}
-        <button class="chip ghost" onclick="DEF.simRest()">Sim drive</button></div>
+</div>
       <div class="dfrow plr">${DEF.ROLES.filter(r => ent(r)).map(r => `<button class="chip ${G.ctrl && G.ctrl.role === r ? 'on' : ''}" onclick="DEF.pick('${r}')">${me(r)}</button>`).join('')}</div>
-      <button class="btn primary block defsnap" onclick="snap()">SNAP</button></div>`);
+      <div class="dfgo"><button class="btn simdef" onclick="DEF.simRest()">⏩ Sim drive<span>${D.call} call</span></button><button class="btn primary defsnap" onclick="snap()">SNAP</button></div></div>`);
     UI.hint('');
   },
   setCall(k) { if (!G.def) return; AUDIO.click(); G.def.call = k; G.oppDc = DEF.dcFor(k); DEF.preSnapUI(); },
