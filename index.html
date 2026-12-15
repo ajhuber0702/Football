@@ -2450,6 +2450,8 @@ function snap() {
   G.canPass = play.type === 'pass';
   G.jukesMax = G.oc && G.oc.rating >= 80 ? 3 : 2; G.jukesUsed = 0; G.jukeCd = 0;
   G.catchSpot = null; G.phase = 'pre';
+  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
+  for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   if (play.type === 'qbrun' && play.run.sneak) { G.qbRunner = true; G.phase = 'run'; }
   G.stats.plays++; G.drive.plays++;
   G.state = 'LIVE'; G.stateT = 0;
@@ -2467,6 +2469,23 @@ function steer(e, tx, ty, speedMul = 1, dt) {
   if (d < 0.3) { dx = 0; dy = 0; } else { const arrive = Math.min(1, d / 1.5); dx = dx / d * max * arrive; dy = dy / d * max * arrive; }
   accelTo(e, dx, dy, dt);
 }
+// route around an opponent in your lane (linemen excluded) instead of running into him
+function detour(e, tx, ty, ignore) {
+  let dx = tx - e.x, dy = ty - e.y; const L = Math.hypot(dx, dy); if (L < 0.5) return [tx, ty];
+  dx /= L; dy /= L; const px = -dy, py = dx;
+  let best = null, ba = 1e9;
+  for (const o of G.ents) {
+    if (o === e || o === ignore || o.side === e.side || o.pos === 'OL' || o.pos === 'DL') continue;
+    const rx = o.x - e.x, ry = o.y - e.y, along = rx * dx + ry * dy;
+    if (along <= 0.2 || along > Math.min(L + 0.6, 3.2)) continue;
+    const lat = rx * px + ry * py; if (Math.abs(lat) > 1.6) continue;
+    if (along < ba) { ba = along; best = [o, lat]; }
+  }
+  if (!best) return [tx, ty];
+  const [o, lat] = best, s = lat > 0.15 ? -1 : lat < -0.15 ? 1 : (e.detourS || (e.detourS = e.x < 26.67 ? -1 : 1));
+  return [o.x + px * s * 2.0 + dx * 0.9, o.y + py * s * 2.0 + dy * 0.9];
+}
+function steerAround(e, tx, ty, mul, dt, ignore) { const [x, y] = detour(e, tx, ty, ignore); steer(e, x, y, mul, dt); }
 function accelTo(e, tvx, tvy, dt) {
   const a = entAccel(e) * dt; let ax = tvx - e.vx, ay = tvy - e.vy; const l = Math.hypot(ax, ay);
   if (l > a) { ax = ax / l * a; ay = ay / l * a; }
@@ -2530,6 +2549,7 @@ function stepLive(dt) {
   // QB crossing LOS ends passing
   if (G.carrier === qb && G.ball.state === 'held' && qb.y > los + 0.5 && !G.thrown) { if (G.canPass) { G.canPass = false; UI.gameActions(); } G.phase = 'run'; }
   if (play.type === 'pitchOption' && !G.handed && qb.y > los + 1.5 && G.optionPitchOpen) { G.optionPitchOpen = false; ent('RB').blocker = true; G.qbRunner = true; UI.gameActions(); }
+  if (play.type === 'pass') coverageTick(dt, los);
   // --- movement
   for (const e of G.ents) {
     if (e.stumble > 0) e.stumble -= dt;
@@ -2639,7 +2659,7 @@ function offenseAI(e, dt, mul, qb, los) {
   if (G.ball.state === 'air' && !G.ball.pitch && G.ball.target === e) { steer(e, G.ball.tx, G.ball.ty, mul * 1.1, dt); return; }
   if (e.route) {
     if (e.wi < e.route.length) {
-      const w = e.route[e.wi]; steer(e, w.x, w.y, mul * 1.2, dt);
+      const w = e.route[e.wi]; steerAround(e, w.x, w.y, mul * 1.2, dt, null);
       if (Math.hypot(w.x - e.x, w.y - e.y) < 0.6) e.wi++;
     } else {
       const n = e.route.length, a = n > 1 ? e.route[n - 2] : { x: e.x, y: e.y - 1 }, b = e.route[n - 1];
@@ -2649,7 +2669,7 @@ function offenseAI(e, dt, mul, qb, los) {
       if (gy > BACK_LINE) gy = BACK_LINE;                                // at the end line: drift along it, then sit
       gx = clamp(gx, 1, LIVE.FIELD_W - 1);
       if (Math.hypot(gx - e.x, gy - e.y) < 1.2) { steer(e, e.x, Math.min(e.y, BACK_LINE), mul * 0.6, dt); return; }
-      steer(e, gx, gy, mul, dt);
+      steerAround(e, gx, gy, mul, dt, null);
     }
     return;
   }
@@ -2696,16 +2716,20 @@ function defenseAI(e, dt, mul, qb, los) {
   const cover2 = G.oppDc && G.oppDc.scheme === 'Cover 2';
   const bend = G.oppDc && G.oppDc.scheme === "Bend Don't Break";
   if (role === 'CB1' || role === 'CB2') {
-    const wr = ent(role === 'CB1' ? 'WR1' : 'WR2');
+    const wr = ent((G.cov && G.cov[role]) || (role === 'CB1' ? 'WR1' : 'WR2'));
     if (wr.blocker) { steer(e, wr.x, wr.y + 3, mul, dt); return; }
     const cush = cbCushion();
     const jam = G.oppDc && G.oppDc.scheme === 'Man Press' && G.t < 0.2 + G.react;
     if (jam && v2.dist(wr, e) < 2.5) wr.stumble = Math.max(wr.stumble, 0.05);
-    steer(e, wr.x + wr.vx * 0.35, wr.y + cush + wr.vy * 0.25, mul * 1.03, dt); return;
+    if (!e.turned && v2.dist(wr, e) < 2.7 && wr.vy > 4.5 && G.t > G.react + 0.2) e.turned = true;   // he's closed the cushion going deep: flip the hips and run
+    if (e.turned && wr.vy < 0.5) { e.turned = false; e.recover = 0.35; }                          // he stopped or came back: the corner is a step late
+    if (e.recover > 0) { e.recover -= dt; steer(e, e.x, e.y + 0.6, mul * 0.5, dt); return; }
+    if (e.turned) { const inside = wr.x < 26.67 ? 1 : -1; const ty = wr.y < e.y - 0.3 ? e.y + 2 : wr.y - 0.5 + wr.vy * 0.12; steerAround(e, wr.x + inside * 1.4 + wr.vx * 0.2, ty, mul * 1.03, dt, wr); return; }
+    steerAround(e, wr.x + wr.vx * 0.35, wr.y + cush + wr.vy * 0.25, mul * 1.03, dt, wr); return;
   }
   if (role === 'S1') {
     const threat = G.ents.filter(o => o.side === 'O' && o.route && (o.role === 'WR3' || o.role === 'RB') && o.route[o.route.length - 1].y > los + 10).sort((a, b) => b.route[b.route.length - 1].y - a.route[a.route.length - 1].y)[0];
-    if (threat && !cover2) { steer(e, threat.x * 0.75 + 26.67 * 0.25 + threat.vx * 0.3, Math.max(threat.y + 5, los + 11), mul * 1.05, dt); return; }
+    if (threat && !cover2) { steerAround(e, threat.x * 0.75 + 26.67 * 0.25 + threat.vx * 0.3, Math.max(threat.y + 5, los + 11), mul * 1.05, dt, threat); return; }
     const deep = G.ents.filter(o => o.side === 'O' && o.route).sort((a, b) => b.y - a.y)[0];
     let tx = 26.67, ty = los + 14;
     if (cover2) tx = deep && deep.x < 26.67 ? 14 : 39;
@@ -2718,16 +2742,98 @@ function defenseAI(e, dt, mul, qb, los) {
     steer(e, 39, ty, mul, dt); return;
   }
   if (role === 'LB2') {
-    const wr3 = ent('WR3'); if (wr3.route && wr3.y < los + 12 && (v2.dist(wr3, e) < 10 || wr3.y > los + 3)) { steer(e, wr3.x + wr3.vx * 0.3, wr3.y + 1.5, mul, dt); return; }
+    const wr3 = ent((G.cov && G.cov.LB2) || 'WR3'); if (wr3.route && wr3.y < los + 12 && (v2.dist(wr3, e) < 10 || wr3.y > los + 3)) { steerAround(e, wr3.x + wr3.vx * 0.3, wr3.y + 1.5, mul, dt, wr3); return; }
   }
   const inZone = G.ents.filter(o => o.side === 'O' && o.route && o.y > los && v2.dist(o, e) < 6).sort((a, b) => v2.dist(a, e) - v2.dist(b, e))[0];
-  if (inZone) { steer(e, inZone.x + inZone.vx * 0.3, inZone.y + 1 + inZone.vy * 0.3, mul, dt); return; }
+  if (inZone) { steerAround(e, inZone.x + inZone.vx * 0.3, inZone.y + 1 + inZone.vy * 0.3, mul, dt, inZone); return; }
   const fooled = play.run && (play.run.draw || play.run.qbdraw) && G.phase === 'pre';
   const depth = los + (fooled ? 10 : 7) + (bend ? 2 * schemeMult(G.oppDc) : 0);
   const homeX = role === 'LB1' ? G.drive.ballX - 5 : G.drive.ballX + 5;
   const rb = ent('RB');
-  if (rb.route && rb.y > los - 2 && v2.dist(rb, e) < 7) { steer(e, rb.x, rb.y + 1.5, mul, dt); return; }
+  if (rb.route && rb.y > los - 2 && v2.dist(rb, e) < 7) { steerAround(e, rb.x, rb.y + 1.5, mul, dt, rb); return; }
   steer(e, homeX * 0.5 + qb.x * 0.5, depth, mul, dt);
+}
+// man defenders swap receivers when routes cross (a "switch"), picks and interference get noticed
+function coverageTick(dt, los) {
+  const Bl = G.ball;
+  if (G.phase === 'pre' && G.cov && G.t - G.swapT > 0.8) {
+    const men = ['CB1', 'CB2', 'LB2'].map(ent).filter(d => d && !G.blitzers.has(d.role));
+    for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
+      const a = men[i], b = men[j], ma = ent(G.cov[a.role]), mb = ent(G.cov[b.role]);
+      if (!ma || !mb || ma.blocker || mb.blocker || ma.y < los + 1 || mb.y < los + 1) continue;
+      if (v2.dist(a, mb) + v2.dist(b, ma) < v2.dist(a, ma) + v2.dist(b, mb) - 4) { G.cov[a.role] = mb.role; G.cov[b.role] = ma.role; a.turned = b.turned = false; G.swapT = G.t; }
+    }
+  }
+  // offensive pass interference: a route runner walls off a defender who is covering someone else
+  if (G.phase === 'pre' && !G.thrown && G.cov) {
+    for (const r of G.ents) {
+      if (r.side !== 'O' || !r.route || r.blocker || r.y <= los + 1) continue;
+      for (const d of G.ents) {
+        const man = d.side === 'D' && G.cov[d.role]; if (!man || man === r.role) continue;
+        if (v2.dist(r, d) > LIVE.R * 2.05) continue;
+        if (r.vx * (d.x - r.x) + r.vy * (d.y - r.y) <= 0) continue;   // the receiver is moving into him
+        const k = r.role + d.role; G.pickT[k] = (G.pickT[k] || 0) + dt;
+        if (G.pickT[k] > 0.18 && !G.picks.some(p => p.k === k)) G.picks.push({ k, t: G.t, r: r.role, d: d.role, man });
+      }
+    }
+  }
+  // defensive pass interference: going through the receiver before the ball gets there
+  if (Bl.state === 'air' && !Bl.pitch && Bl.target && !G.flag) {
+    const T = Bl.target, left = Bl.dur - Bl.t;
+    for (const d of G.ents) {
+      if (d.side !== 'D' || d.pos === 'DL' || d.dpiRolled) continue;
+      if (v2.dist(d, T) < LIVE.R * 2) d.dpiT += dt;
+      if (d.dpiT > 0.22 && left > 0.12) {
+        d.dpiRolled = true;
+        const playingBall = Math.hypot(d.x - Bl.tx, d.y - Bl.ty) < Math.hypot(T.x - Bl.tx, T.y - Bl.ty) - 0.4;
+        if (!playingBall && chance(clamp(0.32 + (60 - liveRating(d, 'COV')) / 200, 0.12, 0.45))) throwFlag({ type: 'DPI', x: T.x, y: T.y, by: d });
+      }
+    }
+  }
+}
+function throwFlag(f) {
+  if (G.flag) return; G.flag = f;
+  pushBanner('FLAG ON THE PLAY', '#EAB308', 0.8, true);
+  floatText('FLAG', f.x != null ? f.x : G.ball.x, (f.y != null ? f.y : G.ball.y) + 1.5, '#FACC15');
+}
+// who accepts what: the defense takes OPI unless the play already gave them the ball; you get DPI unless you scored
+function penaltyCall(f, reason, spotY) {
+  if (f.type === 'OPI') return ['int', 'fumble', 'safety'].includes(reason) ? 'decline' : 'accept';
+  if (reason === 'td') return 'decline';
+  if (['int', 'fumble', 'inc', 'sack', 'safety'].includes(reason)) return 'accept';
+  return spotY >= Math.min(f.y, 109) ? 'ask' : 'accept';
+}
+function applyPenalty(f) {
+  const d = G.drive, los0 = d.los;
+  G.state = 'BETWEEN'; G.penalty = null; G.penChoice = null; UI.html('#gOverlay', '');
+  if (f.type === 'OPI') {
+    const yds = d.conv ? 10 : (d.los - 10 < 20 ? Math.round((d.los - 10) / 2 * 2) / 2 : 10);
+    d.los = Math.max(d.conv ? 85 : 11, d.los - yds);
+    if (!d.conv && d.firstLine < 110) d.firstLine = Math.max(d.firstLine, d.los + 1);
+    pushBanner(`OFFENSIVE PASS INTERFERENCE · ${yds} YDS · REPEAT ${d.conv ? 'THE TRY' : ordinal(Math.min(d.down, 4)).toUpperCase() + ' DOWN'}`, '#EAB308', 1.6);
+    if (G.clock <= 0 && !d.conv) { endUserDrive('CLOCK', d.los); return; }
+  } else {
+    const y = Math.max(d.los + 1, Math.min(f.y, 109));
+    d.los = Math.round(y * 2) / 2; d.ballX = clamp(f.x, LIVE.HASH_L, LIVE.HASH_R);
+    if (!d.conv) { d.down = 1; d.firstLine = Math.min(d.los + 10, 110); }
+    pushBanner(`DEFENSIVE PASS INTERFERENCE · ${Math.round(d.los - los0)} YDS · ${d.conv ? 'REPLAY THE TRY' : 'FIRST DOWN'}`, '#EAB308', 1.6);
+  }
+  AUDIO.whistle();
+  toPlaySelect();
+}
+function penaltyChoice() {
+  const P = G.penChoice, f = P.flag, d = G.drive, y = Math.max(d.los + 1, Math.min(f.y, 109));
+  G.state = 'PEN_CHOICE';
+  const where = v => v <= 60 ? 'own ' + Math.round(v - 10) : 'opp ' + Math.round(110 - v);
+  UI.html('#gOverlay', `<div class="oppcard center"><b class="banner-text big-t" style="color:#FACC15">FLAG · DEFENSIVE PASS INTERFERENCE</b>
+    <div class="small">On ${esc(f.by.p.lastName)} (${f.by.pos}). Take the penalty, or keep the play?</div>
+    <div class="row gap mt" style="justify-content:center;flex-wrap:wrap"><button class="btn primary big" onclick="acceptPenalty(true)">Accept · 1st down at the ${where(y)}</button>
+    <button class="btn big" onclick="acceptPenalty(false)">Decline · keep the ${Math.round(P.spotY - d.los)}-yd play</button></div></div>`);
+}
+function acceptPenalty(yes) {
+  if (G.state !== 'PEN_CHOICE') return; AUDIO.init(); AUDIO.click();
+  const P = G.penChoice; G.penChoice = null; UI.html('#gOverlay', '');
+  if (yes) applyPenalty(P.flag); else { G.state = 'DEAD'; evalDeadBall(); }
 }
 function handoff(r) {
   G.handed = true; G.carrier = r; G.ctrl = r; G.ball.state = 'held'; G.ball.holder = r; G.phase = 'run'; G.canPass = false; r.route = null; r.blocker = false; r.burst = (G.play.run && (G.play.run.draw || G.play.type === 'jet')) ? 1.0 : 0.5;
@@ -2765,6 +2871,8 @@ function throwTo(r) {
   AUDIO.throwBall();
   G.ball = { state: 'air', fx: qb.x, fy: qb.y, tx, ty, x: qb.x, y: qb.y, t: 0, dur: dist / speed, arc: 0.15 * dist, h: 0, spin: 0, target: r, dist };
   G.thrown = true; G.canPass = false; G.carrier = null; G.phase = 'air';
+  const pk = (G.picks || []).filter(p => p.t > G.t - 1.6).pop();
+  if (pk && chance(r.role === pk.man ? 0.8 : 0.45)) { const pr = ent(pk.r); throwFlag({ type: 'OPI', x: pr.x, y: pr.y, by: pr }); }
   addStat(qb.p, 'att', 1);
   UI.gameActions();
 }
@@ -2944,7 +3052,13 @@ function endPlay(reason, spotY) {
   G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY;
   AUDIO.whistle();
   const d = G.drive, c = G.carrier;
-  const gained = (reason === 'inc' || reason === 'int') ? 0 : Math.round((spotY - d.los) * 2) / 2;
+  if (G.flag) {
+    const call = penaltyCall(G.flag, reason, spotY), f = G.flag; G.flag = null;
+    if (call === 'accept') { G.penalty = f; reason = 'pen'; G.deadReason = 'pen'; spotY = d.los; G.deadSpot = d.los; }
+    else if (call === 'ask') G.penChoice = { flag: f, spotY };
+    else pushBanner('FLAG DECLINED', '#EAB308', 0.8, true);
+  }
+  const gained = (reason === 'inc' || reason === 'int' || reason === 'pen') ? 0 : Math.round((spotY - d.los) * 2) / 2;
   settleBegin(reason, spotY);
   if (['tackle', 'oob', 'td', 'sack', 'safety'].includes(reason) && c && !d.conv) {
     if (G.catchSpot != null && c.role !== 'QB') { addStat(G.passer.p, 'passYds', Math.round(gained)); addStat(c.p, 'recYds', Math.round(gained)); G.stats.passYds += gained; }
@@ -2957,6 +3071,8 @@ function endPlay(reason, spotY) {
 }
 function evalDeadBall() {
   const d = G.drive, r = G.deadReason, spot = G.deadSpot;
+  if (r === 'pen' && G.penalty) { applyPenalty(G.penalty); return; }
+  if (G.penChoice) { penaltyChoice(); return; }
   if (d.conv) { convResult(r); return; }
   if (G.play) { G.playLog = G.playLog || {}; const pl = G.playLog[G.play.name] = G.playLog[G.play.name] || { n: 0, yds: 0, to: 0 }; pl.n++; pl.to += (r === 'int' || r === 'fumble') ? 1 : 0; pl.yds += (r === 'td' ? Math.min(25, 110 - d.los) : r === 'int' || r === 'fumble' || r === 'inc' ? 0 : Math.min(25, G.lastGain || 0)); }
   if (G.play) { G.catStats = G.catStats || {}; const k = G.play.cat === 'OPTION' ? (G.play.type === 'pass' ? 'SHORT' : 'RUN') : G.play.cat; const cs = G.catStats[k] = G.catStats[k] || { n: 0, yds: 0 }; cs.n++; cs.yds += (r === 'td' ? 110 - d.los : r === 'int' || r === 'fumble' ? -10 : G.lastGain || 0); }
@@ -3157,7 +3273,7 @@ function tick(dt) {
   else if (G.state === 'RETURN') stepReturn(dt);
   else if (G.state === 'RET_DEAD') { settleStep(dt); if (G.stateT >= G.ret.hold) finishReturn(); }
   else if (G.state === 'CONV_DONE') { settleStep(dt); if (G.stateT >= 2.0) finishConversion(); }
-  else if (G.state === 'CONV_CHOICE' || G.state === 'OPP_DRIVE' || G.state === 'DEF_CALL') settleStep(dt);
+  else if (G.state === 'CONV_CHOICE' || G.state === 'OPP_DRIVE' || G.state === 'DEF_CALL' || G.state === 'PEN_CHOICE') settleStep(dt);
   else if (G.state === 'TURNOVER') { settleStep(dt); if (G.stateT >= LIVE.TURNOVER_T) { G.state = 'BETWEEN'; endUserDrive(G.toKind, G.toSpot); } }
   else if (G.state === 'REPLAY') H2H.replayStep(dt);
   if (G.h2h && G.state !== 'REPLAY') H2H.tick(dt);
