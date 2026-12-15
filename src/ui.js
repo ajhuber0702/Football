@@ -98,7 +98,7 @@ const UI = {
       <li><b>Pick a play</b> from the playbook tabs: Run, Short, Deep, or Option (trick plays). Your OC suggests a play every down based on the situation and the defense. Tap <b>Run it</b> to take his advice.</li>
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
-      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Hold the move pad in the bottom-left corner and slide your thumb toward any direction to steer him yourself; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
+      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Touch the move pad in the bottom-left corner (or just around it) toward any direction to steer him yourself: hold to keep going, tap for a quick step, slide to change direction; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
@@ -968,28 +968,36 @@ function boot() {
   // MOVE PAD (bottom left): hold it and slide your thumb toward any direction (all 360°) to run that way.
   // Shown whenever the MOVES button is. Turning it off (pause menu) brings back the old drag-anywhere stick.
   (() => {
-    const pad = $('#dpad'), knob = $('#dpadKnob'), jb = $('#jukeBtn'); let pid = null;
+    // Tap works too: touching anywhere on the pad (or just around it) runs that way at once, and a quick tap
+    // keeps him going that way for a short burst after you lift your thumb (suggestion #7).
+    const pad = $('#dpad'), knob = $('#dpadKnob'), jb = $('#jukeBtn'); let pid = null, t0 = 0, burst = null;
+    const stopBurst = () => { if (burst) { clearTimeout(burst); burst = null; } };
     try { UI.dpadOn = localStorage.getItem('cgl_dpad') !== '0'; } catch (e) { UI.dpadOn = true; }
     const set = (x, y) => {
       const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
       let dx = x - cx, dy = y - cy; const d = Math.hypot(dx, dy);
-      if (d < R * 0.12) { INPUT.jx = 0; INPUT.jy = 0; knob.style.transform = ''; return; }
-      const m = Math.min(1, d / (R * 0.45));                          // full speed a short slide from the middle
+      if (d < R * 0.1) { INPUT.jx = 0; INPUT.jy = 0; knob.style.transform = ''; return; }
+      const m = Math.min(1, d / (R * 0.25));                          // full speed anywhere but right in the middle
       INPUT.jx = dx / d * m; INPUT.jy = -dy / d * m;
       const k = Math.min(d, R * 0.5); knob.style.transform = `translate(${(dx / d * k).toFixed(1)}px,${(dy / d * k).toFixed(1)}px)`;
     };
-    const release = () => { if (pid == null) return; pid = null; INPUT.jx = 0; INPUT.jy = 0; knob.style.transform = ''; pad.classList.remove('on'); };
+    const release = (tap) => {
+      if (pid == null) return; pid = null; knob.style.transform = ''; pad.classList.remove('on'); stopBurst();
+      if (tap === true && (INPUT.jx || INPUT.jy) && G && !G.paused) {          // quick tap: short burst that way
+        burst = setTimeout(() => { burst = null; if (pid == null) { INPUT.jx = 0; INPUT.jy = 0; } }, 320);
+      } else { INPUT.jx = 0; INPUT.jy = 0; }
+    };
     pad.addEventListener('pointerdown', ev => {
       ev.preventDefault(); AUDIO.init(); if (!G || G.paused) return;
-      pid = ev.pointerId; try { pad.setPointerCapture(pid); } catch (e) {}
+      stopBurst(); pid = ev.pointerId; t0 = performance.now(); try { pad.setPointerCapture(pid); } catch (e) {}
       pad.classList.add('on'); set(ev.clientX, ev.clientY);
     });
     pad.addEventListener('pointermove', ev => { if (ev.pointerId !== pid) return; ev.preventDefault(); if (!G || G.paused) return release(); set(ev.clientX, ev.clientY); });
-    const end = ev => { if (ev.pointerId === pid) release(); };
+    const end = ev => { if (ev.pointerId === pid) release(ev.type === 'pointerup' && performance.now() - t0 < 250); };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
     UI.syncDpad = () => {
       const show = !jb.hidden && UI.dpadOn;
-      if (!show) release();
+      if (!show) { release(); if (burst) { stopBurst(); INPUT.jx = 0; INPUT.jy = 0; } }
       pad.hidden = !show; pad.classList.toggle('raised', jb.classList.contains('raised'));
       $('#gameUI').classList.toggle('dpad-on', show); $('#gameUI').classList.toggle('dpad-up', show && jb.classList.contains('raised'));
     };
