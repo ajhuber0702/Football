@@ -1676,8 +1676,10 @@ function setupGameInput(cv) {
   });
   const up = ev => { if (ev.pointerId === INPUT.id) { INPUT.active = false; INPUT.jx = 0; INPUT.jy = 0; INPUT.id = null; } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  // typing in a text box (suggestions, play designer names) must not drive the game: space, P, Q, 1-4...
+  const typing = ev => { const t = ev.target; return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
   window.addEventListener('keydown', ev => {
-    if (!G || !VIEW.running) return;
+    if (!G || !VIEW.running || typing(ev)) return;
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
     if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def) DEF.pad('stiff'); else doJuke(); }
@@ -1685,7 +1687,7 @@ function setupGameInput(cv) {
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();
   });
-  window.addEventListener('keyup', ev => { INPUT.keys[ev.key.toLowerCase()] = false; updateKeys(); });
+  window.addEventListener('keyup', ev => { if (typing(ev)) return; INPUT.keys[ev.key.toLowerCase()] = false; updateKeys(); });
 }
 function updateKeys() {
   const k = INPUT.keys;
