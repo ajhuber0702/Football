@@ -235,7 +235,7 @@ const DEF = {
       DEF.wait(0.9, () => { pushBanner(xp ? 'EXTRA POINT GOOD' : 'EXTRA POINT MISSED', xp ? '#475569' : '#16A34A', 0.9, true); DEF.wait(1.0, () => DEF.end('TD', 110, xp ? 1 : 0)); }); return;
     }
     if (r === 'int' || r === 'fumble') {
-      D.tos++; AUDIO.crowdSwell(0.45, 1.6, 2.5); AUDIO.play('cheer', 0.6); confetti();
+      D.tos++; if (!G.party) { AUDIO.crowdSwell(0.45, 1.6, 2.5); AUDIO.play('cheer', 0.6); confetti(); }
       DEF.wait(1.5, () => DEF.end('TO', spot)); return;
     }
     if (r === 'safety') { G.score.user += 2; AUDIO.crowdSwell(0.4, 1.4); DEF.wait(1.5, () => DEF.end('SAFETY', spot)); return; }

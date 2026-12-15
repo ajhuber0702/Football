@@ -315,7 +315,7 @@ function chooseConversion(kind) {
   else { G.drive = { los: 108, firstLine: 110, down: 3, startY: 108, ballX: 26.67, plays: 0, conv: '2pt' }; pushBanner('TWO-POINT TRY', '#0F172A', 1.1, true); toPlaySelect(); }
 }
 function convResult(r) { // called from evalDeadBall on a two-point try
-  if (r === 'td') { G.score.user += 2; pushBanner('TWO-POINT CONVERSION IS GOOD', '#16A34A'); AUDIO.td(); confetti(); }
+  if (r === 'td') { G.score.user += 2; if (!G.party) { pushBanner('TWO-POINT CONVERSION IS GOOD', '#16A34A'); AUDIO.td(); confetti(); } }
   else { pushBanner('TWO-POINT TRY FAILS', '#DC2626'); AUDIO.crowdGroan(0.3); }
   G.state = 'CONV_DONE'; G.stateT = 0;
 }

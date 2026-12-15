@@ -1100,7 +1100,7 @@ function tackleCheck(c) {
 function addStat(p, k, v) { p.stats.season[k] += v; p.stats.career[k] += v; }
 function endPlay(reason, spotY) {
   if (G.state !== 'LIVE') return;
-  G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY;
+  G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY; G.party = false;
   AUDIO.whistle();
   const d = G.drive, c = G.carrier;
   if (G.flag) {
@@ -1120,6 +1120,9 @@ function endPlay(reason, spotY) {
   if (c && c.x >= 0 && c.x <= LIVE.FIELD_W) d.nextX = c.x; else d.nextX = c ? clamp(c.x, 0, LIVE.FIELD_W) : d.ballX;
   G.lastGain = gained;
   resultBanner(reason, gained);
+  // confetti and the crowd go off together with the banner, not after the dead-ball pause
+  if (reason === 'td' && !G.def) { AUDIO.td(); confetti(); G.party = true; }
+  else if (G.def && (reason === 'int' || reason === 'fumble')) { AUDIO.crowdSwell(0.45, 1.6, 2.5); AUDIO.play('cheer', 0.6); confetti(); G.party = true; }
 }
 // The big result banner (TOUCHDOWN, +7 YDS, INCOMPLETE...) goes up the moment the whistle blows
 function resultBanner(reason, gained) {
@@ -1127,7 +1130,7 @@ function resultBanner(reason, gained) {
   const T = D ? { td: [`${G.opp.abbr} TOUCHDOWN`, '#DC2626'], int: ['INTERCEPTION!', '#16A34A'], fumble: ['FUMBLE RECOVERED!', '#16A34A'], safety: ['SAFETY!', '#16A34A'],
       inc: ['INCOMPLETE', '#16A34A'], sack: ['SACK!  ' + g + ' YDS', '#16A34A'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
       tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#DC2626' : g < 0 ? '#16A34A' : '#475569'] }
-    : { td: ['TOUCHDOWN!', '#16A34A'], int: ['INTERCEPTED', '#DC2626'], fumble: ['FUMBLE LOST', '#DC2626'], safety: ['SAFETY', '#DC2626'],
+    : { td: [G.drive && G.drive.conv === '2pt' ? 'TWO-POINT CONVERSION IS GOOD' : 'TOUCHDOWN!', '#16A34A'], int: ['INTERCEPTED', '#DC2626'], fumble: ['FUMBLE LOST', '#DC2626'], safety: ['SAFETY', '#DC2626'],
       inc: ['INCOMPLETE', '#475569'], sack: ['SACK  ' + g + ' YDS', '#DC2626'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
       tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#16A34A' : g < 0 ? '#DC2626' : '#475569'] };
   const t = T[reason]; if (t) pushBanner(t[0], t[1], 1.1);
@@ -1140,7 +1143,7 @@ function evalDeadBall() {
   if (d.conv) { convResult(r); return; }
   if (G.play) { G.playLog = G.playLog || {}; const pl = G.playLog[G.play.name] = G.playLog[G.play.name] || { n: 0, yds: 0, to: 0 }; pl.n++; pl.to += (r === 'int' || r === 'fumble') ? 1 : 0; pl.yds += (r === 'td' ? Math.min(25, 110 - d.los) : r === 'int' || r === 'fumble' || r === 'inc' ? 0 : Math.min(25, G.lastGain || 0)); }
   if (G.play) { G.catStats = G.catStats || {}; const k = G.play.cat === 'OPTION' ? (G.play.type === 'pass' ? 'SHORT' : 'RUN') : G.play.cat; const cs = G.catStats[k] = G.catStats[k] || { n: 0, yds: 0 }; cs.n++; cs.yds += (r === 'td' ? 110 - d.los : r === 'int' || r === 'fumble' ? -10 : G.lastGain || 0); }
-  if (r === 'td') { G.score.user += 6; G.userTDs++; AUDIO.td(); confetti(); G.state = 'SCORE'; G.stateT = 0; return; }
+  if (r === 'td') { G.score.user += 6; G.userTDs++; if (!G.party) { AUDIO.td(); confetti(); } G.state = 'SCORE'; G.stateT = 0; return; }
   if (r === 'int' || r === 'fumble') { if (r === 'fumble') AUDIO.crowdGroan(0.3); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
   if (r === 'safety') { G.score.opp += 2; G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
   const gained = G.lastGain;
