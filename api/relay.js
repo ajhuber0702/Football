@@ -21,8 +21,14 @@ const okCode = c => typeof c === 'string' && /^[A-Z]{4}$/.test(c);
 const okSide = s => s === 'H' || s === 'G';
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   const sql = db();
+  if (req.method === 'GET') {   // health check: /api/relay?op=health
+    if (!sql) { res.status(503).json({ ok: false, error: 'not_configured' }); return; }
+    try { await setup(sql); const r = await sql`select count(*)::int as n from h2h_msgs`; res.json({ ok: true, rows: r[0].n }); }
+    catch (e) { res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
+    return;
+  }
+  if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   if (!sql) { res.status(503).json({ error: 'not_configured' }); return; }
   let b = req.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
