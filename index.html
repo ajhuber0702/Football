@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
+<meta name="cgl-build" content="2026-12-15 15:30">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -142,7 +143,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #gameUI>*{pointer-events:auto}
 #pauseBtn{position:absolute;top:calc(var(--sat) + 80px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-weight:900;color:#fff}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
+.defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.sugkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.sugsent{font-size:12px;color:#CBD5E1;padding:4px 0;border-top:1px solid #1E293B}.sugsent b{text-transform:uppercase;font-size:10px;color:#F26A1B;margin-right:4px}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
 #jukeBtn.spent{opacity:.45}#jukeBtn{touch-action:none;width:92px;height:92px;font-size:12px;letter-spacing:.5px}#jukeBtn .mv-ar{position:absolute;font-size:9px;opacity:.55;line-height:1}.mv-u{top:7px;left:50%;transform:translateX(-50%)}.mv-d{bottom:7px;left:50%;transform:translateX(-50%)}.mv-l{left:8px;top:50%;transform:translateY(-50%)}.mv-r{right:8px;top:50%;transform:translateY(-50%)}#moveLbl{display:block;max-width:64px;margin:0 auto;line-height:1.05}#moveLbl.pop{animation:mvpop .5s}@keyframes mvpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}#jukeBtn svg{position:absolute;inset:-6px;width:104px;height:104px;transform:rotate(-90deg);pointer-events:none}
 #jukeCount{position:absolute;top:-4px;right:-4px;background:#0F172A;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;display:flex;align-items:center;justify-content:center}
 #snapBtn{touch-action:none;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);width:120px;height:56px;border-radius:28px;border:3px solid #fff;background:var(--team-primary);color:var(--on-primary);font:italic 900 22px system-ui;animation:pulse 1s ease-in-out infinite}
@@ -5093,7 +5094,10 @@ const UI = {
   cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? (PWA.installed() ? 'Saves are kept in this app on your phone. Use Download save file in the ☰ menu for a backup.' : 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.') : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
   cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
   sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
-  closeSheet() { $('#modal').className = ''; $('#modal').innerHTML = ''; },
+  closeSheet() {
+    $('#modal').className = ''; $('#modal').innerHTML = '';
+    if (UI._sugResume) { UI._sugResume = false; if (typeof G !== 'undefined' && G && G.paused) { G.paused = false; UI.togglePause(); } }   // back to the pause menu
+  },
   confirm(title, body, okLabel, fn) { UI._confirmFn = fn; UI.sheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="row gap"><button class="btn ghost" onclick="UI.closeSheet()">Cancel</button><button class="btn primary" onclick="UI.closeSheet();UI._confirmFn()">${okLabel}</button></div>`); },
 
   /* ---------- title & setup ---------- */
@@ -5247,6 +5251,7 @@ const UI = {
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
       <button class="btn" onclick="UI.closeSheet();setTimeout(()=>INBOX.open(),30)">Inbox${INBOX.unread() ? ' (' + INBOX.unread() + ' new)' : ''}</button>
+      <button class="btn" onclick="UI.closeSheet();setTimeout(()=>SUGGEST.open(),30)">💡 Suggestions</button>
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
@@ -5917,7 +5922,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
     else { p.hidden = true; }
   },
   cycleCam() { const order = ['auto', 'wide', 'close'], next = order[(order.indexOf(camMode()) + 1) % 3]; try { localStorage.setItem('cgl_cam', next); } catch (e) {} VIEW.camMode = next; UI.togglePause(); UI.togglePause(); },
@@ -7428,6 +7433,73 @@ const CC = {
     return `<div class="cchead"><b>${CC.bal()} CC</b><span>Coaching credits · tap + to raise a rating · ${CC.left(p)} upgrade${CC.left(p) === 1 ? '' : 's'} left for him this season${p.ovr >= p.potential ? ' · past his potential: double cost' : ''}</span></div>`;
   },
 };
+
+/* =====================================================================
+   SUGGESTIONS BOX — ideas and bug reports go to the game's server
+   (/api/suggest). If the phone is offline they wait on the device and
+   send next time. Opened from the menu and the pause screen.
+   ===================================================================== */
+const SUGGEST = {
+  URL: '/api/suggest',
+  KINDS: [['idea', 'Idea'], ['bug', 'Bug'], ['balance', 'Balance'], ['look', 'Look & feel']],
+  name() { try { return localStorage.getItem('cgl_sugname') || ''; } catch (e) { return ''; } },
+  queue() { try { return JSON.parse(localStorage.getItem('cgl_sugq') || '[]') || []; } catch (e) { return []; } },
+  saveQueue(q) { try { localStorage.setItem('cgl_sugq', JSON.stringify(q.slice(-20))); } catch (e) {} },
+  sent() { try { return JSON.parse(localStorage.getItem('cgl_sugsent') || '[]') || []; } catch (e) { return []; } },
+  // where the player is, so a bug can be found
+  meta() {
+    let lastErr = ''; try { lastErr = localStorage.getItem('cgl_lasterr') || ''; } catch (e) {}
+    const t = typeof S !== 'undefined' && S && S.teams ? S.teams[S.user] : null;
+    return {
+      where: typeof G !== 'undefined' && G ? `in game: ${G.state}${G.def ? ' (defense)' : ''}${G.play ? ' · ' + G.play.name : ''}` : `menu: ${UI.tab || ''}`,
+      season: S && S.season, week: S && S.week, phase: S && S.phase, team: t ? t.abbr : '',
+      screen: `${innerWidth}x${innerHeight}`, ua: navigator.userAgent.slice(0, 160),
+      build: (document.querySelector('meta[name="cgl-build"]') || {}).content || '', lastErr: lastErr.slice(0, 600),
+    };
+  },
+  open(kind) {
+    const sel = kind || 'idea', sent = SUGGEST.sent().slice(-5).reverse(), q = SUGGEST.queue();
+    UI.sheet(`<h3>Suggestions</h3>
+      <p class="muted small">Ideas, bugs, balance or looks. Each one goes straight to the build queue; changes get made and pushed to the app.</p>
+      <div class="sugkinds">${SUGGEST.KINDS.map(([k, l]) => `<button class="chip ${k === sel ? 'on' : ''}" onclick="SUGGEST.pickKind('${k}')">${l}</button>`).join('')}</div>
+      <textarea id="sugText" class="input" rows="5" maxlength="4000" placeholder="What should change? Be as specific as you like, e.g. 'Punt returns are too easy: the coverage team is too slow.'"></textarea>
+      <input id="sugName" class="input mt" maxlength="60" placeholder="Your name (optional)" value="${esc(SUGGEST.name())}">
+      <label class="small row gap mt"><input type="checkbox" id="sugMeta" checked> Include where I am in the game (helps with bugs)</label>
+      <button class="btn primary block mt" id="sugSend" onclick="SUGGEST.send()">Send suggestion</button>
+      ${q.length ? `<div class="small muted mt">${q.length} waiting to send (no connection). <a href="#" onclick="SUGGEST.flush(true);return false">Try now</a></div>` : ''}
+      ${sent.length ? `<div class="mt"><div class="small muted">Recently sent</div>${sent.map(s => `<div class="sugsent"><b>${esc(s.kind)}</b> ${esc(s.text.slice(0, 90))}${s.text.length > 90 ? '…' : ''}</div>`).join('')}</div>` : ''}
+      <button class="btn ghost block mt" onclick="UI.closeSheet()">Close</button>`);
+    SUGGEST._kind = sel;
+  },
+  pickKind(k) {
+    SUGGEST._kind = k;
+    document.querySelectorAll('.sugkinds .chip').forEach((b, i) => b.classList.toggle('on', SUGGEST.KINDS[i][0] === k));
+  },
+  async post(item) {
+    const r = await fetch(SUGGEST.URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  },
+  async send() {
+    const ta = $('#sugText'), text = (ta && ta.value || '').trim();
+    if (text.length < 3) { UI.toast('Type your suggestion first'); return; }
+    const name = ($('#sugName').value || '').trim(); try { localStorage.setItem('cgl_sugname', name); } catch (e) {}
+    const item = { name, kind: SUGGEST._kind || 'idea', text, meta: $('#sugMeta').checked ? SUGGEST.meta() : {} };
+    const btn = $('#sugSend'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    try { await SUGGEST.post(item); SUGGEST.remember(item); UI.closeSheet(); UI.toast('Sent! Thanks'); }
+    catch (e) { const q = SUGGEST.queue(); q.push(item); SUGGEST.saveQueue(q); UI.closeSheet(); UI.toast('No connection, it will send automatically later'); }
+  },
+  remember(item) { const s = SUGGEST.sent(); s.push({ kind: item.kind, text: item.text, at: Date.now() }); try { localStorage.setItem('cgl_sugsent', JSON.stringify(s.slice(-20))); } catch (e) {} },
+  async flush(loud) {
+    const q = SUGGEST.queue(); if (!q.length) return;
+    const left = [];
+    for (const item of q) { try { await SUGGEST.post(item); SUGGEST.remember(item); } catch (e) { left.push(item); } }
+    SUGGEST.saveQueue(left);
+    if (loud) { UI.toast(left.length ? 'Still no connection' : 'Sent!'); UI.closeSheet(); }
+  },
+};
+// send anything that was waiting from last time
+setTimeout(() => SUGGEST.flush(false), 4000);
 
 </script>
 </body>

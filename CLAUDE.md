@@ -1,0 +1,41 @@
+# Gridiron Franchise — working notes for Claude
+
+Mobile American-football franchise game (Continental Gridiron League). Plain JS, no framework.
+Owner: Alex Huber. Live at https://gridiron-franchise-theta.vercel.app (Vercel project `gridiron-franchise`,
+projectId `prj_XYwEgrgf9j2AYhVoVfGuUm7s8oJJ`, teamId `team_4xnYoMd58eDQTU46Yn6ZGMCn`). Every push to `main` deploys.
+
+## Layout
+- `src/*.js`, `src/shell.html`, `src/fonts.css` — the game source. **Edit these, never `index.html`.**
+- `build.py` — concatenates the scripts (order in its list) into `index.html`, adds PWA tags and version stamps,
+  writes `sw.js` from `src/sw.template.js`. Run `python3 build.py` after every change.
+- Key files: `core.js` (league, players, contracts, sim), `game.js` (live play engine, render, input),
+  `special.js` (kicks, returns, settle), `defense.js` (playable defense), `ui.js` (screens),
+  `offseason.js`, `inbox.js`, `upgrades.js` (coaching credits), `suggest.js` (suggestions box),
+  `h2h.js` + `api/relay.js` (2-phone multiplayer), `weather.js`, `playbook.js` (play designer).
+- `api/suggest.js` — suggestions box backend (Neon Postgres via `DATABASE_URL`; reads need `SUGGEST_KEY`).
+- `logos/`, `icons/`, `splash/`, `sfx/` (CC0 sounds), `brand/` — assets.
+
+## Build, test, deploy
+```
+python3 build.py
+node tests/core_test.js          # 10 simulated seasons; last line must be "roundtrip true ..."
+pip install playwright --break-system-packages && python3 -m playwright install chromium   # once
+python3 tests/smoke.py           # plays through the main flows on a phone-sized screen; must print SMOKE PASS
+git add -A && git -c user.name="Alexander Huber" -c user.email="alex.huber0702@gmail.com" commit -m "..." && git push origin main
+```
+Then wait ~60 s and confirm the deployment is READY (Vercel `list_deployments` with the ids above).
+
+## Rules of the road
+- Phones first (390×844). Check new UI with a Playwright screenshot before pushing.
+- Never break existing saves: new fields need defaults (`x == null ? default : x`), don't rename stored keys.
+- Balance changes: measure before/after in the same league in one page (leagues are random; numbers swing run to run).
+- Coverage tuning has two presets in `game.js`: `TUNE_OFF` (user has the ball) and `TUNE_DEF` (AI has the ball).
+- The game must keep working when opened from a file / without the server (suggestions queue offline, sounds fall back to synth).
+
+## Suggestions box
+Players send ideas/bugs from the in-game 💡 Suggestions panel (menu, or pause screen). They are stored in table
+`suggestions` (id, created, name, kind idea|bug|balance|look, body, meta JSON with where they were in the game and the
+last error, status new|working|done|skipped, note).
+- List new ones: `GET https://gridiron-franchise-theta.vercel.app/api/suggest?op=list&status=new&key=KEY`
+- Mark: `GET .../api/suggest?op=mark&ids=1,2&status=done&note=short+note&key=KEY` (status: working, done, skipped)
+- The workspace shell usually can't reach vercel.app; use the Vercel MCP `web_fetch_vercel_url` tool for these URLs.

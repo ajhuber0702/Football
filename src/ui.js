@@ -26,7 +26,10 @@ const UI = {
   cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? (PWA.installed() ? 'Saves are kept in this app on your phone. Use Download save file in the ☰ menu for a backup.' : 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.') : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
   cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
   sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
-  closeSheet() { $('#modal').className = ''; $('#modal').innerHTML = ''; },
+  closeSheet() {
+    $('#modal').className = ''; $('#modal').innerHTML = '';
+    if (UI._sugResume) { UI._sugResume = false; if (typeof G !== 'undefined' && G && G.paused) { G.paused = false; UI.togglePause(); } }   // back to the pause menu
+  },
   confirm(title, body, okLabel, fn) { UI._confirmFn = fn; UI.sheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="row gap"><button class="btn ghost" onclick="UI.closeSheet()">Cancel</button><button class="btn primary" onclick="UI.closeSheet();UI._confirmFn()">${okLabel}</button></div>`); },
 
   /* ---------- title & setup ---------- */
@@ -180,6 +183,7 @@ const UI = {
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
       <button class="btn" onclick="UI.closeSheet();setTimeout(()=>INBOX.open(),30)">Inbox${INBOX.unread() ? ' (' + INBOX.unread() + ' new)' : ''}</button>
+      <button class="btn" onclick="UI.closeSheet();setTimeout(()=>SUGGEST.open(),30)">💡 Suggestions</button>
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
@@ -850,7 +854,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
     else { p.hidden = true; }
   },
   cycleCam() { const order = ['auto', 'wide', 'close'], next = order[(order.indexOf(camMode()) + 1) % 3]; try { localStorage.setItem('cgl_cam', next); } catch (e) {} VIEW.camMode = next; UI.togglePause(); UI.togglePause(); },

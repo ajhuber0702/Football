@@ -1,14 +1,16 @@
+import time
 # Rebuilds the site from src/:  python3 build.py
 #   index.html  (game + PWA tags)   sw.js  (service worker, versioned by content)
 import os, hashlib, re, json
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "weather.js", "expansion.js", "trades.js", "game.js", "special.js", "logos.js", "logos2.js", "cloud.js", "ui.js", "tradeui.js", "playbook.js", "h2h.js", "offseason.js", "inbox.js", "defense.js", "upgrades.js"])
+js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "weather.js", "expansion.js", "trades.js", "game.js", "special.js", "logos.js", "logos2.js", "cloud.js", "ui.js", "tradeui.js", "playbook.js", "h2h.js", "offseason.js", "inbox.js", "defense.js", "upgrades.js", "suggest.js"])
 js = js.replace("</script", "<\\/script")
 def V(path):  # cache-busting version stamp from the file's bytes
     return "/" + path + "?v=" + hashlib.sha1(open(path, "rb").read()).hexdigest()[:8]
 SFX_VER = hashlib.sha1(b''.join(open('sfx/' + f, 'rb').read() for f in sorted(os.listdir('sfx')))).hexdigest()[:8]
 SPLASH = [(375,667,2),(390,844,3),(393,852,3),(414,896,2),(414,896,3),(428,926,3),(430,932,3),(375,812,3),(360,780,3)]
 pwa = "\n".join([
+  '<meta name="cgl-build" content="' + time.strftime('%Y-%m-%d %H:%M') + '">',
   '<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "' + SFX_VER + '";</script>',
   '<link rel="manifest" href="' + V("manifest.webmanifest") + '">',
   '<link rel="icon" type="image/png" sizes="32x32" href="' + V("icons/favicon-32.png") + '">',
