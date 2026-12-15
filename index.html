@@ -274,8 +274,17 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .roomcode{font:400 64px Anton,Impact,system-ui;letter-spacing:.18em;margin:14px 0 10px;padding:6px 18px 6px 30px;border:2px dashed #F26A1B;border-radius:16px;color:#F8FAFC;display:inline-block}
 .roomcode-in{font:400 40px Anton,Impact,system-ui;letter-spacing:.3em;text-align:center;text-transform:uppercase}
 .h2hwait{align-items:center;gap:6px}.h2hclock{margin-left:auto;font:400 26px Anton,Impact,system-ui;color:#FACC15;min-width:36px;text-align:right}
-.ng-wx{font-size:13px;color:#CBD5E1;margin:-2px 0 8px;text-align:center}.wxtag{font-size:13px;white-space:nowrap;color:#CBD5E1}
+.vscol{display:flex;flex-direction:column;align-items:center;gap:8px}.ngwx{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 10px;border-radius:12px;background:rgba(148,163,184,.12);min-width:76px}.ngwx-i{font-size:20px;line-height:1}.ngwx b{font-size:15px}.ngwx span:last-child{font-size:11px;color:#94A3B8;white-space:nowrap}.wxtag{font-size:13px;white-space:nowrap;color:#CBD5E1}
 .schedseg{margin:4px 0 10px}.weeknav{align-items:center;margin-bottom:6px}.weeknav h3{margin:0}.lrow.board{gap:8px}.bteam{display:flex;align-items:center;gap:5px;min-width:0}.bteam b{font-size:14px}
+.offhq h3{margin:12px 0 4px}.offwhat{margin:0 0 10px;color:#CBD5E1}.offnext{font-size:13px;color:#94A3B8;margin:10px 0}
+.offline{display:flex;align-items:flex-start;gap:0;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.offline::-webkit-scrollbar{display:none}
+.offstep{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:54px;flex:none}.offstep i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:#1E293B;color:#94A3B8;border:2px solid #334155}
+.offstep span{font-size:10px;color:#94A3B8;text-align:center;line-height:1.1}.offstep.done i{background:#16A34A;border-color:#16A34A;color:#fff}.offstep.now i{background:#FACC15;border-color:#FACC15;color:#0F172A}.offstep.now span{color:#F8FAFC;font-weight:800}
+.offbar{flex:1 1 8px;min-width:6px;height:2px;background:#334155;margin-top:13px}
+.todos{display:flex;flex-direction:column;gap:8px}.todo{display:flex;gap:10px;align-items:flex-start;background:#0F172A;border:1px solid #334155;border-radius:12px;padding:10px}
+.todo>i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:12px;background:#334155;color:#E2E8F0}
+.todo.st-done>i{background:#16A34A;color:#fff}.todo.st-warn>i{background:#DC2626;color:#fff}.todo.st-todo>i{background:#FACC15;color:#0F172A}.todo.st-info>i{background:#2563EB;color:#fff}
+.todo .btn.sm{flex:none;align-self:center}.needchip{display:inline-block;margin:3px 6px 0 0;padding:2px 8px;border-radius:999px;background:#1E293B;font-size:12px}.needchip b{color:#FACC15}
 </style>
 </head>
 <body>
@@ -1130,7 +1139,16 @@ function startOffseason() {
 }
 // Run the bulk offseason processing (called when the user leaves the awards screen)
 function runOffseasonProcessing() {
-  const report = { retired: [], progressed: [], expiring: [] };
+  const report = { retired: [], progressed: [], expiring: [], dev: [], myRetired: [], leagueRetired: [], coachesLost: [] };
+  { // season recap for the review screen
+    const ut = S.teams[S.user], P = S.playoffs;
+    report.season = S.season; report.rec = { w: ut.rec.w, l: ut.rec.l, t: ut.rec.t || 0, pf: ut.rec.pf, pa: ut.rec.pa }; report.capOld = S.cap;
+    const rank = standings().findIndex(t => t.abbr === S.user) + 1, n = Object.keys(S.teams).length;
+    if (P && P.champion === S.user) report.finish = 'Won the Continental Cup';
+    else if (P && P.runnerUp === S.user) report.finish = 'Lost in the Continental Cup final';
+    else if (P && P.seeds && P.seeds.includes(S.user)) { let lab = 'playoffs'; for (const r of P.rounds) for (const g of r) if ((g.home === S.user || g.away === S.user) && g.played) lab = g.label || lab; report.finish = 'Lost in the ' + lab; }
+    else report.finish = `Missed the playoffs (${rank} of ${n})`;
+  }
   // retirements
   for (const p of Object.values(S.players)) {
     if (p.prospect) continue;
@@ -1140,6 +1158,7 @@ function runOffseasonProcessing() {
     if (!p.teamId && p.age >= 31) ch = Math.max(ch, 0.4);
     if (chance(ch)) {
       if (p.teamId === S.user || p.ovr >= 80) report.retired.push(`${playerName(p)} (${p.pos}, ${p.teamId || 'FA'})`);
+      if (p.teamId === S.user) report.myRetired.push(`${p.pos} ${playerName(p)} (age ${p.age})`); else if (p.ovr >= 78) report.leagueRetired.push(`${playerName(p)} (${p.pos}, ${p.teamId || 'FA'})`);
       if (p.teamId) { const t = S.teams[p.teamId]; t.roster = t.roster.filter(x => x !== p.id); }
       NAMESET.delete(p.firstName + ' ' + p.lastName);
       delete S.players[p.id];
@@ -1162,6 +1181,7 @@ function runOffseasonProcessing() {
     if (p.age >= 30) for (const k of ['SPD', 'ACC']) p.ratings[k] = clamp(p.ratings[k] - ri(1, 3), 25, 99);
     recalcOvr(p);
     if (p.teamId === S.user && Math.abs(p.ovr - before) >= 3) report.progressed.push(`${playerName(p, true)} ${before} → ${p.ovr}`);
+    if (p.teamId === S.user && p.ovr !== before) report.dev.push({ name: playerName(p, true), pos: p.pos, age: p.age + 1, before, after: p.ovr });
     p.age++; p.yearsPro++;
     p.stats.season = emptyStats(); p.injury = 0; p.offers = 0; p.spurned = 0;
     p.morale = Math.round((p.morale + 70) / 2);
@@ -1184,7 +1204,7 @@ function runOffseasonProcessing() {
       c.yearsLeft--; c.age++;
       if (c.yearsLeft <= 0) {
         if (t.abbr !== S.user && c.rating >= 65 && chance(0.6)) c.yearsLeft = ri(1, 3);
-        else { if (t.abbr === S.user) addNews(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract expired.`); t[slot] = null; delete S.coaches[c.id]; }
+        else { if (t.abbr === S.user) { addNews(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract expired.`); report.coachesLost.push(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract ran out.`); } t[slot] = null; delete S.coaches[c.id]; }
       }
     }
     // prestige
@@ -1210,6 +1230,7 @@ function runOffseasonProcessing() {
   S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
   // free agents' asking prices refresh
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+  report.capNew = S.cap;
   S.offseasonReport = report;
   S.phase = 'RESIGN';
   return report;
@@ -1662,13 +1683,15 @@ function drawWeatherChip(ctx, W) {
   const w = G && G.wx; if (!w) return;
   const wind = WEATHER.wind(), top = VIEW.safeTop + 8 + 64 + 6;
   const txt = w.type === 'dome' ? 'Indoors' : `${WEATHER.LABEL[w.type]} ${w.temp}°`;
-  ctx.font = '700 12px system-ui'; const tw = ctx.measureText(txt).width + (wind.mph >= 6 ? 62 : 0) + 30;
-  const x = 12;
-  ctx.fillStyle = 'rgba(15,23,42,.72)'; roundRect(ctx, x, top, tw, 22, 11); ctx.fill();
-  ctx.fillStyle = '#E2E8F0'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText((WEATHER.ICON[w.type] || '') + ' ' + txt, x + 8, top + 11.5);
+  ctx.font = '700 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const label = (WEATHER.ICON[w.type] || '') + ' ' + txt, lw = ctx.measureText(label).width + 4;   // measure the icon too (emoji are wide on iPhone)
+  const windW = wind.mph >= 6 ? ctx.measureText(wind.mph + ' mph').width + 30 : 0;
+  const tw = lw + windW + 18, x = 12;
+  ctx.fillStyle = 'rgba(15,23,42,.78)'; roundRect(ctx, x, top, tw, 22, 11); ctx.fill();
+  ctx.fillStyle = '#E2E8F0';
+  ctx.fillText(label, x + 9, top + 11.5);
   if (wind.mph >= 6) {   // arrow shows which way it blows on screen (upfield is up)
-    const ax = x + tw - 46, ay = top + 11, a = Math.atan2(-wind.y, wind.x);
+    const ax = x + 9 + lw + 12, ay = top + 11, a = Math.atan2(-wind.y, wind.x);
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(3, -4); ctx.lineTo(7, 0); ctx.lineTo(3, 4); ctx.stroke(); ctx.restore();
     ctx.fillStyle = '#FACC15'; ctx.fillText(wind.mph + ' mph', ax + 12, ay + 0.5);
   }
@@ -5057,13 +5080,14 @@ const UI = {
   tab_home() {
     const t = S.teams[S.user];
     let main = '';
-    if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') {
+    if (typeof OFF !== 'undefined' && OFF.isOffseason()) {
+      main = OFF.card(t);
+    } else if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') {
       const g = userGame();
       if (g && !g.played) {
         const opp = S.teams[g.home === S.user ? g.away : g.home], ur = teamRatings(t), or = teamRatings(opp);
         main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
-          <div class="ng-wx">${(w => `${WEATHER.ICON[w.type]} Forecast: ${WEATHER.text(w)}`)(WEATHER.forGame(g))}</div>
-          <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vs">VS</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
+          <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vscol"><div class="vs">VS</div>${(w => `<div class="ngwx" title="${esc(WEATHER.text(w))}"><span class="ngwx-i">${WEATHER.ICON[w.type]}</span><b>${w.type === 'dome' ? 'Dome' : w.temp + '°'}</b><span>${w.type === 'dome' ? 'Indoors' : WEATHER.LABEL[w.type]}${w.type !== 'dome' && w.mph >= 6 ? ` · ${w.mph} mph` : ''}</span></div>`)(WEATHER.forGame(g))}</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
           ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
           ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
           <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">${UI.liveFor(g) ? '▶ RESUME' : '▶ PLAY'}</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
@@ -5099,7 +5123,7 @@ const UI = {
         <div class="row gap"><button class="btn grow" onclick="UI.go('market','fa')">Free agents</button><button class="btn primary grow" onclick="UI.advanceFA()">${S.faDay >= CONFIG.FA_DAYS ? 'Finish →' : 'Next day →'}</button></div></div>`;
     }
     const ur = teamRatings(t), warns = depthWarnings(t);
-    const tools = warns.length ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+    const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
     return `${main}${tools}
       <div class="grid2">
@@ -5209,7 +5233,7 @@ const UI = {
   toOffseason() {
     runOffseasonProcessing();
     if (S.fired) { UI.fired(); return; }
-    UI.autosave(); UI.render(); UI.checkAlerts();
+    UI.autosave(); UI.render(); OFF.review(() => UI.checkAlerts());
   },
   fired() {
     const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
@@ -5224,8 +5248,8 @@ const UI = {
     if (exp) UI.confirm('Let players walk?', `${exp} player(s) with expiring contracts will become free agents.`, 'Go to draft', go); else go();
   },
   advanceFA() {
-    advanceFADay(); UI.autosave();
-    if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast('Day ' + S.faDay + ' of free agency.');
+    const before = OFF.snapshotFA(); advanceFADay(); OFF.recordDay(before); UI.autosave();
+    if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast(`Day ${S.faDay} of free agency. ${(OFF.lastDay || []).length} players signed elsewhere yesterday.`);
     UI.render(); UI.checkAlerts();
   },
 
@@ -6551,6 +6575,180 @@ const H2H = {
   pushBanner = function (text, color, hold, small) { pb(text, color, hold, small); if (G && G.h2h && !H2H._replaying) H2H.banner(text, color, hold === undefined ? 0.9 : hold, small); };
 })();
 setInterval(() => H2H.idleCheck(), 5000);
+
+/* =====================================================================
+   OFFSEASON HQ — tells you where you are in the offseason, what each stage
+   does, what you still need to do, and what happened around the league.
+   Awards → Re-sign → Draft → Free agency → Preseason → Week 1
+   ===================================================================== */
+const OFF = {
+  STEPS: [
+    ['AWARDS', 'Awards', '🏆'],
+    ['RESIGN', 'Re-sign', '✍️'],
+    ['DRAFT', 'Draft', '🎓'],
+    ['FA', 'Free agency', '🤝'],
+    ['PRESEASON', 'Preseason', '📋'],
+  ],
+  isOffseason() { return OFF.STEPS.some(s => s[0] === S.phase); },
+  timeline() {
+    const idx = OFF.STEPS.findIndex(s => s[0] === S.phase);
+    if (S.phase === 'PRESEASON' && !S.offseasonReport) return '';   // brand-new franchise: there was no offseason
+    return `<div class="offline">${OFF.STEPS.map((s, i) => `<div class="offstep ${i < idx ? 'done' : i === idx ? 'now' : ''}"><i>${i < idx ? '✓' : i + 1}</i><span>${s[1]}</span></div>`).join('<b class="offbar"></b>')}<b class="offbar"></b><div class="offstep ${''}"><i>🏈</i><span>Week 1</span></div></div>`;
+  },
+
+  /* ---------- your team's needs ---------- */
+  needs(t, n = 3) {
+    const leagueAvg = {};
+    for (const pos of POS) {
+      let sum = 0, k = 0;
+      for (const o of Object.values(S.teams)) { const ps = teamPlayers(o).filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr).slice(0, CONFIG.STARTERS[pos]); for (const p of ps) { sum += p.ovr; k++; } }
+      leagueAvg[pos] = k ? sum / k : 60;
+    }
+    const out = [];
+    for (const pos of POS) {
+      const all = teamPlayers(t).filter(p => p.pos === pos && !(p.expiring && S.phase === 'RESIGN')).sort((a, b) => b.ovr - a.ovr);
+      const st = all.slice(0, CONFIG.STARTERS[pos]);
+      const avg = st.length ? st.reduce((s, p) => s + p.ovr, 0) / st.length : 0;
+      const missing = Math.max(0, CONFIG.STARTERS[pos] - all.length), thin = Math.max(0, CONFIG.ROSTER_REQ[pos] - all.length);
+      const old = st.filter(p => p.age >= 31).length;
+      let score = (leagueAvg[pos] - avg) + missing * 25 + thin * 6 + old * 3;
+      if (pos === 'QB') score *= 1.3; if (pos === 'K' || pos === 'P') score *= 0.6;
+      const why = missing ? `need ${missing} more starter${missing > 1 ? 's' : ''}` : avg < leagueAvg[pos] - 2 ? `starters ${Math.round(avg)} vs league ${Math.round(leagueAvg[pos])}` : thin ? `only ${all.length} on the roster` : old ? `aging starter${old > 1 ? 's' : ''}` : 'solid';
+      out.push({ pos, score, why, avg: Math.round(avg) });
+    }
+    return out.sort((a, b) => b.score - a.score).filter(x => x.score > 2).slice(0, n);
+  },
+  needsLine(t) {
+    const N = OFF.needs(t);
+    return N.length ? N.map(x => `<span class="needchip"><b>${x.pos}</b> ${esc(x.why)}</span>`).join('') : '<span class="muted small">No glaring holes. Look for upgrades.</span>';
+  },
+  myPicks() {
+    if (S.phase === 'DRAFT' && S.draft) return S.draft.picks.filter(p => p.team === S.user && !p.player).map(p => `Rd ${p.round} · #${p.no}`);
+    // projected: same order the draft will use
+    const P = S.playoffs || {};
+    let order = Object.values(S.teams).sort((a, b) => (a.lastWins ?? a.rec.w) - (b.lastWins ?? b.rec.w) || (a.lastPD || 0) - (b.lastPD || 0)).map(x => x.abbr).filter(a => a !== P.champion && a !== P.runnerUp);
+    if (P.runnerUp) order.push(P.runnerUp); if (P.champion) order.push(P.champion);
+    const out = [], N = order.length;
+    for (let r = 1; r <= CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => { const owner = (S.pickOwn && S.pickOwn[S.season + '-' + r + '-' + abbr]) || abbr; if (owner === S.user) out.push(`Rd ${r} · #${(r - 1) * N + i + 1}${abbr !== S.user ? ' (from ' + abbr + ')' : ''}`); });
+    return out;
+  },
+
+  /* ---------- checklist rows ---------- */
+  row(state, title, detail, btn) {
+    const ic = { done: '✓', todo: '•', warn: '!', info: 'i' }[state];
+    return `<div class="todo st-${state}"><i>${ic}</i><div class="grow"><b>${title}</b>${detail ? `<div class="small muted">${detail}</div>` : ''}</div>${btn || ''}</div>`;
+  },
+  coachRows(t) {
+    const vac = [['oc', 'Offensive coordinator'], ['dc', 'Defensive coordinator'], ['stc', 'Special teams coach']].filter(([k]) => !t[k]);
+    return vac.length ? OFF.row('warn', `Hire ${vac.length === 1 ? 'a coach' : vac.length + ' coaches'}`, vac.map(v => v[1]).join(', ') + ' open. Unfilled jobs weaken your team.', `<button class="btn sm" onclick="UI.go('market','coaches')">Coaches</button>`)
+      : OFF.row('done', 'Coaching staff set', ['oc', 'dc', 'stc'].map(k => { const c = S.coaches[t[k]]; return c ? `${c.role} ${c.lastName} (${c.yearsLeft} yr)` : ''; }).filter(Boolean).join(' · '));
+  },
+
+  /* ---------- the main card on HOME for each offseason stage ---------- */
+  card(t) {
+    const ph = S.phase, rep = S.offseasonReport || {};
+    const review = rep.rec ? `<button class="btn ghost sm" onclick="OFF.review()">Season ${rep.season} review</button>` : '';
+    let title = '', what = '', next = '', rows = [], go = '';
+    if (ph === 'AWARDS') {
+      title = `Season ${S.season} is over`;
+      what = 'The awards are in. Next comes the offseason: re-sign your players, draft rookies, sign free agents, then set your lineup for next season.';
+      next = 'Once it starts, players age and develop, some retire, contracts run down a year and the salary cap goes up.';
+      go = `<button class="btn primary big" onclick="UI.toOffseason()">Begin the offseason →</button>`;
+    } else if (ph === 'RESIGN') {
+      const exp = teamPlayers(t).filter(p => p.expiring), top = exp.slice().sort((a, b) => b.ovr - a.ovr).slice(0, 3);
+      title = 'Re-sign your players';
+      what = `${exp.length ? `${exp.length} of your players are out of contract.` : 'Nobody on your team is out of contract.'} You get the first chance to keep them before anyone else can bid.`;
+      next = 'When you go to the draft, other teams re-sign their own players, and everyone still unsigned (including yours) becomes a free agent.';
+      rows.push(exp.length ? OFF.row('todo', `Decide on ${exp.length} expiring contract${exp.length > 1 ? 's' : ''}`, top.map(p => `${p.pos} ${playerName(p, true)} ${p.ovr} (asks ${fmtM(p.resignAsk || p.contract.salary)})`).join(' · ') + (exp.length > 3 ? ' …' : ''), `<button class="btn sm" onclick="UI.go('market','resign')">Re-sign</button>`) : OFF.row('done', 'No expiring contracts', ''));
+      rows.push(OFF.row('info', `Salary cap: ${fmtM(S.cap)}${rep.capOld ? ` (up from ${fmtM(rep.capOld)})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
+      rows.push(OFF.coachRows(t));
+      if (S.expansion && S.expansion.joinAfter === S.season) rows.push(OFF.row('warn', 'Expansion draft', `${S.expansion.teams.join(' and ')} join next season and can take one of your unprotected players.`, `<button class="btn sm" onclick="UI.protectSheet()">Protect</button>`));
+      rows.push(OFF.row('info', 'Your draft picks', OFF.myPicks().join(' · ') || 'None this year (traded away).'));
+      go = `<button class="btn primary big" onclick="UI.finishResign()">Go to the draft →</button>`;
+    } else if (ph === 'DRAFT') {
+      const picks = OFF.myPicks();
+      title = 'The draft';
+      what = `${CONFIG.DRAFT_ROUNDS} rounds. Teams pick in reverse order of last season's record (the champion picks last). Rookies are cheap and improve fastest, so draft for potential.`;
+      next = 'After the last pick, free agency opens.';
+      rows.push(OFF.row('info', 'Your picks', picks.join(' · ') || 'No picks left.'));
+      rows.push(OFF.row('todo', 'Your biggest needs', OFF.needsLine(t)));
+      rows.push(OFF.row(t.sp > 0 ? 'todo' : 'done', 'Scout the prospects', `${t.sp} scout points left. Scouting reveals a prospect's true ratings and potential.`, `<button class="btn sm" onclick="UI.go('scout','prospects')">Scout</button>`));
+      go = `<button class="btn primary big" onclick="UI.draftRoom()">Enter the draft room →</button>`;
+    } else if (ph === 'FA') {
+      const left = CONFIG.FA_DAYS - S.faDay + 1, minNeed = POS.reduce((s, p) => s + CONFIG.STARTERS[p], 0);
+      title = `Free agency · Day ${S.faDay} of ${CONFIG.FA_DAYS}`;
+      what = 'Every unsigned player in the league is available. Offers are answered right away: yes, a counter-offer, or no. Each time you advance a day, the other teams make their signings too, so the best players go fast.';
+      next = left > 1 ? `${left - 1} more day${left - 1 > 1 ? 's' : ''} after today. Then the preseason starts and unsigned players leave the league.` : 'Last day. When you finish, the preseason starts and unsigned players leave the league.';
+      rows.push(OFF.row('info', `Cap space ${fmtM(capSpace(t))} · Roster ${t.roster.length}/${CONFIG.ROSTER_MAX}`, t.roster.length < minNeed ? `You need at least ${minNeed} players to field a team.` : ''));
+      const N = OFF.needs(t);
+      const fas = Object.values(S.players).filter(p => !p.teamId && !p.prospect);
+      rows.push(OFF.row(N.length ? 'todo' : 'done', 'Fill your needs', N.length ? N.map(x => { const best = fas.filter(p => p.pos === x.pos).sort((a, b) => b.ovr - a.ovr)[0]; return `<b>${x.pos}</b> ${esc(x.why)}${best ? ` → best available: ${esc(playerName(best, true))} ${best.ovr} (${fmtM(best.contract.salary)})` : ''}`; }).join('<br>') : 'No glaring holes.', `<button class="btn sm" onclick="UI.go('market','fa')">Free agents</button>`));
+      rows.push(OFF.coachRows(t));
+      if (OFF.lastDay) rows.push(OFF.row('info', `Day ${S.faDay - 1} around the league`, OFF.lastDay.slice(0, 4).map(x => `${x.team} signed ${x.pos} ${esc(x.name)} ${x.ovr}`).join(' · ') + (OFF.lastDay.length > 4 ? ` · +${OFF.lastDay.length - 4} more` : ''), `<button class="btn sm ghost" onclick="OFF.dayRecap()">All</button>`));
+      go = `<button class="btn primary big" onclick="UI.advanceFA()">${S.faDay >= CONFIG.FA_DAYS ? 'Finish free agency →' : 'Next day →'}</button>`;
+    } else if (ph === 'PRESEASON') {
+      const iss = rosterIssues(t), warns = depthWarnings(t).filter(w => !/cap floor/.test(w));
+      const floor = S.cap * CONFIG.CAP_FLOOR_PCT, g = (S.schedule[0] || []).find(x => x.home === S.user || x.away === S.user);
+      title = `Preseason · Season ${S.season}`;
+      what = 'Last stop before Week 1. Make sure your roster is legal, your depth chart is right and your staff is hired.';
+      next = 'Kicking off takes you straight to Week 1 of the regular season.';
+      rows.push(iss.length ? OFF.row('warn', 'Roster must be fixed first', iss.map(esc).join('<br>'), `<button class="btn sm" onclick="UI.autoFill()">Auto-fill</button>`) : OFF.row('done', 'Roster is legal', `${t.roster.length} players`));
+      rows.push(warns.length ? OFF.row('todo', 'Check the depth chart', warns.slice(0, 3).map(esc).join('<br>'), `<button class="btn sm" onclick="UI.go('roster','depth')">Depth chart</button>`) : OFF.row('done', 'Depth chart looks good', '', `<button class="btn sm ghost" onclick="UI.go('roster','depth')">View</button>`));
+      rows.push(OFF.coachRows(t));
+      rows.push(capHit(t) < floor ? OFF.row('warn', 'Below the cap floor', `Spend ${fmtM(floor - capHit(t))} more or the league charges you the difference at kickoff.`, `<button class="btn sm" onclick="UI.toFloor()">Fix</button>`) : OFF.row('done', 'Above the cap floor', `${fmtM(capSpace(t))} cap space left.`));
+      if (g) { const opp = S.teams[g.home === S.user ? g.away : g.home]; rows.push(OFF.row('info', `Week 1: ${g.home === S.user ? 'vs' : '@'} ${esc(opp.city)} ${esc(opp.name)}`, `${WEATHER.ICON[WEATHER.forGame(g).type]} ${WEATHER.text(WEATHER.forGame(g))}`, `<button class="btn sm ghost" onclick="UI.go('league','schedule')">Schedule</button>`)); }
+      go = `<button class="btn primary big" ${iss.length ? 'disabled' : ''} onclick="UI.startSeason()">Start the season →</button>`;
+    }
+    const awards = ph === 'AWARDS' ? OFF.awardsBlock() : '';
+    return `<div class="card offhq">${OFF.timeline()}
+      <h3>${title}</h3><p class="offwhat">${what}</p>
+      ${rows.length ? `<div class="todos">${rows.join('')}</div>` : ''}
+      <p class="offnext"><b>Next:</b> ${next}</p>
+      ${go}${review ? `<div class="center mt">${review}</div>` : ''}</div>${awards}`;
+  },
+  awardsBlock() {
+    const a = S.lastAwards, P = S.playoffs, ch = P && S.teams[P.champion];
+    if (!a) return '';
+    return `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+      ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
+      <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details></div>`;
+  },
+
+  /* ---------- season review (opens when the offseason begins) ---------- */
+  review(after) {
+    const r = S.offseasonReport; OFF._after = after || null; if (!r || !r.rec) { if (after) after(); return; }
+    const t = S.teams[S.user], up = (r.dev || []).filter(d => d.after > d.before).sort((a, b) => (b.after - b.before) - (a.after - a.before));
+    const down = (r.dev || []).filter(d => d.after < d.before).sort((a, b) => (a.after - a.before) - (b.after - b.before));
+    const devRow = d => `<div class="lrow"><span class="grow">${d.pos} ${esc(d.name)} <span class="muted small">age ${d.age}</span></span><b class="${d.after > d.before ? 'pos-t' : 'neg'}">${d.before} → ${d.after}</b></div>`;
+    UI.sheet(`<h3>Season ${r.season} in review</h3>
+      <div class="card"><div class="row gap">${logoSVG(t, 44)}<div><b class="big-t">${r.rec.w}-${r.rec.l}${r.rec.t ? '-' + r.rec.t : ''}</b><div class="muted small">${esc(r.finish)} · ${r.rec.pf} scored, ${r.rec.pa} allowed</div></div></div></div>
+      <h4>Player development</h4>
+      <p class="small muted">Everyone aged a year. Young players with potential improved; veterans past 30 slowed down.</p>
+      ${up.length ? `<div class="card">${up.slice(0, 6).map(devRow).join('')}</div>` : ''}
+      ${down.length ? `<div class="card">${down.slice(0, 5).map(devRow).join('')}</div>` : ''}
+      ${!up.length && !down.length ? '<p class="small muted">No big changes.</p>' : ''}
+      ${(r.myRetired || []).length ? `<h4>Retired from your team</h4><p>${r.myRetired.map(esc).join(', ')}</p>` : ''}
+      ${(r.coachesLost || []).length ? `<h4>Staff</h4><p>${r.coachesLost.map(esc).join('<br>')} You need to hire replacements.</p>` : ''}
+      <h4>Contracts</h4><p>${(r.expiring || []).length} of your players are now out of contract. The salary cap went from ${fmtM(r.capOld)} to ${fmtM(r.capNew)}.</p>
+      ${(r.leagueRetired || []).length ? `<h4>Around the league</h4><p class="small">Retired: ${r.leagueRetired.slice(0, 6).map(esc).join(', ')}</p>` : ''}
+      <button class="btn primary big" onclick="UI.closeSheet(); const f = OFF._after; OFF._after = null; if (f) setTimeout(f, 250);">${S.phase === 'RESIGN' ? 'On to re-signing →' : 'Close'}</button>`);
+  },
+
+  /* ---------- free agency: who signed where today ---------- */
+  lastDay: null,
+  snapshotFA() { const m = {}; for (const p of Object.values(S.players)) if (!p.teamId && !p.prospect) m[p.id] = 1; return m; },
+  recordDay(before) {
+    const out = [];
+    for (const id of Object.keys(before)) { const p = S.players[id]; if (p && p.teamId && p.teamId !== S.user) out.push({ team: p.teamId, pos: p.pos, name: playerName(p, true), ovr: p.ovr, sal: p.contract.salary }); }
+    OFF.lastDay = out.sort((a, b) => b.ovr - a.ovr);
+  },
+  dayRecap() {
+    const L = OFF.lastDay || [];
+    UI.sheet(`<h3>Free agency · day ${S.phase === 'FA' ? S.faDay - 1 : CONFIG.FA_DAYS} moves</h3>
+      ${L.length ? `<div class="card">${L.map(x => `<div class="lrow"><span style="width:44px"><b>${x.team}</b></span><span class="grow">${x.pos} ${esc(x.name)}</span><span class="muted small">${fmtM(x.sal)}</span><b class="num" style="margin-left:8px">${x.ovr}</b></div>`).join('')}</div>` : '<p class="muted">No signings by other teams.</p>'}
+      <button class="btn big" onclick="UI.closeSheet()">Close</button>`);
+  },
+};
 
 </script>
 </body>

@@ -100,13 +100,15 @@ function drawWeatherChip(ctx, W) {
   const w = G && G.wx; if (!w) return;
   const wind = WEATHER.wind(), top = VIEW.safeTop + 8 + 64 + 6;
   const txt = w.type === 'dome' ? 'Indoors' : `${WEATHER.LABEL[w.type]} ${w.temp}°`;
-  ctx.font = '700 12px system-ui'; const tw = ctx.measureText(txt).width + (wind.mph >= 6 ? 62 : 0) + 30;
-  const x = 12;
-  ctx.fillStyle = 'rgba(15,23,42,.72)'; roundRect(ctx, x, top, tw, 22, 11); ctx.fill();
-  ctx.fillStyle = '#E2E8F0'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText((WEATHER.ICON[w.type] || '') + ' ' + txt, x + 8, top + 11.5);
+  ctx.font = '700 12px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const label = (WEATHER.ICON[w.type] || '') + ' ' + txt, lw = ctx.measureText(label).width + 4;   // measure the icon too (emoji are wide on iPhone)
+  const windW = wind.mph >= 6 ? ctx.measureText(wind.mph + ' mph').width + 30 : 0;
+  const tw = lw + windW + 18, x = 12;
+  ctx.fillStyle = 'rgba(15,23,42,.78)'; roundRect(ctx, x, top, tw, 22, 11); ctx.fill();
+  ctx.fillStyle = '#E2E8F0';
+  ctx.fillText(label, x + 9, top + 11.5);
   if (wind.mph >= 6) {   // arrow shows which way it blows on screen (upfield is up)
-    const ax = x + tw - 46, ay = top + 11, a = Math.atan2(-wind.y, wind.x);
+    const ax = x + 9 + lw + 12, ay = top + 11, a = Math.atan2(-wind.y, wind.x);
     ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(3, -4); ctx.lineTo(7, 0); ctx.lineTo(3, 4); ctx.stroke(); ctx.restore();
     ctx.fillStyle = '#FACC15'; ctx.fillText(wind.mph + ' mph', ax + 12, ay + 0.5);
   }

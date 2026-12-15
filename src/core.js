@@ -833,7 +833,16 @@ function startOffseason() {
 }
 // Run the bulk offseason processing (called when the user leaves the awards screen)
 function runOffseasonProcessing() {
-  const report = { retired: [], progressed: [], expiring: [] };
+  const report = { retired: [], progressed: [], expiring: [], dev: [], myRetired: [], leagueRetired: [], coachesLost: [] };
+  { // season recap for the review screen
+    const ut = S.teams[S.user], P = S.playoffs;
+    report.season = S.season; report.rec = { w: ut.rec.w, l: ut.rec.l, t: ut.rec.t || 0, pf: ut.rec.pf, pa: ut.rec.pa }; report.capOld = S.cap;
+    const rank = standings().findIndex(t => t.abbr === S.user) + 1, n = Object.keys(S.teams).length;
+    if (P && P.champion === S.user) report.finish = 'Won the Continental Cup';
+    else if (P && P.runnerUp === S.user) report.finish = 'Lost in the Continental Cup final';
+    else if (P && P.seeds && P.seeds.includes(S.user)) { let lab = 'playoffs'; for (const r of P.rounds) for (const g of r) if ((g.home === S.user || g.away === S.user) && g.played) lab = g.label || lab; report.finish = 'Lost in the ' + lab; }
+    else report.finish = `Missed the playoffs (${rank} of ${n})`;
+  }
   // retirements
   for (const p of Object.values(S.players)) {
     if (p.prospect) continue;
@@ -843,6 +852,7 @@ function runOffseasonProcessing() {
     if (!p.teamId && p.age >= 31) ch = Math.max(ch, 0.4);
     if (chance(ch)) {
       if (p.teamId === S.user || p.ovr >= 80) report.retired.push(`${playerName(p)} (${p.pos}, ${p.teamId || 'FA'})`);
+      if (p.teamId === S.user) report.myRetired.push(`${p.pos} ${playerName(p)} (age ${p.age})`); else if (p.ovr >= 78) report.leagueRetired.push(`${playerName(p)} (${p.pos}, ${p.teamId || 'FA'})`);
       if (p.teamId) { const t = S.teams[p.teamId]; t.roster = t.roster.filter(x => x !== p.id); }
       NAMESET.delete(p.firstName + ' ' + p.lastName);
       delete S.players[p.id];
@@ -865,6 +875,7 @@ function runOffseasonProcessing() {
     if (p.age >= 30) for (const k of ['SPD', 'ACC']) p.ratings[k] = clamp(p.ratings[k] - ri(1, 3), 25, 99);
     recalcOvr(p);
     if (p.teamId === S.user && Math.abs(p.ovr - before) >= 3) report.progressed.push(`${playerName(p, true)} ${before} → ${p.ovr}`);
+    if (p.teamId === S.user && p.ovr !== before) report.dev.push({ name: playerName(p, true), pos: p.pos, age: p.age + 1, before, after: p.ovr });
     p.age++; p.yearsPro++;
     p.stats.season = emptyStats(); p.injury = 0; p.offers = 0; p.spurned = 0;
     p.morale = Math.round((p.morale + 70) / 2);
@@ -887,7 +898,7 @@ function runOffseasonProcessing() {
       c.yearsLeft--; c.age++;
       if (c.yearsLeft <= 0) {
         if (t.abbr !== S.user && c.rating >= 65 && chance(0.6)) c.yearsLeft = ri(1, 3);
-        else { if (t.abbr === S.user) addNews(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract expired.`); t[slot] = null; delete S.coaches[c.id]; }
+        else { if (t.abbr === S.user) { addNews(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract expired.`); report.coachesLost.push(`Your ${c.role} ${c.firstName} ${c.lastName}'s contract ran out.`); } t[slot] = null; delete S.coaches[c.id]; }
       }
     }
     // prestige
@@ -913,6 +924,7 @@ function runOffseasonProcessing() {
   S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
   // free agents' asking prices refresh
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+  report.capNew = S.cap;
   S.offseasonReport = report;
   S.phase = 'RESIGN';
   return report;

@@ -214,13 +214,14 @@ const UI = {
   tab_home() {
     const t = S.teams[S.user];
     let main = '';
-    if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') {
+    if (typeof OFF !== 'undefined' && OFF.isOffseason()) {
+      main = OFF.card(t);
+    } else if (S.phase === 'REGULAR' || S.phase === 'PLAYOFFS') {
       const g = userGame();
       if (g && !g.played) {
         const opp = S.teams[g.home === S.user ? g.away : g.home], ur = teamRatings(t), or = teamRatings(opp);
         main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
-          <div class="ng-wx">${(w => `${WEATHER.ICON[w.type]} Forecast: ${WEATHER.text(w)}`)(WEATHER.forGame(g))}</div>
-          <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vs">VS</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
+          <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vscol"><div class="vs">VS</div>${(w => `<div class="ngwx" title="${esc(WEATHER.text(w))}"><span class="ngwx-i">${WEATHER.ICON[w.type]}</span><b>${w.type === 'dome' ? 'Dome' : w.temp + '°'}</b><span>${w.type === 'dome' ? 'Indoors' : WEATHER.LABEL[w.type]}${w.type !== 'dome' && w.mph >= 6 ? ` · ${w.mph} mph` : ''}</span></div>`)(WEATHER.forGame(g))}</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
           ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
           ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
           <div class="row gap"><button class="btn primary big grow" onclick="UI.playGame()">${UI.liveFor(g) ? '▶ RESUME' : '▶ PLAY'}</button><button class="btn big" onclick="UI.simGame()">SIM</button></div></div>`;
@@ -256,7 +257,7 @@ const UI = {
         <div class="row gap"><button class="btn grow" onclick="UI.go('market','fa')">Free agents</button><button class="btn primary grow" onclick="UI.advanceFA()">${S.faDay >= CONFIG.FA_DAYS ? 'Finish →' : 'Next day →'}</button></div></div>`;
     }
     const ur = teamRatings(t), warns = depthWarnings(t);
-    const tools = warns.length ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+    const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
     return `${main}${tools}
       <div class="grid2">
@@ -366,7 +367,7 @@ const UI = {
   toOffseason() {
     runOffseasonProcessing();
     if (S.fired) { UI.fired(); return; }
-    UI.autosave(); UI.render(); UI.checkAlerts();
+    UI.autosave(); UI.render(); OFF.review(() => UI.checkAlerts());
   },
   fired() {
     const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
@@ -381,8 +382,8 @@ const UI = {
     if (exp) UI.confirm('Let players walk?', `${exp} player(s) with expiring contracts will become free agents.`, 'Go to draft', go); else go();
   },
   advanceFA() {
-    advanceFADay(); UI.autosave();
-    if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast('Day ' + S.faDay + ' of free agency.');
+    const before = OFF.snapshotFA(); advanceFADay(); OFF.recordDay(before); UI.autosave();
+    if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast(`Day ${S.faDay} of free agency. ${(OFF.lastDay || []).length} players signed elsewhere yesterday.`);
     UI.render(); UI.checkAlerts();
   },
 
