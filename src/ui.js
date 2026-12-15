@@ -98,7 +98,7 @@ const UI = {
       <li><b>Pick a play</b> from the playbook tabs: Run, Short, Deep, or Option (trick plays). Your OC suggests a play every down based on the situation and the defense. Tap <b>Run it</b> to take his advice.</li>
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
-      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Drag anywhere on the lower part of the screen to steer him yourself, and let go to hand control back.</li>
+      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Hold the move pad in the bottom-left corner and slide your thumb toward any direction to steer him yourself (or drag anywhere on the lower part of the screen); let go to hand control back. You can turn the pad off in the pause menu.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
@@ -746,6 +746,7 @@ const UI = {
       <label class="small row gap"><input type="checkbox" ${UI.autoDef ? 'checked' : ''} onchange="UI.setAutoDef(this.checked)"> Always sim their drives with my DC's call</label></div>`);
   },
   defPick(k) { AUDIO.init(); AUDIO.click(); UI.html('#gOverlay', ''); resolveOppDrive(k); },
+  setDpad(v) { UI.dpadOn = v; try { localStorage.setItem('cgl_dpad', v ? '1' : '0'); } catch (e) {} if (UI.syncDpad) UI.syncDpad(); },
   setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); },
   setLength(k) { try { localStorage.setItem('cgl_len', k); } catch (e) {} },
   playDiagram(name) {
@@ -822,7 +823,7 @@ const UI = {
     let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {} if (!n || typeof n !== 'object') n = {};
     if ((n[kind] || 0) >= 4 || UI.tipsOff) return '';
     n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
-    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw, then tap CATCH as the ring closes on the ball. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer. Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
+    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw, then tap CATCH as the ring closes on the ball. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Steer with the move pad (bottom left) or drag anywhere. Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
   },
   // every tip shows at most 3 times (ever), briefly; tips can be turned off in the pause menu
   hint(t) {
@@ -854,7 +855,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="UI.setDpad(!UI.dpadOn);UI.togglePause();UI.togglePause()">Move pad: ${UI.dpadOn ? 'On' : 'Off'}</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
     else { p.hidden = true; }
   },
   // Leave a live game for the hub. The game keeps its last checkpoint (start of the current play call or opponent drive),
@@ -963,6 +964,36 @@ function boot() {
     });
     const end = ev => { if (!g || ev.pointerId !== g.id) return; if (!g.done) { g.pts.push({ x: ev.clientX, y: ev.clientY }); classify(true); } g = null; };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  })();
+  // MOVE PAD (bottom left): hold it and slide your thumb toward any direction (all 360°) to run that way.
+  // The old "touch anywhere and drag" stick still works too. Shown whenever the MOVES button is.
+  (() => {
+    const pad = $('#dpad'), knob = $('#dpadKnob'), jb = $('#jukeBtn'); let pid = null;
+    try { UI.dpadOn = localStorage.getItem('cgl_dpad') !== '0'; } catch (e) { UI.dpadOn = true; }
+    const set = (x, y) => {
+      const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+      let dx = x - cx, dy = y - cy; const d = Math.hypot(dx, dy);
+      if (d < R * 0.12) { INPUT.jx = 0; INPUT.jy = 0; knob.style.transform = ''; return; }
+      const m = Math.min(1, d / (R * 0.45));                          // full speed a short slide from the middle
+      INPUT.jx = dx / d * m; INPUT.jy = -dy / d * m;
+      const k = Math.min(d, R * 0.5); knob.style.transform = `translate(${(dx / d * k).toFixed(1)}px,${(dy / d * k).toFixed(1)}px)`;
+    };
+    const release = () => { if (pid == null) return; pid = null; INPUT.jx = 0; INPUT.jy = 0; knob.style.transform = ''; pad.classList.remove('on'); };
+    pad.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); AUDIO.init(); if (!G || G.paused) return;
+      pid = ev.pointerId; try { pad.setPointerCapture(pid); } catch (e) {}
+      pad.classList.add('on'); set(ev.clientX, ev.clientY);
+    });
+    pad.addEventListener('pointermove', ev => { if (ev.pointerId !== pid) return; ev.preventDefault(); if (!G || G.paused) return release(); set(ev.clientX, ev.clientY); });
+    const end = ev => { if (ev.pointerId === pid) release(); };
+    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+    UI.syncDpad = () => {
+      const show = !jb.hidden && UI.dpadOn;
+      if (!show) release();
+      pad.hidden = !show; pad.classList.toggle('raised', jb.classList.contains('raised'));
+      $('#gameUI').classList.toggle('dpad-on', show); $('#gameUI').classList.toggle('dpad-up', show && jb.classList.contains('raised'));
+    };
+    new MutationObserver(UI.syncDpad).observe(jb, { attributes: true, attributeFilter: ['hidden', 'class'] });
   })();
   try { UI.tipsOff = localStorage.getItem('cgl_tipsoff') === '1'; } catch (e) {}
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());
