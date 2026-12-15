@@ -383,6 +383,10 @@ function setupFormation(playName) {
 // keep a route inside the field: anything past the back of the end zone is pulled in,
 // so go routes stop at the end line and corners/fades flatten out along it
 const BACK_LINE = 118.5;
+// pass-defense tuning (deep balls)
+const TUNE_OFF = { airReact: [0.15, 0.25], reach: 4, airMul: 1.03, lag: true, distPen: 0.006, deepPc: 0.88 };   // you have the ball
+const TUNE_DEF = { airReact: [0, 0], reach: 99, airMul: 1.15, lag: false, distPen: 0.012, deepPc: 0.95 };      // the AI has the ball
+const TUNE = Object.assign({}, TUNE_OFF);
 function fitRoute(pts, e) {
   const out = [];
   for (const p of pts) {
@@ -450,7 +454,12 @@ function snap() {
   G.catchSpot = null; G.phase = 'pre';
   G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
+  for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
+    const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
+    e.lag = clamp(rf(0.2, 1.5) + (1 - liveRating(e, 'COV') / 99) * 1.0 + spdGap * 0.05, 0.2, 2.4);
+  }
   if (play.type === 'qbrun' && play.run.sneak) { G.qbRunner = true; G.phase = 'run'; }
+  Object.assign(TUNE, G.def ? TUNE_DEF : TUNE_OFF);
   G.aiQbT = 0; for (const e of G.ents) { e.diveT = 0; e.hitStick = false; e.rblock = null; }
   if (G.def) DEF.onSnap();
   G.stats.plays++; G.drive.plays++;
@@ -715,7 +724,9 @@ function defenseAI(e, dt, mul, qb, los) {
   }
   // ball in the air: break on it
   if (Bl.state === 'air' && !Bl.pitch) {
-    if (Math.hypot(Bl.tx - e.x, Bl.ty - e.y) < 12) { steer(e, Bl.tx, Bl.ty, mul * 1.15, dt); return; }
+    const react = TUNE.airReact[0] + TUNE.airReact[1] * (1 - liveRating(e, 'AWR') / 99);
+    const dSpot = Math.hypot(Bl.tx - e.x, Bl.ty - e.y), tLeft = Math.max(0, Bl.dur - Bl.t);
+    if (Bl.t > react && dSpot < 12 && dSpot - entSpeed(e) * (tLeft + 0.3) < TUNE.reach) { steer(e, Bl.tx, Bl.ty, mul * TUNE.airMul, dt); return; }
   }
   const tgt = c || (Bl.pitch ? Bl.target : null);
   const pursuing = G.phase === 'run' || (tgt && tgt !== qb) || (tgt === qb && (qb.y > los || G.qbRunner));
@@ -737,10 +748,10 @@ function defenseAI(e, dt, mul, qb, los) {
     const cush = cbCushion();
     const jam = G.oppDc && G.oppDc.scheme === 'Man Press' && G.t < 0.2 + G.react;
     if (jam && v2.dist(wr, e) < 2.5) wr.stumble = Math.max(wr.stumble, 0.05);
-    if (!e.turned && v2.dist(wr, e) < 2.7 && wr.vy > 4.5 && G.t > G.react + 0.2) e.turned = true;   // he's closed the cushion going deep: flip the hips and run
+    if (!e.turned && v2.dist(wr, e) < 2.7 && wr.vy > 4.5 && G.t > G.react + 0.2) { e.turned = true; e.flipT = TUNE.lag ? clamp(0.15 + 0.25 * (1 - liveRating(e, 'AGI') / 99) + (wr.p.ratings.SPD - e.p.ratings.SPD) / 250, 0.05, 0.45) : 0; }   // flipping the hips costs a beat   // he's closed the cushion going deep: flip the hips and run
     if (e.turned && wr.vy < 0.5) { e.turned = false; e.recover = 0.35; }                          // he stopped or came back: the corner is a step late
     if (e.recover > 0) { e.recover -= dt; steer(e, e.x, e.y + 0.6, mul * 0.5, dt); return; }
-    if (e.turned) { const inside = wr.x < 26.67 ? 1 : -1; const ty = wr.y < e.y - 0.3 ? e.y + 2 : wr.y - 0.5 + wr.vy * 0.12; steerAround(e, wr.x + inside * 1.4 + wr.vx * 0.2, ty, mul * 1.03, dt, wr); return; }
+    if (e.turned) { const inside = wr.x < 26.67 ? 1 : -1; if (e.flipT > 0) { e.flipT -= dt; mul *= 0.72; } const ty = wr.y < e.y - 0.3 ? (TUNE.lag ? Math.max(wr.y + 1.0 + wr.vy * 0.15, e.y + 0.4) : e.y + 2) : (TUNE.lag ? wr.y - (e.lag || 1) + wr.vy * 0.05 : wr.y - 0.5 + wr.vy * 0.12); steerAround(e, wr.x + inside * 1.4 + wr.vx * 0.2, ty, mul * 1.03, dt, wr); return; }
     steerAround(e, wr.x + wr.vx * 0.35, wr.y + cush + wr.vy * 0.25, mul * 1.03, dt, wr); return;
   }
   if (role === 'S1') {
@@ -988,7 +999,7 @@ function resolvePass() {
   const nearD = defs[0] && defs[0][1] <= 1.5 ? defs[0][0] : null;
   const deep = B.dist >= 15;
   let pc = 0, pi = 0;
-  if (recv && !nearD) { pc = 0.95; pi = 0; }
+  if (recv && !nearD) { pc = deep ? TUNE.deepPc : 0.95; pi = 0; }
   else if (recv && nearD) { pc = 0.6; pi = 0.06; }
   else if (!recv && nearD && defs[0][1] <= 1.2) { pc = 0; pi = B.dist >= 15 ? 0.15 : 0.25; }
   if (recv) {
@@ -1000,7 +1011,7 @@ function resolvePass() {
       if (G.oppDc.scheme === 'Cover 2') adj += deep ? -10 * m : 5 * m;
       if (G.oppDc.scheme === 'Blitz Heavy' && deep) adj += 8 * m;
     }
-    pc = clamp(pc + adj / 100 - Math.max(0, B.dist - 15) * 0.012, 0.02, 0.98); pi = Math.max(0, pi - adj / 200);
+    pc = clamp(pc + adj / 100 - Math.max(0, B.dist - 15) * TUNE.distPen, 0.02, 0.98); pi = Math.max(0, pi - adj / 200);
   }
   if (nearD && nearD.p.traits.includes('Ballhawk')) pi += 0.08;
   // your CATCH timing
