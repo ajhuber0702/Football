@@ -1,0 +1,382 @@
+/* =====================================================================
+   HEAD-TO-HEAD — two phones, one game, through a 4-letter room code.
+   The team with the ball runs the live game on its own phone and is the
+   authority for that drive. Before each snap the other phone picks the
+   defense (Blitz / Zone / Man). After each play the offense sends a compact
+   replay (player positions at 10 frames a second, banners, score, clock),
+   and the defending phone plays it back. When the drive ends, the offense
+   says who gets the ball next and where, and the phones swap roles.
+   Both phones build the same league from a shared seed, so rosters match.
+   ===================================================================== */
+const H2H = {
+  PROTO: 1, URL: '/api/relay', POLL_MS: 750, DEF_SECONDS: 20,
+  REC_STATES: new Set(['PRE_SNAP', 'LIVE', 'DEAD', 'SCORE', 'KICK_FLIGHT', 'PUNT_RET', 'RETURN', 'RET_DEAD', 'CONV_DONE', 'TURNOVER']),
+  DEF_SCHEME: { Blitz: 'Blitz Heavy', Zone: 'Cover 2', Man: 'Man Press' },
+  s: null,               // session: { code, me:'H'|'G', them, after, active, ... }
+  available() { return !!window.LOGO_IMG_BASE && typeof fetch === 'function'; },
+
+  /* ---------- network ---------- */
+  async api(body, tries = 3) {
+    for (let i = 0; i < tries; i++) {
+      try {
+        const r = await fetch(H2H.URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { H2H.netOk(); return j; }
+        if (r.status === 503 && j.error === 'not_configured') throw new Error('Multiplayer is not set up on the server yet.');
+        if (r.status >= 400 && r.status < 500) throw new Error(j.error || 'Request refused');
+      } catch (e) { if (i === tries - 1 || /set up|refused|bad/.test(e.message)) { H2H.netBad(); throw e; } }
+      await new Promise(r => setTimeout(r, 400 * (i + 1)));
+    }
+  },
+  sendQ: Promise.resolve(),
+  send(msg) {
+    const s = H2H.s; if (!s) return;
+    H2H.sendQ = H2H.sendQ.then(() => H2H.api({ op: 'send', code: s.code, from: s.me, body: JSON.stringify(msg) }, 6)).catch(() => UI.toast('Connection problem. Retrying…'));
+    return H2H.sendQ;
+  },
+  async pollLoop() {
+    const s = H2H.s;
+    while (H2H.s === s && s.active) {
+      try {
+        const j = await H2H.api({ op: 'poll', code: s.code, from: s.me, after: s.after }, 1);
+        for (const m of (j.msgs || [])) { s.after = Math.max(s.after, m.id); let body; try { body = JSON.parse(m.body); } catch (e) { continue; } s.lastHeard = Date.now(); H2H.onMsg(body); }
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, H2H.POLL_MS));
+    }
+  },
+  netOk() { if (H2H.s && H2H.s.offline) { H2H.s.offline = false; if (G && G.h2h) pushBanner('RECONNECTED', '#0F172A', 0.8, true); } },
+  netBad() { if (H2H.s && !H2H.s.offline) { H2H.s.offline = true; UI.toast('Connection lost. Trying again…'); } },
+  stop() { if (H2H.s) H2H.s.active = false; H2H.s = null; clearInterval(H2H._defTimer); },
+
+  /* ---------- lobby ---------- */
+  lobby() {
+    UI._onTitle = false;
+    if (!H2H.available()) { UI.toast('Play a friend works in the installed app.'); return; }
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.stop();UI.title()">← Back</button><h2>Play a friend</h2></div>
+      <p class="muted">One game on two phones. When you have the ball you play it live while your friend calls the defense, then you swap. Nothing is saved to your franchise.</p>
+      <div class="col gap"><button class="btn primary big" onclick="H2H.hostSetup()">Host a game</button><button class="btn big" onclick="H2H.joinSetup()">Join with a code</button></div></div>`);
+  },
+  teamPicker(sel, taken, fn) {
+    return `<div class="teamrow">${TEAMS_DATA.map(t => `<button class="tpick ${sel === t.abbr ? 'on' : ''}" ${t.abbr === taken ? 'disabled style="opacity:.3"' : ''} onclick="${fn}('${t.abbr}')">${logoSVG(t, 40)}<span>${t.abbr}</span></button>`).join('')}</div>`;
+  },
+  hostSetup(abbr) {
+    H2H._pick = abbr || H2H._pick || 'IVF';
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.lobby()">← Back</button><h2>Host a game</h2></div>
+      <h3>Your team</h3>${H2H.teamPicker(H2H._pick, null, 'H2H.hostSetup')}
+      <p class="small muted">Game length: ${gameLengthKey()} (${gameHalfLen() / 60}:00 halves). Change it on the title screen.</p>
+      <button class="btn primary big" onclick="H2H.host()">Create room</button></div>`);
+  },
+  async host() {
+    const team = H2H._pick;
+    UI.html('#app', `<div class="page center"><h2>Creating room…</h2></div>`);
+    let code;
+    try { code = (await H2H.api({ op: 'create' })).code; } catch (e) { UI.toast(e.message || 'Could not reach the server.'); H2H.hostSetup(); return; }
+    const seed = (Math.random() * 2 ** 32) >>> 0;
+    H2H.stop();
+    H2H.s = { code, me: 'H', them: 'G', after: 0, active: true, seed, teams: { H: team }, halfLen: gameHalfLen(), phase: 'lobby' };
+    await H2H.send({ t: 'hello', proto: H2H.PROTO, seed, team, halfLen: H2H.s.halfLen, fp: H2H.fingerprint(seed, team) });
+    H2H.pollLoop();
+    H2H.waitScreen();
+  },
+  waitScreen() {
+    const s = H2H.s, t = TEAMS_DATA.find(x => x.abbr === s.teams.H);
+    UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.stop();H2H.lobby()">Cancel</button></div>
+      ${logoSVG(t, 72)}<h3>${esc(t.city)} ${esc(t.name)}</h3>
+      <p class="muted">Tell your friend to open Gridiron Franchise, tap <b>Play a friend</b>, then <b>Join with a code</b>, and enter:</p>
+      <div class="roomcode">${s.code}</div>
+      <button class="btn" onclick="H2H.share()">Share code</button>
+      <p class="small muted mt">Waiting for your friend to join…</p></div>`);
+  },
+  share() {
+    const s = H2H.s, txt = `Play me in Gridiron Franchise! Open ${location.origin}, tap Play a friend, then Join with a code: ${s.code}`;
+    if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { try { navigator.clipboard.writeText(txt); UI.toast('Copied.'); } catch (e) {} }
+  },
+  joinSetup() {
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.lobby()">← Back</button><h2>Join a game</h2></div>
+      <p class="muted">Enter the 4-letter code from your friend's screen.</p>
+      <input id="h2hCode" class="input roomcode-in" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z]/g,'')">
+      <button class="btn primary big" onclick="H2H.join()">Find game</button></div>`);
+    setTimeout(() => { const i = document.getElementById('h2hCode'); if (i) i.focus(); }, 50);
+  },
+  async join() {
+    const code = (document.getElementById('h2hCode') || {}).value || '';
+    if (!/^[A-Z]{4}$/.test(code)) { UI.toast('Codes are 4 letters.'); return; }
+    UI.html('#app', `<div class="page center"><h2>Looking for ${code}…</h2></div>`);
+    let hello = null;
+    try {
+      const j = await H2H.api({ op: 'poll', code, from: 'G', after: 0 });
+      for (const m of j.msgs || []) { try { const b = JSON.parse(m.body); if (b.t === 'hello') hello = { b, id: m.id }; } catch (e) {} }
+    } catch (e) { UI.toast(e.message || 'Could not reach the server.'); H2H.joinSetup(); return; }
+    if (!hello) { UI.toast('No game with that code. Check it and try again.'); H2H.joinSetup(); return; }
+    const b = hello.b;
+    if (b.proto !== H2H.PROTO || H2H.fingerprint(b.seed, b.team) !== b.fp) { UI.toast('Your friend has a different version. Close and reopen the app on both phones.'); H2H.lobby(); return; }
+    H2H.stop();
+    H2H.s = { code, me: 'G', them: 'H', after: hello.id, active: true, seed: b.seed, teams: { H: b.team }, halfLen: b.halfLen, phase: 'lobby' };
+    H2H.pollLoop();
+    H2H.guestPick();
+  },
+  guestPick(abbr) {
+    const s = H2H.s; if (!s) return;
+    const host = TEAMS_DATA.find(x => x.abbr === s.teams.H);
+    H2H._pick = abbr || (H2H._pick && H2H._pick !== s.teams.H ? H2H._pick : TEAMS_DATA.find(t => t.abbr !== s.teams.H).abbr);
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
+      <div class="row gap">${logoSVG(host, 44)}<div><div class="small muted">Your opponent</div><b>${esc(host.city)} ${esc(host.name)}</b></div></div>
+      <h3>Your team</h3>${H2H.teamPicker(H2H._pick, s.teams.H, 'H2H.guestPick')}
+      <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
+  },
+  guestReady() {
+    const s = H2H.s; if (!s) return;
+    s.teams.G = H2H._pick;
+    H2H.send({ t: 'join', team: s.teams.G });
+    UI.html('#app', `<div class="page center"><h2>Ready!</h2><p class="muted">Waiting for the host to start…</p></div>`);
+  },
+  fingerprint(seed, hostTeam) {
+    const keep = S, keepNames = typeof NAMESET !== 'undefined' ? NAMESET : null;
+    newLeague(hostTeam, seed);
+    let h = 0; const str = JSON.stringify(Object.values(S.players).slice(0, 120).map(p => [p.lastName, p.pos, p.ovr]));
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+    S = keep; if (keepNames) NAMESET = keepNames;
+    return h;
+  },
+
+  /* ---------- starting the game ---------- */
+  startGame(firstRecv) {
+    const s = H2H.s; s.phase = 'game';
+    UI.exhibitionBackup = S && !S.exhibition ? exportSave() : UI.exhibitionBackup;
+    newLeague(s.teams.H, s.seed); S.user = s.teams[s.me]; S.exhibition = true; UI.theme();
+    const g = { home: s.teams.H, away: s.teams.G, week: 0, played: false, hs: 0, as: 0 };
+    UI._snap = snapshotStats(g);
+    s.firstRecv = firstRecv; s.playN = 0; s.queue = []; s.busy = false; s.otDrives = 0;
+    startLiveGame({ game: g, exhibition: true, h2h: true, onEnd: res => { H2H.send({ t: 'fin' }); setTimeout(() => H2H.stop(), 1500); UI.boxScore(g, res); } });
+  },
+  begin() {
+    const s = H2H.s;
+    G.h2h = true; G.halfLen = s.halfLen; G.clock = s.halfLen;
+    G.baseOppDc = G.oppDc;
+    if (s.firstRecv === s.me) H2H.drive({ how: 'KO', note: 'You receive the opening kickoff.' });
+    else H2H.watch();
+  },
+  scoreMsg() { const s = H2H.s; return { [s.me]: G.score.user, [s.them]: G.score.opp }; },
+  applyScore(sc) { const s = H2H.s; if (!sc) return; G.score.user = sc[s.me] || 0; G.score.opp = sc[s.them] || 0; },
+
+  /* ---------- my drive ---------- */
+  drive(next) {
+    const s = H2H.s; s.driving = true; s.rec = null;
+    G.watching = false; UI.html('#gOverlay', '');
+    G.oppDc = G.baseOppDc;
+    if (next.how === 'OT35') { G.clock = 90; newUserDrive(35, next.note || 'Overtime: your drive'); }
+    else if (next.how === 'SPOT') newUserDrive(clamp(next.spot, 11, 109), next.note || 'Your ball');
+    else startReturn('KO', null, next.note || 'Kickoff coming your way');
+  },
+  // called by toPlaySelect when it's my ball: send the last play's replay, then ask for a defense
+  onPlaySelect() {
+    const s = H2H.s; if (!s || !s.driving) return;
+    H2H.flush();
+    if (G.lastDefCall) { pushBanner('THEY CALLED ' + G.lastDefCall.toUpperCase(), '#0F172A', 0.9, true); G.lastDefCall = null; }
+    G.oppDc = G.baseOppDc; s.def = null; s.pendingPlay = null;
+    const d = G.drive;
+    H2H.send({ t: 'awaitDef', n: ++s.playN, d: H2H.dr(d), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
+  },
+  // choosePlay asks this first; returns true when the defense is in
+  defReady(name) {
+    const s = H2H.s; if (!s || !s.driving) return true;
+    if (s.def) return true;
+    s.pendingPlay = name;
+    const opp = G.opp;
+    UI.html('#gOverlay', `<div class="oppcard center h2hwait">${logoSVG(opp, 40)}<b>Waiting for ${esc(opp.abbr)} to call the defense…</b><div class="small muted">Your play: ${esc(name)}</div><button class="btn ghost sm" onclick="H2H.cancelPending()">Change play</button></div>`);
+    return false;
+  },
+  cancelPending() { const s = H2H.s; if (s) s.pendingPlay = null; UI.gamePlaySelect(); },
+  gotDef(m) {
+    const s = H2H.s; if (!s.driving || m.n !== s.playN) return;
+    s.def = m.call;
+    const real = G.baseOppDc;
+    G.oppDc = { scheme: H2H.DEF_SCHEME[m.call] || 'Man Press', rating: real ? real.rating : 60, trait: real ? real.trait : '', lastName: real ? real.lastName : '' };
+    G.lastDefCall = m.call;
+    if (s.pendingPlay && G.state === 'PLAY_SELECT') { const n = s.pendingPlay; s.pendingPlay = null; choosePlay(n); }
+  },
+  // record frames while the ball is live on my phone
+  tick(dt) {
+    const s = H2H.s; if (!s || !s.driving) return;
+    if (!H2H.REC_STATES.has(G.state)) return;
+    if (G.state === 'PRE_SNAP' && G.stateT > 0.8) return;
+    if (!s.rec) s.rec = { t: 0, acc: 0.1, frames: [], banners: [], d0: H2H.dr(G.drive) };
+    const r = s.rec; r.t += dt; r.acc += dt;
+    if (r.acc >= 0.1) { r.acc -= 0.1; if (r.frames.length < 400) r.frames.push(H2H.frame()); }
+  },
+  dr(d) { return d ? { los: d.los, firstLine: d.firstLine, down: d.down, ballX: d.ballX, conv: d.conv || null } : null; },
+  frame() {
+    const R = v => Math.round(v * 10);
+    const e = G.ents.map(x => [x.side === 'O' ? 1 : 0, x.p && x.p.jersey != null ? x.p.jersey : '', R(x.x), R(x.y), Math.round(Math.atan2(x.fy || 0, x.fx || 0) * 100), Math.round((x.hop || 0) * 100)]);
+    const B = G.ball; let b = 0;
+    if (B) {
+      const st = { held: 0, air: 1, loose: 2, tee: 3, dead: 4 }[B.state] ?? 0;
+      const rot = B.state === 'air' ? Math.atan2((B.ty || 0) - (B.fy || 0), (B.tx || 0) - (B.fx || 0)) * -1 + Math.PI / 2 + (B.kick ? B.spin || 0 : 0) : B.state === 'loose' ? B.spin || 0 : 0;
+      b = [st, R(B.x), R(B.y), R(B.h || 0), R(B.arc || 1), Math.round(rot * 100)];
+    }
+    return { e, b };
+  },
+  flush() {
+    const s = H2H.s; if (!s || !s.driving || !s.rec) return;
+    const r = s.rec; s.rec = null;
+    if (!r.frames.length) return;
+    H2H.send({ t: 'play', frames: r.frames, banners: r.banners, d0: r.d0, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
+  },
+  banner(text, color, hold, small) { const s = H2H.s; if (s && s.driving && s.rec) s.rec.banners.push([Math.round(s.rec.t * 100) / 100, text, color, hold, small ? 1 : 0]); },
+  // endUserDrive comes here: decide who gets the ball next
+  driveEnded(kind, spot) {
+    const s = H2H.s; H2H.flush();
+    s.driving = false;
+    const other = s.them, tied = G.score.user === G.score.opp;
+    let next;
+    if (G.ot > 0) {
+      s.otDrives++;
+      if (s.otDrives % 2 === 1) next = { who: other, how: 'OT35', note: 'Overtime: your drive' };
+      else if (tied && G.ot < 3) next = { who: other, how: 'OT35', ot: G.ot + 1, msg: 'OVERTIME ' + (G.ot + 1), note: 'Overtime: your drive' };
+      else next = { final: true };
+    } else if (G.clock <= 0) {
+      if (G.half === 1) next = { who: s.firstRecv === 'H' ? 'G' : 'H', how: 'KO', half: 2, msg: 'HALFTIME', note: 'You receive the second-half kickoff.' };
+      else if (tied) next = { who: 'H', how: 'OT35', ot: 1, msg: 'OVERTIME', note: 'Overtime: your drive' };
+      else next = { final: true };
+    } else if (kind === 'TD' || kind === 'FG' || kind === 'SAFETY') next = { who: other, how: 'KO' };
+    else next = { who: other, how: 'SPOT', spot: clamp(Math.round((120 - spot) * 2) / 2, 11, 109), note: { PUNT: 'Your ball after the punt', TO: 'Turnover! Your ball', DOWNS: 'Stopped on downs. Your ball', MISS: 'Missed field goal. Your ball' }[kind] };
+    const m = { t: 'drive', kind, next, score: H2H.scoreMsg(), clock: G.clock, half: G.half, ot: G.ot, otDrives: s.otDrives };
+    H2H.send(m);
+    H2H.applyNext(m);
+  },
+  applyNext(m) {
+    const s = H2H.s, n = m.next;
+    H2H.applyScore(m.score); G.clock = m.clock; G.half = m.half; G.ot = m.ot || 0; s.otDrives = m.otDrives || 0;
+    if (n.final) { H2H.end(); return; }
+    if (n.half === 2) { G.half = 2; G.clock = G.halfLen; }
+    if (n.ot) { G.ot = n.ot; if (n.ot > 1) s.otDrives = 0; }
+    if (n.ot === 1) s.otDrives = 0;
+    const go = () => { if (n.who === s.me) H2H.drive(n); else H2H.watch(); };
+    if (n.msg) { G.state = 'MESSAGE'; UI.gameMessage(n.msg, `${G.user.abbr} ${G.score.user} — ${G.opp.abbr} ${G.score.opp}`, go); }
+    else go();
+  },
+  end() { H2H.s.ended = true; G.state = 'BETWEEN'; UI.html('#gOverlay', ''); finishLiveGame(); },
+
+  /* ---------- their drive: call the defense and watch the replays ---------- */
+  watch() {
+    const s = H2H.s; s.driving = false; G.watching = true;
+    G.state = 'WATCH'; G.stateT = 0; G.ctrl = null;
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
+    H2H.watchCard();
+    H2H.pump();
+  },
+  watchCard(txt) {
+    const opp = G.opp, d = G.drive;
+    UI.html('#gOverlay', `<div class="oppcard center h2hwait">${logoSVG(opp, 40)}<b>${esc(opp.abbr)} has the ball</b><div class="small muted">${txt || 'They are calling a play…'}</div></div>`);
+  },
+  onMsg(m) {
+    const s = H2H.s; if (!s) return;
+    if (m.t === 'bye') { H2H.left(); return; }
+    if (s.phase === 'lobby') {
+      if (s.me === 'H' && m.t === 'join') {
+        if (m.team === s.teams.H) return;
+        s.teams.G = m.team;
+        const first = Math.random() < 0.5 ? 'H' : 'G';
+        H2H.send({ t: 'start', first, teams: s.teams });
+        H2H.startGame(first);
+      } else if (s.me === 'G' && m.t === 'start') H2H.startGame(m.first);
+      return;
+    }
+    if (!G || !G.h2h) return;
+    if (m.t === 'def') { H2H.gotDef(m); return; }
+    if (m.t === 'fin') return;
+    s.queue.push(m); H2H.pump();
+  },
+  pump() {
+    const s = H2H.s; if (!s || s.busy || !G || !G.h2h || s.driving) return;
+    const m = s.queue.shift(); if (!m) return;
+    if (m.t === 'awaitDef') H2H.defPanel(m);
+    else if (m.t === 'play') H2H.replay(m);
+    else if (m.t === 'drive') { H2H.applyNext(m); H2H.pump(); }
+    else H2H.pump();
+  },
+  defPanel(m) {
+    const s = H2H.s; s.busy = true;
+    G.drive = Object.assign({}, G.drive || {}, m.d); H2H.applyScore(m.score); G.clock = m.clock;
+    G.state = 'WATCH';
+    const adv = dcAdvice(), d = m.d, togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
+    const where = d.conv ? 'Two-point try' : `${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'their ' + Math.round(d.los - 10) : 'your ' + Math.round(110 - d.los)}`;
+    let left = H2H.DEF_SECONDS;
+    const draw = () => UI.html('#gOverlay', `<div class="oppcard defcall"><div class="row gap">${logoSVG(G.opp, 40)}<div><div class="small muted">${esc(G.opp.abbr)} ball · ${where}</div><b class="big-t banner-text">CALL THE DEFENSE</b></div><span class="h2hclock">${left}</span></div>
+      <div class="small muted">${esc(adv.text)}</div>
+      <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="H2H.pickDef('${k}',${m.n})"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div></div>`);
+    draw();
+    clearInterval(H2H._defTimer);
+    H2H._defTimer = setInterval(() => { left--; if (left <= 0) H2H.pickDef(adv.call, m.n); else { const c = document.querySelector('.h2hclock'); if (c) c.textContent = left; } }, 1000);
+  },
+  pickDef(call, n) {
+    const s = H2H.s; if (!s || !s.busy) return;
+    clearInterval(H2H._defTimer); AUDIO.init(); AUDIO.click();
+    H2H.send({ t: 'def', call, n });
+    H2H.watchCard(`You called ${call}. Waiting for the snap…`);
+    s.busy = false; H2H.pump();
+  },
+  replay(m) {
+    const s = H2H.s; s.busy = true; clearInterval(H2H._defTimer);
+    if (m.d0) G.drive = Object.assign({}, G.drive || {}, m.d0);
+    UI.html('#gOverlay', '');
+    G.rp = { m, t: 0, bi: 0, dur: m.frames.length * 0.1 };
+    G.state = 'REPLAY'; G.stateT = 0;
+    H2H.setFrame(0);
+  },
+  setFrame(t) {
+    const fr = G.rp.m.frames, i = Math.min(fr.length - 1, Math.floor(t / 0.1)), j = Math.min(fr.length - 1, i + 1), k = Math.min(1, t / 0.1 - i);
+    const A = fr[i], B = fr[j], same = A.e.length === B.e.length;
+    if (!G.ents || G.ents.length !== A.e.length || !G.ents[0] || !G.ents[0].replay) G.ents = A.e.map(() => ({ replay: true, p: { jersey: '' }, x: 0, y: 0, fx: 0, fy: 1, role: '', side: 'O' }));
+    A.e.forEach((a, n) => {
+      const b = same ? B.e[n] : a, e = G.ents[n];
+      e.side = a[0] ? 'O' : 'D'; e.p.jersey = a[1];
+      e.x = (a[2] + (b[2] - a[2]) * k) / 10; e.y = (a[3] + (b[3] - a[3]) * k) / 10;
+      const ang = a[4] / 100; e.fx = Math.cos(ang); e.fy = Math.sin(ang); e.hop = (a[5] || 0) / 100;
+    });
+    const ba = A.b, bb = B.b && ba && B.b[0] === ba[0] ? B.b : ba;
+    if (ba) {
+      const st = ['held', 'air', 'loose', 'tee', 'dead'][ba[0]];
+      G.ball = { state: st, x: (ba[1] + (bb[1] - ba[1]) * k) / 10, y: (ba[2] + (bb[2] - ba[2]) * k) / 10, h: (ba[3] + (bb[3] - ba[3]) * k) / 10, arc: ba[4] / 10, rot: ba[5] / 100, spin: 0 };
+    } else G.ball = null;
+  },
+  replayStep(dt) {
+    const rp = G.rp; if (!rp) return;
+    rp.t += dt;
+    const bs = rp.m.banners || [];
+    while (rp.bi < bs.length && bs[rp.bi][0] <= rp.t) {
+      const [, text, color, hold, small] = bs[rp.bi++];
+      H2H._replaying = true; pushBanner(text, color, hold, !!small); H2H._replaying = false;
+      if (/TOUCHDOWN/.test(text)) { AUDIO.td(); confetti(); }
+      else if (/INTERCEPT|FUMBLE|SACK/.test(text)) AUDIO.crowdSwell(0.25, 0.8);
+    }
+    if (rp.t < rp.dur) H2H.setFrame(rp.t);
+    if (rp.t >= rp.dur + 0.5) {
+      const m = rp.m; G.rp = null;
+      if (m.d1) G.drive = Object.assign({}, G.drive || {}, m.d1);
+      H2H.applyScore(m.score); G.clock = m.clock; G.half = m.half;
+      G.state = 'WATCH'; H2H.watchCard();
+      H2H.s.busy = false; H2H.pump();
+    }
+  },
+  // the watching phone is idle (waiting on the other side): say so if it takes a while
+  idleCheck() {
+    const s = H2H.s; if (!s || !G || !G.h2h || s.ended) return;
+    const quiet = Date.now() - (s.lastHeard || Date.now());
+    if (!s.driving && G.state === 'WATCH' && quiet > 60000 && !s.warned) { s.warned = true; H2H.watchCard('Still waiting on your friend. Their app may be closed.'); }
+    if (quiet < 60000) s.warned = false;
+  },
+  left() {
+    const s = H2H.s; if (!s || s.ended) return;
+    s.ended = true;
+    if (G && G.h2h) { G.state = 'MESSAGE'; UI.gameMessage('OPPONENT LEFT', 'Your friend left the game.', () => { H2H.stop(); UI.stopGame(); UI.endExhibition(); }); }
+    else { UI.toast('Your friend left.'); H2H.stop(); H2H.lobby(); }
+  },
+  quit() { H2H.send({ t: 'bye' }); const s = H2H.s; if (s) s.ended = true; setTimeout(() => H2H.stop(), 1500); UI.stopGame(); UI.endExhibition(); },
+};
+// banners that fire during my live play go into the replay
+(function () {
+  const pb = pushBanner;
+  pushBanner = function (text, color, hold, small) { pb(text, color, hold, small); if (G && G.h2h && !H2H._replaying) H2H.banner(text, color, hold === undefined ? 0.9 : hold, small); };
+})();
+setInterval(() => H2H.idleCheck(), 5000);

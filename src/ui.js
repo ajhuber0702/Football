@@ -43,6 +43,7 @@ const UI = {
           ${hasAny ? `<button class="btn big" onclick="UI.continueGame()">Continue</button>` : ''}
           ${hasAny ? `<button class="btn ghost big" onclick="UI.loadScreen()">Load</button>` : ''}
           <button class="btn ghost big" onclick="UI.exhibitionSetup()">Exhibition</button>
+          ${typeof H2H !== 'undefined' && H2H.available() ? '<button class="btn big" onclick="H2H.lobby()">Play a friend</button>' : ''}
           <button class="btn ghost big" onclick="UI.howTo()">How to Play</button>
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
@@ -772,7 +773,7 @@ const UI = {
   },
   // Contextual tips for the first few plays
   tipFor(kind) {
-    let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {}
+    let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {} if (!n || typeof n !== 'object') n = {};
     if ((n[kind] || 0) >= 4 || UI.tipsOff) return '';
     n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
     return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer, tap JUKE to dodge.' }[kind];
@@ -795,7 +796,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button><button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button><button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button></div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
     else { p.hidden = true; }
   },
   simRest() {

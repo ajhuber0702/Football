@@ -270,6 +270,7 @@ function startLiveGame(opts) {
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
+  if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') startReturn('KO', null, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);
 }
 function newUserDrive(startY, note) {
@@ -293,7 +294,7 @@ function resumeLive(L) {
   if (L.kind === 'def' || !L.drive) { runOppDrive(L.short); return; }
   G.drive = L.drive; pushBanner('GAME RESUMED', '#0F172A', 1.2, true); toPlaySelect();
 }
-function toPlaySelect() { G.state = 'PLAY_SELECT'; G.stateT = 0; G.play = null; setupFormation(null); G.suggestion = suggestPlay(); UI.gamePlaySelect(); saveLive('play'); }
+function toPlaySelect() { G.state = 'PLAY_SELECT'; G.stateT = 0; G.play = null; setupFormation(null); G.suggestion = suggestPlay(); UI.gamePlaySelect(); saveLive('play'); if (G.h2h) H2H.onPlaySelect(); }
 function availablePlays() { return Object.keys(PLAYS).filter(n => !PLAYS[n].scheme || (G.oc && G.oc.scheme === PLAYS[n].scheme)); }
 function mkEnt(p, side, role, x, y) {
   const pos = p.pos === role.replace(/\d/g, '') ? p.pos : role.replace(/\d/g, '');
@@ -364,6 +365,7 @@ function cbCushion() {
 }
 function choosePlay(name) {
   if (!availablePlays().includes(name)) return;
+  if (G.h2h && !H2H.defReady(name)) return;
   AUDIO.init(); AUDIO.click();
   const hist = G.lastPlays || [];
   const runsLately = hist.slice(0, 4).filter(n => isRunCall(n)).length;
@@ -940,6 +942,7 @@ function specialTeams(kind) {
 }
 function endUserDrive(kind, spot) {
   // kind: TD | TO | DOWNS | SAFETY | CLOCK
+  if (G.h2h) { H2H.driveEnded(kind, spot); return; }
   if (G.ot > 0 && G.otStage === 'user') { G.otStage = 'opp'; runOppDrive(false); return; }
   if (G.clock <= 0) { endHalf(); return; }
   const short = (kind === 'TO' || kind === 'DOWNS' || kind === 'MISS') && spot < 60;
@@ -1092,6 +1095,8 @@ function tick(dt) {
   else if (G.state === 'CONV_DONE') { settleStep(dt); if (G.stateT >= 2.0) finishConversion(); }
   else if (G.state === 'CONV_CHOICE' || G.state === 'OPP_DRIVE' || G.state === 'DEF_CALL') settleStep(dt);
   else if (G.state === 'TURNOVER') { settleStep(dt); if (G.stateT >= LIVE.TURNOVER_T) { G.state = 'BETWEEN'; endUserDrive(G.toKind, G.toSpot); } }
+  else if (G.state === 'REPLAY') H2H.replayStep(dt);
+  if (G.h2h && G.state !== 'REPLAY') H2H.tick(dt);
   // camera
   let target = G.ball ? G.ball.y : G.drive ? G.drive.los : 30;
   if (!(VIEW.frameN = (VIEW.frameN || 0) + 1) || VIEW.frameN % 20 === 0) { const ab = document.getElementById('actBar'); if (ab) VIEW.botPad = Math.max(96, ab.offsetHeight ? ab.offsetHeight + 12 : 110); }
@@ -1150,7 +1155,7 @@ function render() {
       G.badges.push({ e, x: bx, y: by, n, covered, off });
     }
     if (y < -40 || y > H + 40 || x < -40 || x > W + 40) continue;
-    const u = e.side === 'O' ? G.uni.user : G.uni.opp;
+    const u = (e.side === 'O') !== !!G.watching ? G.uni.user : G.uni.opp;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2 * ppy, gy + 0.3 * ppy, r, r * 0.8, 0, 0, 7); ctx.fill();
     if (e === G.ctrl && (G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN')) {
       ctx.strokeStyle = '#FACC15'; ctx.globalAlpha = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 4)); ctx.lineWidth = 3;
@@ -1190,7 +1195,7 @@ function render() {
     const bx = sx(B.x), by = sy(B.y) - (B.h || 0) * ppy * 0.25;
     if (B.state === 'air' || B.state === 'loose') { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sx(B.x), sy(B.y), 0.35 * ppy, 0.2 * ppy, 0, 0, 7); ctx.fill(); }
     if (B.state === 'air' || B.state === 'loose' || B.state === 'tee' || G.state === 'PRE_SNAP' || G.state === 'PLAY_SELECT') {
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(B.state === 'air' ? Math.atan2(B.ty - B.fy, B.tx - B.fx) * -1 + Math.PI / 2 + (B.kick ? B.spin : 0) : B.state === 'loose' ? B.spin : 0); ctx.scale(s, s);
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(B.rot != null ? B.rot : B.state === 'air' ? Math.atan2(B.ty - B.fy, B.tx - B.fx) * -1 + Math.PI / 2 + (B.kick ? B.spin : 0) : B.state === 'loose' ? B.spin : 0); ctx.scale(s, s);
       ctx.fillStyle = '#8B4513'; ctx.beginPath(); ctx.ellipse(0, 0, 0.32 * ppy, 0.5 * ppy, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.2; const sp = Math.sin(B.spin || 0) * 0.12 * ppy;
       ctx.beginPath(); ctx.moveTo(sp, -0.2 * ppy); ctx.lineTo(sp, 0.2 * ppy); ctx.stroke(); ctx.restore();

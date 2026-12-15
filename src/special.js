@@ -299,6 +299,7 @@ function drawGoalPosts(ctx, ppy) {
 
 /* ---------- touchdowns: extra point or two-point try ---------- */
 function startConversion() {
+  if (G.h2h) H2H.flush();
   G.state = 'CONV_CHOICE'; G.stateT = 0; $('#jukeBtn').hidden = true;
   const need = G.score.opp - G.score.user;
   const tip = need === 2 ? 'Down 2: going for two ties it.' : need === 1 ? 'Down 1: two puts you ahead, a kick ties it.' : need === -1 ? 'Up 1: two makes it a field-goal game.' : 'Kicks are good most of the time; two points about half.';
