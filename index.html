@@ -285,6 +285,15 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .todo>i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:12px;background:#334155;color:#E2E8F0}
 .todo.st-done>i{background:#16A34A;color:#fff}.todo.st-warn>i{background:#DC2626;color:#fff}.todo.st-todo>i{background:#FACC15;color:#0F172A}.todo.st-info>i{background:#2563EB;color:#fff}
 .todo .btn.sm{flex:none;align-self:center}.needchip{display:inline-block;margin:3px 6px 0 0;padding:2px 8px;border-radius:999px;background:#1E293B;font-size:12px}.needchip b{color:#FACC15}
+.iconbtn.bell{position:relative;font-size:18px;width:38px}.bellcount{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#DC2626;color:#fff;font:800 10px/17px system-ui;font-style:normal;text-align:center}
+.inboxhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.inboxhead h3{margin:0}
+.inboxcats{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.inboxcats::-webkit-scrollbar{display:none}.inboxcats .chip{flex:none}
+.ibn{font-style:normal;background:#DC2626;color:#fff;border-radius:8px;padding:0 5px;font-size:10px;margin-left:3px}
+.inboxlist{display:flex;flex-direction:column;gap:8px}.imsg{display:flex;gap:10px;padding:10px;border-radius:12px;background:#0F172A;border:1px solid #334155;border-left:4px solid #334155}
+.imsg.unread{background:#111c33;border-color:#475569}.imsg.lv-critical{border-left-color:#DC2626}.imsg.lv-warn{border-left-color:#F59E0B}.imsg.lv-info{border-left-color:#3B82F6}
+.imsg-ic{font-size:18px;line-height:1.2;flex:none;width:24px;text-align:center}.imsg-top{display:flex;align-items:center;gap:6px}.imsg p{margin:3px 0 6px;font-size:13px;color:#CBD5E1}
+.udot{width:8px;height:8px;border-radius:50%;background:#3B82F6;flex:none;font-style:normal}.imsg-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.imsg-foot>span{flex:1}.chip.sm{padding:4px 10px;font-size:12px;min-height:0}
+.inboxcard{cursor:pointer}.ibadge{background:#DC2626;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}.ipeek{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}.ipeek b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -5034,7 +5043,7 @@ const UI = {
     UI.html('#app', `<div class="hub">
       <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel} · <span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></div></div>
       <div class="tb-money"><div><span class="small muted">Funds</span>${UI.money(t.cash)}</div><div><span class="small muted">Cap space</span>${UI.money(capSpace(t))}</div></div>
-      <button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
+      ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
       <main class="content" id="content">${body}</main>
       <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
         .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
@@ -5046,7 +5055,7 @@ const UI = {
     UI.sheet(`<h3>Menu</h3><div class="col gap">
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
-      <button class="btn" onclick="UI.alertHistory()">Recent alerts</button>
+      <button class="btn" onclick="UI.closeSheet();setTimeout(()=>INBOX.open(),30)">Inbox${INBOX.unread() ? ' (' + INBOX.unread() + ' new)' : ''}</button>
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
@@ -5130,7 +5139,7 @@ const UI = {
     const ur = teamRatings(t), warns = depthWarnings(t);
     const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
-    return `${main}${tools}
+    return `${main}${tools}${INBOX.card()}
       <div class="grid2">
         <div class="card stat"><span class="muted small">Fan hype</span>${UI.bar((t.fanHype - 0.5) * 100, 100, t.accent)}<b>${Math.round((t.fanHype - 0.5) * 100)}/100</b><span class="muted small">${t.fans} fans · gate ×${t.fanHype.toFixed(2)}</span></div>
         <div class="card stat"><span class="muted small">Owner confidence</span>${UI.bar(t.owner, 100, t.owner < 35 ? '#EF4444' : '#16A34A')}<b>${t.owner}/100</b><span class="muted small">${t.owner < 35 ? 'On the hot seat' : t.owner > 70 ? 'Very happy' : 'Watching closely'}</span></div>
@@ -5218,13 +5227,19 @@ const UI = {
   checkAlerts() {
     if (!S || S.exhibition) return;
     if (UI.liveFor(userGame()) && !UI._resumeNoted) { UI._resumeNoted = true; UI.toast('Your game in progress was saved. Tap RESUME to pick up where you left off.'); }
-    const list = collectAlerts(); if (!list.length) return;
-    markAlertsSeen(list); UI.autosave();
+    INBOX.gameResults();
+    const list = collectAlerts(); if (!list.length) { UI.render(); return; }
+    markAlertsSeen(list);
+    const pop = INBOX.popups();
+    for (const a of list) INBOX.add({ key: a.key, level: a.level, title: a.title, text: a.text, act: a.action ? a.action.go : null, actLabel: a.action ? a.action.label : null, read: pop });
+    UI.autosave();
+    if (!pop) { UI.toast(`${list.length} new message${list.length > 1 ? 's' : ''} in your inbox.`); UI.render(); return; }
     const when = S.phase === 'REGULAR' ? 'Before week ' + S.week : S.phase === 'PLAYOFFS' ? 'Playoffs' : { PRESEASON: 'Preseason', RESIGN: 'Offseason', DRAFT: 'Draft', FA: 'Free agency · Day ' + S.faDay, AWARDS: 'Season review' }[S.phase] || '';
     UI._alertActs = list.map(a => a.action ? a.action.go : null);
     UI.sheet(`<div class="alerthead"><b>Front office update</b><span class="small muted">${when}</span></div>
       <div class="alerts">${list.map((a, i) => `<div class="alert ${a.level}"><div class="aicon">${a.level === 'critical' ? '!' : a.level === 'warn' ? '⚠' : 'i'}</div><div class="grow"><b>${esc(a.title)}</b><p>${esc(a.text)}</p>${a.action ? `<button class="chip" onclick="UI.closeSheet();setTimeout(()=>{${a.action.go}},30)">${esc(a.action.label)} →</button>` : ''}</div></div>`).join('')}</div>
-      <button class="btn primary big" onclick="UI.closeSheet()">Got it</button>`);
+      <p class="small muted center">These are saved in your inbox (🔔).</p>
+      <button class="btn primary big" onclick="UI.closeSheet();UI.render()">Got it</button>`);
   },
   alertHistory() {
     const log = (S.alertLog || []);
@@ -5238,6 +5253,7 @@ const UI = {
   toOffseason() {
     runOffseasonProcessing();
     if (S.fired) { UI.fired(); return; }
+    { const r = S.offseasonReport; if (r && r.rec) INBOX.add({ key: 'review-' + r.season, cat: 'league', title: `Season ${r.season} in review: ${r.rec.w}-${r.rec.l}${r.rec.t ? '-' + r.rec.t : ''}`, text: `${r.finish}. Player development, retirements and contracts.`, act: 'OFF.review()', actLabel: 'Open review', read: true }); }
     UI.autosave(); UI.render(); OFF.review(() => UI.checkAlerts());
   },
   fired() {
@@ -5253,7 +5269,9 @@ const UI = {
     if (exp) UI.confirm('Let players walk?', `${exp} player(s) with expiring contracts will become free agents.`, 'Go to draft', go); else go();
   },
   advanceFA() {
-    const before = OFF.snapshotFA(); advanceFADay(); OFF.recordDay(before); UI.autosave();
+    const before = OFF.snapshotFA(), day = S.faDay; advanceFADay(); OFF.recordDay(before);
+    { const L = OFF.lastDay || []; if (L.length) INBOX.add({ key: `fa-${S.season}-${day}`, cat: 'league', title: `Free agency day ${day}: ${L.length} player${L.length > 1 ? 's' : ''} signed elsewhere`, text: L.slice(0, 6).map(x => `${x.team} ${x.pos} ${x.name} ${x.ovr} (${fmtM(x.sal)})`).join(' · ') + (L.length > 6 ? ` · +${L.length - 6} more` : ''), act: "UI.go('market','fa')", actLabel: 'Free agents' }); }
+    UI.autosave();
     if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast(`Day ${S.faDay} of free agency. ${(OFF.lastDay || []).length} players signed elsewhere yesterday.`);
     UI.render(); UI.checkAlerts();
   },
@@ -6760,6 +6778,91 @@ const OFF = {
       ${L.length ? `<div class="card">${L.map(x => `<div class="lrow"><span style="width:44px"><b>${x.team}</b></span><span class="grow">${x.pos} ${esc(x.name)}</span><span class="muted small">${fmtM(x.sal)}</span><b class="num" style="margin-left:8px">${x.ovr}</b></div>`).join('')}</div>` : '<p class="muted">No signings by other teams.</p>'}
       <button class="btn big" onclick="UI.closeSheet()">Close</button>`);
   },
+};
+
+/* =====================================================================
+   INBOX — every front-office message is kept here: alerts, trade offers,
+   your game results, free agency moves, the season review. Saved with the
+   franchise. Pop-ups can be turned off so messages just collect here.
+   ===================================================================== */
+const INBOX = {
+  MAX: 200,
+  CATS: [['all', 'All'], ['unread', 'Unread'], ['contracts', 'Contracts'], ['roster', 'Roster'], ['staff', 'Staff'], ['money', 'Money'], ['trades', 'Trades'], ['games', 'Games'], ['league', 'League']],
+  ICON: { contracts: '✍️', roster: '🩹', staff: '🧢', money: '💰', trades: '🔁', games: '🏈', league: '📰', scouting: '🔍' },
+  cat(key) {
+    const k = key || '';
+    if (/^(exp-\d|resign|mood)/.test(k)) return 'contracts';
+    if (/^(inj|back|hole|big)/.test(k)) return 'roster';
+    if (/^vac/.test(k)) return 'staff';
+    if (/^(cap|cash|proj|floor|owner)/.test(k)) return 'money';
+    if (/^(toffer|deadline)/.test(k)) return 'trades';
+    if (/^game/.test(k)) return 'games';
+    if (/^sp-/.test(k)) return 'scouting';
+    return 'league';
+  },
+  when() {
+    return S.phase === 'REGULAR' ? `S${S.season} · Week ${S.week}` : S.phase === 'PLAYOFFS' ? `S${S.season} · Playoffs` : `S${S.season} · ${{ PRESEASON: 'Preseason', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: 'Free agency day ' + S.faDay, AWARDS: 'Awards' }[S.phase] || S.phase}`;
+  },
+  list() {
+    if (!S.inbox) {   // older saves: bring the old alert log over
+      S.inbox = (S.alertLog || []).map((a, i) => ({ id: 'old' + i, key: '', cat: 'league', level: a.level, title: a.title, text: a.text, when: `S${a.season} · ${a.phase === 'REGULAR' ? 'Week ' + a.week : a.phase}`, read: true }));
+    }
+    return S.inbox;
+  },
+  add(m) {
+    const L = INBOX.list();
+    if (m.key && L.some(x => x.key === m.key)) return;
+    L.unshift(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), when: INBOX.when(), read: false, level: 'info' }, m, { cat: m.cat || INBOX.cat(m.key) }));
+    if (L.length > INBOX.MAX) { const firstRead = L.map(x => x.read).lastIndexOf(true); L.splice(firstRead >= 0 ? firstRead : L.length - 1, 1); }
+  },
+  unread() { return S && S.inbox ? S.inbox.filter(x => !x.read).length : 0; },
+  popups() { try { return localStorage.getItem('cgl_popups') !== 'off'; } catch (e) { return true; } },
+  // your game results (played or simmed) become messages
+  gameResults() {
+    const mine = (S.results || []).filter(r => (r.home === S.user || r.away === S.user) && r.season === S.season);
+    for (const r of mine.slice(-3)) {
+      const home = r.home === S.user, us = home ? r.hs : r.as, them = home ? r.as : r.hs, opp = S.teams[home ? r.away : r.home];
+      if (!opp) continue;
+      const res = us > them ? 'W' : us < them ? 'L' : 'T', t = S.teams[S.user];
+      INBOX.add({ key: `game-${r.season}-${r.week}-${r.home}`, cat: 'games', level: res === 'L' ? 'warn' : 'info',
+        title: `${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}: ${res} ${us}–${them} ${home ? 'vs' : '@'} ${opp.city}`,
+        text: `${t.city} are now ${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}.`, act: "UI.go('league','standings')", actLabel: 'Standings',
+        when: `S${r.season} · ${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}`, read: true });   // you just saw this game, so it's filed as read
+    }
+  },
+  // the inbox screen
+  open(cat) {
+    INBOX.cur = cat || INBOX.cur || 'all';
+    const L = INBOX.list(), c = INBOX.cur;
+    const shown = L.filter(m => c === 'all' ? true : c === 'unread' ? !m.read : m.cat === c);
+    const counts = {}; for (const m of L) if (!m.read) counts[m.cat] = (counts[m.cat] || 0) + 1;
+    const lvl = { critical: '!', warn: '⚠', info: 'i' };
+    UI.sheet(`<div class="inboxhead"><h3>Inbox</h3><span class="small muted">${INBOX.unread()} unread · ${L.length} kept</span></div>
+      <div class="inboxcats">${INBOX.CATS.map(([k, l]) => { const n = k === 'all' ? 0 : k === 'unread' ? INBOX.unread() : counts[k] || 0; return `<button class="chip ${c === k ? 'on' : ''}" onclick="INBOX.open('${k}')">${l}${n ? ` <i class="ibn">${n}</i>` : ''}</button>`; }).join('')}</div>
+      <div class="inboxlist">${shown.length ? shown.map(m => `<div class="imsg ${m.read ? '' : 'unread'} lv-${m.level}" onclick="INBOX.read('${m.id}')">
+          <div class="imsg-ic">${INBOX.ICON[m.cat] || lvl[m.level] || 'i'}</div>
+          <div class="grow"><div class="imsg-top"><b>${esc(m.title)}</b>${m.read ? '' : '<i class="udot"></i>'}</div><p>${esc(m.text || '')}</p>
+            <div class="imsg-foot"><span class="small muted">${esc(m.when || '')}${m.level === 'critical' ? ' · <b class="neg">urgent</b>' : ''}</span>${m.act ? `<button class="chip sm" onclick="event.stopPropagation();INBOX.go('${m.id}')">${esc(m.actLabel || 'Open')} →</button>` : ''}<button class="chip sm ghost" aria-label="Delete" onclick="event.stopPropagation();INBOX.del('${m.id}')">✕</button></div></div></div>`).join('')
+        : `<p class="muted center mt">${c === 'unread' ? 'You are all caught up.' : 'Nothing here yet.'}</p>`}</div>
+      <div class="row gap mt" style="flex-wrap:wrap"><button class="btn grow" onclick="INBOX.readAll()">Mark all read</button><button class="btn ghost grow" onclick="INBOX.clearRead()">Delete read</button></div>
+      <label class="kv mt"><span>Pop-ups between games</span><select class="input" onchange="INBOX.setPopups(this.value)"><option value="on" ${INBOX.popups() ? 'selected' : ''}>Show them</option><option value="off" ${INBOX.popups() ? '' : 'selected'}>Inbox only</option></select></label>
+      <button class="btn primary big mt" onclick="UI.closeSheet();UI.render()">Done</button>`);
+  },
+  read(id) { const m = INBOX.list().find(x => x.id === id); if (m && !m.read) { m.read = true; UI.autosave(); INBOX.open(); } },
+  go(id) { const m = INBOX.list().find(x => x.id === id); if (!m) return; m.read = true; UI.autosave(); UI.closeSheet(); setTimeout(() => { try { new Function(m.act)(); } catch (e) {} }, 30); },
+  del(id) { S.inbox = INBOX.list().filter(x => x.id !== id); UI.autosave(); INBOX.open(); },
+  readAll() { for (const m of INBOX.list()) m.read = true; UI.autosave(); INBOX.open(); },
+  clearRead() { S.inbox = INBOX.list().filter(x => !x.read); UI.autosave(); INBOX.open(); },
+  setPopups(v) { try { localStorage.setItem('cgl_popups', v); } catch (e) {} UI.toast(v === 'off' ? 'Messages will collect in your inbox.' : 'Pop-ups are back on.'); },
+  // small card on HOME
+  card() {
+    const L = INBOX.list(), n = INBOX.unread(), top = L.filter(m => !m.read).slice(0, 3);
+    if (!L.length) return '';
+    return `<div class="card inboxcard" onclick="INBOX.open('${n ? 'unread' : 'all'}')"><div class="row gap"><h3 class="grow" style="margin:0">Inbox</h3>${n ? `<span class="ibadge">${n} new</span>` : '<span class="small muted">All caught up</span>'}</div>
+      ${top.map(m => `<div class="ipeek lv-${m.level}"><span>${INBOX.ICON[m.cat] || '•'}</span><b>${esc(m.title)}</b></div>`).join('')}
+      ${n > 3 ? `<div class="small muted">+${n - 3} more</div>` : ''}</div>`;
+  },
+  bell() { const n = INBOX.unread(); return `<button class="iconbtn bell" aria-label="Inbox${n ? ', ' + n + ' unread' : ''}" onclick="INBOX.open('${n ? 'unread' : 'all'}')">🔔${n ? `<i class="bellcount">${n > 99 ? '99+' : n}</i>` : ''}</button>`; },
 };
 
 </script>

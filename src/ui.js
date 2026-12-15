@@ -163,7 +163,7 @@ const UI = {
     UI.html('#app', `<div class="hub">
       <header class="topbar"><div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel} · <span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></div></div>
       <div class="tb-money"><div><span class="small muted">Funds</span>${UI.money(t.cash)}</div><div><span class="small muted">Cap space</span>${UI.money(capSpace(t))}</div></div>
-      <button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
+      ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></header>
       <main class="content" id="content">${body}</main>
       <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
         .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
@@ -175,7 +175,7 @@ const UI = {
     UI.sheet(`<h3>Menu</h3><div class="col gap">
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
-      <button class="btn" onclick="UI.alertHistory()">Recent alerts</button>
+      <button class="btn" onclick="UI.closeSheet();setTimeout(()=>INBOX.open(),30)">Inbox${INBOX.unread() ? ' (' + INBOX.unread() + ' new)' : ''}</button>
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
@@ -259,7 +259,7 @@ const UI = {
     const ur = teamRatings(t), warns = depthWarnings(t);
     const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
-    return `${main}${tools}
+    return `${main}${tools}${INBOX.card()}
       <div class="grid2">
         <div class="card stat"><span class="muted small">Fan hype</span>${UI.bar((t.fanHype - 0.5) * 100, 100, t.accent)}<b>${Math.round((t.fanHype - 0.5) * 100)}/100</b><span class="muted small">${t.fans} fans · gate ×${t.fanHype.toFixed(2)}</span></div>
         <div class="card stat"><span class="muted small">Owner confidence</span>${UI.bar(t.owner, 100, t.owner < 35 ? '#EF4444' : '#16A34A')}<b>${t.owner}/100</b><span class="muted small">${t.owner < 35 ? 'On the hot seat' : t.owner > 70 ? 'Very happy' : 'Watching closely'}</span></div>
@@ -347,13 +347,19 @@ const UI = {
   checkAlerts() {
     if (!S || S.exhibition) return;
     if (UI.liveFor(userGame()) && !UI._resumeNoted) { UI._resumeNoted = true; UI.toast('Your game in progress was saved. Tap RESUME to pick up where you left off.'); }
-    const list = collectAlerts(); if (!list.length) return;
-    markAlertsSeen(list); UI.autosave();
+    INBOX.gameResults();
+    const list = collectAlerts(); if (!list.length) { UI.render(); return; }
+    markAlertsSeen(list);
+    const pop = INBOX.popups();
+    for (const a of list) INBOX.add({ key: a.key, level: a.level, title: a.title, text: a.text, act: a.action ? a.action.go : null, actLabel: a.action ? a.action.label : null, read: pop });
+    UI.autosave();
+    if (!pop) { UI.toast(`${list.length} new message${list.length > 1 ? 's' : ''} in your inbox.`); UI.render(); return; }
     const when = S.phase === 'REGULAR' ? 'Before week ' + S.week : S.phase === 'PLAYOFFS' ? 'Playoffs' : { PRESEASON: 'Preseason', RESIGN: 'Offseason', DRAFT: 'Draft', FA: 'Free agency · Day ' + S.faDay, AWARDS: 'Season review' }[S.phase] || '';
     UI._alertActs = list.map(a => a.action ? a.action.go : null);
     UI.sheet(`<div class="alerthead"><b>Front office update</b><span class="small muted">${when}</span></div>
       <div class="alerts">${list.map((a, i) => `<div class="alert ${a.level}"><div class="aicon">${a.level === 'critical' ? '!' : a.level === 'warn' ? '⚠' : 'i'}</div><div class="grow"><b>${esc(a.title)}</b><p>${esc(a.text)}</p>${a.action ? `<button class="chip" onclick="UI.closeSheet();setTimeout(()=>{${a.action.go}},30)">${esc(a.action.label)} →</button>` : ''}</div></div>`).join('')}</div>
-      <button class="btn primary big" onclick="UI.closeSheet()">Got it</button>`);
+      <p class="small muted center">These are saved in your inbox (🔔).</p>
+      <button class="btn primary big" onclick="UI.closeSheet();UI.render()">Got it</button>`);
   },
   alertHistory() {
     const log = (S.alertLog || []);
@@ -367,6 +373,7 @@ const UI = {
   toOffseason() {
     runOffseasonProcessing();
     if (S.fired) { UI.fired(); return; }
+    { const r = S.offseasonReport; if (r && r.rec) INBOX.add({ key: 'review-' + r.season, cat: 'league', title: `Season ${r.season} in review: ${r.rec.w}-${r.rec.l}${r.rec.t ? '-' + r.rec.t : ''}`, text: `${r.finish}. Player development, retirements and contracts.`, act: 'OFF.review()', actLabel: 'Open review', read: true }); }
     UI.autosave(); UI.render(); OFF.review(() => UI.checkAlerts());
   },
   fired() {
@@ -382,7 +389,9 @@ const UI = {
     if (exp) UI.confirm('Let players walk?', `${exp} player(s) with expiring contracts will become free agents.`, 'Go to draft', go); else go();
   },
   advanceFA() {
-    const before = OFF.snapshotFA(); advanceFADay(); OFF.recordDay(before); UI.autosave();
+    const before = OFF.snapshotFA(), day = S.faDay; advanceFADay(); OFF.recordDay(before);
+    { const L = OFF.lastDay || []; if (L.length) INBOX.add({ key: `fa-${S.season}-${day}`, cat: 'league', title: `Free agency day ${day}: ${L.length} player${L.length > 1 ? 's' : ''} signed elsewhere`, text: L.slice(0, 6).map(x => `${x.team} ${x.pos} ${x.name} ${x.ovr} (${fmtM(x.sal)})`).join(' · ') + (L.length > 6 ? ` · +${L.length - 6} more` : ''), act: "UI.go('market','fa')", actLabel: 'Free agents' }); }
+    UI.autosave();
     if (S.phase === 'PRESEASON') UI.toast('Free agency is over. Welcome to the preseason!'); else UI.toast(`Day ${S.faDay} of free agency. ${(OFF.lastDay || []).length} players signed elsewhere yesterday.`);
     UI.render(); UI.checkAlerts();
   },
