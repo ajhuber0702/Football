@@ -820,7 +820,19 @@ const UI = {
     n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
     return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw, then tap CATCH as the ring closes on the ball. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Drag anywhere to steer. Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
   },
-  hint(t) { const h = $('#hint'); if (!h) return; if (t) { h.textContent = t; h.hidden = false; clearTimeout(UI._hintT); UI._hintT = setTimeout(() => h.hidden = true, 4200); } else if (t === '') { h.hidden = true; } },
+  // every tip shows at most 3 times (ever), briefly; tips can be turned off in the pause menu
+  hint(t) {
+    const h = $('#hint'); if (!h) return;
+    if (!t) { if (t === '') h.hidden = true; return; }
+    if (UI.tipsOff) { h.hidden = true; return; }
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem('cgl_hints') || '{}') || {}; } catch (e) {}
+    const k = t.slice(0, 48);
+    if ((seen[k] || 0) >= 3) { h.hidden = true; return; }
+    if (UI._lastHint !== k) { seen[k] = (seen[k] || 0) + 1; try { localStorage.setItem('cgl_hints', JSON.stringify(seen)); } catch (e) {} }
+    UI._lastHint = k;
+    h.textContent = t; h.hidden = false; clearTimeout(UI._hintT); UI._hintT = setTimeout(() => h.hidden = true, 3200);
+  },
+  setTips(on) { UI.tipsOff = !on; try { localStorage.setItem('cgl_tipsoff', on ? '0' : '1'); } catch (e) {} if (!on) { const h = $('#hint'); if (h) h.hidden = true; } },
   gameOppDrive(info) {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const t = info.team;
@@ -838,12 +850,13 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
     else { p.hidden = true; }
   },
   cycleCam() { const order = ['auto', 'wide', 'close'], next = order[(order.indexOf(camMode()) + 1) % 3]; try { localStorage.setItem('cgl_cam', next); } catch (e) {} VIEW.camMode = next; UI.togglePause(); UI.togglePause(); },
   simRest() {
     $('#pauseOverlay').hidden = true; G.paused = false;
+    if (G.def) { G.def = null; DEF.restore(); }   // leaving a live defensive drive: put your own stats back first
     // finish quickly: alternate simulated drives until regulation ends
     let clock = G.clock + (G.half === 1 ? G.halfLen : 0), off = 0;
     while (clock > 0) { const a = simDrive(off ? G.opp : G.user, off ? G.user : G.opp, false, true); if (off) G.score.opp += a.pts; else { G.score.user += a.pts; if (a.result === 'TD') G.userTDs++; } clock -= ri(30, 55); off = 1 - off; }
@@ -937,6 +950,7 @@ function boot() {
     const end = ev => { if (!g || ev.pointerId !== g.id) return; if (!g.done) { g.pts.push({ x: ev.clientX, y: ev.clientY }); classify(true); } g = null; };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   })();
+  try { UI.tipsOff = localStorage.getItem('cgl_tipsoff') === '1'; } catch (e) {}
   $('#pauseBtn').addEventListener('click', () => UI.togglePause());
   for (const b of ['#snapBtn', '#jukeBtn', '#pauseBtn']) $(b).addEventListener('pointerdown', ev => { ev.currentTarget.classList.add('pressed'); vibrate(12); setTimeout(() => ev.currentTarget && ev.currentTarget.classList.remove('pressed'), 80); });
   window.addEventListener('resize', () => { gameResize(); checkOrientation(); });

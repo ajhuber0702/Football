@@ -1349,6 +1349,27 @@ function sx(x) { return VIEW.W / 2 + (x - G.camX) * VIEW.ppy; }
 function sy(y) { return VIEW.H * LIVE.CAM_FRAC - (y - G.camY) * VIEW.ppy; }
 function wx(px) { return G.camX + (px - VIEW.W / 2) / VIEW.ppy; }
 function wy(py) { return G.camY + (VIEW.H * LIVE.CAM_FRAC - py) / VIEW.ppy; }
+// Safety net: if a step or a frame ever fails, or the camera goes bad, put the game back in a playable state
+// instead of leaving a blank field on screen.
+function gameRecover(err) {
+  try {
+    const msg = err ? String(err && err.stack || err).slice(0, 400) : 'bad camera';
+    try { localStorage.setItem('cgl_lasterr', new Date().toISOString() + ' ' + (G && G.state) + ' ' + msg); } catch (e) {}
+    if (!G) return;
+    VIEW.recovers = (VIEW.recovers || 0) + 1;
+    if (!isFinite(G.camY)) G.camY = G.drive && isFinite(G.drive.los) ? G.drive.los : 30;
+    if (!isFinite(G.camX)) G.camX = 26.67;
+    if (!isFinite(VIEW.ppy) || VIEW.ppy <= 0) VIEW.ppy = VIEW.ppyClose || 11;
+    if (!err) return;                                  // just the camera: fixed
+    if (G.def) { G.def = null; DEF.restore(); }
+    G.settle = null; G.defWait = null; G.paused = false;
+    UI.html('#gOverlay', ''); $('#pauseOverlay').hidden = true;
+    if (VIEW.recovers > 6) return;                     // don't loop forever on a persistent error
+    UI.toast('Recovered from a glitch');
+    const los = G.drive && isFinite(G.drive.los) ? clamp(G.drive.los, 5, 95) : 35;
+    G.state = 'BETWEEN'; newUserDrive(los);
+  } catch (e) {}
+}
 function loop(ts) {
   if (!VIEW.running) return;
   requestAnimationFrame(loop);
@@ -1356,10 +1377,14 @@ function loop(ts) {
   if (G && !G.paused) {
     const slow = G.ball && G.ball.state === 'air' && G.ball.timing && G.state === 'LIVE' ? 0.4 : 1;
     VIEW.tscale = (VIEW.tscale || 1) + (slow - (VIEW.tscale || 1)) * 0.25;
+    if (!isFinite(VIEW.acc) || !isFinite(VIEW.tscale)) { VIEW.acc = 0; VIEW.tscale = 1; }
     VIEW.acc += frame * VIEW.tscale;
-    while (VIEW.acc >= 1 / 60) { tick(1 / 60); VIEW.acc -= 1 / 60; }
+    try { while (VIEW.acc >= 1 / 60) { tick(1 / 60); VIEW.acc -= 1 / 60; } } catch (err) { VIEW.acc = 0; gameRecover(err); }
   }
-  if (G) render();
+  if (G) {
+    if (!isFinite(G.camY) || !isFinite(G.camX) || !isFinite(VIEW.ppy)) gameRecover(null);
+    try { render(); } catch (err) { gameRecover(err); }
+  }
 }
 function tick(dt) {
   G.stateT += dt;

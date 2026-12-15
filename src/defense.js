@@ -60,7 +60,9 @@ const DEF = {
   simRest() {   // hand the rest of the drive to the sim
     if (!G.def || G.state !== 'PRE_SNAP') return;
     const short = G.drive.los >= 60, call = G.def.call;
-    G.def = null; DEF.restore(); G.ctrl = null;
+    G.def = null; DEF.restore(); G.ctrl = null; G.settle = null; G.defWait = null;
+    INPUT.active = false; INPUT.jx = 0; INPUT.jy = 0;
+    UI.html('#actBar', ''); UI.hint('');
     G.pendingShort = short; G.state = 'DEF_CALL'; resolveOppDrive(call);
   },
 
@@ -77,6 +79,7 @@ const DEF = {
       if (!goForIt) return DEF.punt();
       pushBanner(`${G.opp.abbr} GOING FOR IT`, '#B45309', 1.0, true);
     }
+    G.settle = null;
     const name = DEF.aiPick();
     G.oppDc = DEF.dcFor(D.call);
     setupFormation(name);
