@@ -389,7 +389,7 @@ function returnActions() {
   if (R.phase === 'run' && R.kind === 'KO' && G.carrier && G.carrier.y < 10 && !R.leftEz) h += `<button class="rcv act" onpointerdown="event.preventDefault();takeKnee()"><b>⤓</b><span>TAKE A KNEE</span><i>touchback · own 25</i></button>`;
   h += `<button class="rcv" onpointerdown="event.preventDefault();simReturn()"><b>»</b><span>SIM RETURN</span><i>skip it</i></button>`;
   UI.html('#actBar', h);
-  UI.hint(R.phase === 'run' ? 'Drag to steer. Follow your blockers and swipe the MOVES pad to make a man miss.' : 'Drag to line up under the ball. Your blockers will set up a wall.');
+  UI.hint(R.phase === 'run' ? 'Steer with the move pad. Follow your blockers and swipe the MOVES pad to make a man miss.' : 'Use the move pad to line up under the ball. Your blockers will set up a wall.');
 }
 function callFairCatch() { if (!G.ret || G.ret.phase === 'run') return; G.ret.fair = true; AUDIO.click(); returnActions(); }
 function takeKnee() { if (!G.ret || G.state !== 'RETURN') return; endReturn('knee', 35); }

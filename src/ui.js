@@ -98,7 +98,7 @@ const UI = {
       <li><b>Pick a play</b> from the playbook tabs: Run, Short, Deep, or Option (trick plays). Your OC suggests a play every down based on the situation and the defense. Tap <b>Run it</b> to take his advice.</li>
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
-      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Hold the move pad in the bottom-left corner and slide your thumb toward any direction to steer him yourself (or drag anywhere on the lower part of the screen); let go to hand control back. You can turn the pad off in the pause menu.</li>
+      <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Hold the move pad in the bottom-left corner and slide your thumb toward any direction to steer him yourself; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
@@ -823,7 +823,7 @@ const UI = {
     let n = {}; try { n = JSON.parse(localStorage.getItem('cgl_tips') || '{}'); } catch (e) {} if (!n || typeof n !== 'object') n = {};
     if ((n[kind] || 0) >= 4 || UI.tipsOff) return '';
     n[kind] = (n[kind] || 0) + 1; try { localStorage.setItem('cgl_tips', JSON.stringify(n)); } catch (e) {}
-    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw, then tap CATCH as the ring closes on the ball. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Steer with the move pad (bottom left) or drag anywhere. Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
+    return { presnap: G && G.stacked ? 'They loaded the box. Play-action or a pass should be open.' : 'Tap SNAP to start the play.', pass: 'Tap a receiver below to throw, then tap CATCH as the ring closes on the ball. Green = open. Drag on the field to scramble.', run: 'Your runner goes upfield on his own. Steer with the move pad (bottom left). Swipe the MOVES pad: sideways juke, up truck, down dead leg, circle spin, tap stiff arm.' }[kind];
   },
   // every tip shows at most 3 times (ever), briefly; tips can be turned off in the pause menu
   hint(t) {
@@ -966,7 +966,7 @@ function boot() {
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   })();
   // MOVE PAD (bottom left): hold it and slide your thumb toward any direction (all 360°) to run that way.
-  // The old "touch anywhere and drag" stick still works too. Shown whenever the MOVES button is.
+  // Shown whenever the MOVES button is. Turning it off (pause menu) brings back the old drag-anywhere stick.
   (() => {
     const pad = $('#dpad'), knob = $('#dpadKnob'), jb = $('#jukeBtn'); let pid = null;
     try { UI.dpadOn = localStorage.getItem('cgl_dpad') !== '0'; } catch (e) { UI.dpadOn = true; }

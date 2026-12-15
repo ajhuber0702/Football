@@ -1493,6 +1493,21 @@ function render() {
       ctx.fillStyle = '#FACC15'; ctx.font = `900 ${Math.max(9, 0.7 * ppy)}px system-ui`; ctx.fillText(G.play.type === 'option' ? 'HAND OFF' : 'PITCH', x, y - 1.9 * ppy);
     }
   }
+  // ball-carrier marker: a little football + arrow above whoever has the ball (live plays and returns)
+  if ((G.state === 'LIVE' || G.state === 'RETURN') && G.ball && G.ball.state === 'held' && G.ball.holder) {
+    const h = G.ball.holder, x = sx(h.x), y = sy(h.y) - (h.hop || 0) * ppy * 0.55, bob = Math.sin(performance.now() / 1000 * Math.PI * 3) * 2;
+    const s = Math.max(11, 0.6 * ppy), my = y - Math.max(r, 8) - s * 1.7 + bob;
+    if (x > -20 && x < W + 20 && my > -20 && my < H + 20) {
+      ctx.save();
+      ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = 'rgba(15,23,42,.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, my + s * 1.05); ctx.lineTo(x - s * 0.55, my + s * 0.45); ctx.lineTo(x + s * 0.55, my + s * 0.45); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.fillStyle = '#92400E'; ctx.beginPath(); ctx.ellipse(x, my - s * 0.2, s * 1.05, s * 0.62, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = Math.max(1.2, s * 0.14);
+      ctx.beginPath(); ctx.moveTo(x - s * 0.4, my - s * 0.2); ctx.lineTo(x + s * 0.4, my - s * 0.2);
+      for (let i = -1; i <= 1; i++) { ctx.moveTo(x + i * s * 0.2, my - s * 0.38); ctx.lineTo(x + i * s * 0.2, my - s * 0.02); }
+      ctx.stroke(); ctx.restore();
+    }
+  }
   // receiver badges (clamped to the screen edge when off-screen, and tappable)
   for (const b of G.badges) {
     const rad = Math.max(13, 0.75 * ppy);
@@ -1662,7 +1677,8 @@ function setupGameInput(cv) {
         if (cands.length) { throwTo(cands.sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0]); return; }
       }
     }
-    if ((G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN') && zone(x, y) && !INPUT.active) {
+    // steering is on the move pad; the old drag-anywhere stick only works if the pad is turned off (pause menu)
+    if ((G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN') && zone(x, y) && !INPUT.active && UI.dpadOn === false) {
       INPUT.active = true; INPUT.id = ev.pointerId; INPUT.ox = x; INPUT.oy = y; INPUT.jx = 0; INPUT.jy = 0;
       try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
     }

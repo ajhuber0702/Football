@@ -156,7 +156,7 @@ const DEF = {
     else if (call === 'Zone') G.blitzers = new Set();
     else { G.blitzers = new Set(); if (chance(0.25)) G.blitzers.add('LB1'); }
     G.def.plays++;
-    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Drag to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
+    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
     $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';
   },
 
