@@ -52,11 +52,11 @@ h1,h2,h3,h4{margin:.2em 0 .5em}h3{font-size:17px}h4{font-size:15px}
 select.input{width:auto;margin:0}
 /* title */
 .title-screen>*{margin-top:auto;margin-bottom:auto}
-.title-screen{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);overflow-y:auto;-webkit-overflow-scrolling:touch;overflow:hidden;background:radial-gradient(120% 70% at 50% 30%,#14306E 0%,#081638 70%);display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
-.stripes{position:absolute;inset:-50%;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 40px,transparent 40px 80px);opacity:1;animation:slide 12s linear infinite}
+.title-screen{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;background:radial-gradient(120% 70% at 50% 30%,#14306E 0%,#081638 70%);display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + var(--sat)) 20px calc(24px + var(--sab))}
+.stripes{position:fixed;inset:-50%;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 40px,transparent 40px 80px);opacity:1;animation:slide 12s linear infinite}
 @keyframes slide{to{transform:translate(113px,113px)}}
 @media (prefers-reduced-motion:reduce){.stripes{animation:none}}
-.title-inner{position:relative;width:100%;max-width:380px;text-align:center}
+.title-inner{position:relative;width:100%;max-width:380px;text-align:center}.title-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.title-grid .btn{min-height:52px;font-size:16px}.title-grid>.btn:last-child:nth-child(odd){grid-column:1/-1}@media (max-height:900px){.title-inner .brand-mark{width:96px;height:96px}.bw-1{font-size:46px!important}.brand-tag{margin:8px 0 0}.title-inner .btn.big{min-height:54px}}@media (max-height:720px){.title-inner .brand-mark{width:72px;height:72px}.bw-1{font-size:38px!important}.title-inner>p.muted{display:none}}
 .brand-lockup{display:flex;flex-direction:column;align-items:center;gap:2px}.brand-mark{display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}.brand-word{display:flex;flex-direction:column;align-items:center;line-height:.95}.bw-1{font:400 58px Anton,Impact,system-ui;letter-spacing:.03em;color:#F8FAFC;text-shadow:0 3px 0 #0B1120}.bw-2{font:800 15px "DM Sans",system-ui;letter-spacing:.55em;margin-right:-.55em;color:#F26A1B;margin-top:6px}.title-screen .btn.primary{background:#F26A1B;border-color:#F26A1B;color:#fff}.brand-tag{font:600 15px "DM Sans",system-ui;color:#CBD5E1;margin:14px 0 2px}
 .banner-text{font-family:Anton,Impact,system-ui;font-weight:400;font-style:normal;text-transform:uppercase;letter-spacing:.03em}
 h1.banner-text{font-size:26px}.y{color:#FACC15}
@@ -4600,13 +4600,15 @@ const UI = {
         ${brandLockup(132)}
         <p class="brand-tag">Call the plays. Run the front office.</p>
         <p class="muted small">Continental Gridiron League</p>
-        <div class="col gap">
-          <button class="btn primary big" onclick="UI.newFranchise()">New Franchise</button>
-          ${hasAny ? `<button class="btn big" onclick="UI.continueGame()">Continue</button>` : ''}
-          ${hasAny ? `<button class="btn ghost big" onclick="UI.loadScreen()">Load</button>` : ''}
-          <button class="btn ghost big" onclick="UI.exhibitionSetup()">Exhibition</button>
-          ${typeof H2H !== 'undefined' && H2H.available() ? '<button class="btn big" onclick="H2H.lobby()">Play a friend</button>' : ''}
-          <button class="btn ghost big" onclick="UI.howTo()">How to Play</button>
+        <div class="col gap title-btns">
+          ${hasAny ? `<button class="btn primary big" onclick="UI.continueGame()">Continue</button>` : ''}
+          <button class="btn ${hasAny ? '' : 'primary'} big" onclick="UI.newFranchise()">New Franchise</button>
+          <div class="title-grid">
+          ${typeof H2H !== 'undefined' && H2H.available() ? '<button class="btn" onclick="H2H.lobby()">Play a friend</button>' : ''}
+          <button class="btn ghost" onclick="UI.exhibitionSetup()">Exhibition</button>
+          ${hasAny ? `<button class="btn ghost" onclick="UI.loadScreen()">Load</button>` : ''}
+          <button class="btn ghost" onclick="UI.howTo()">How to Play</button>
+        </div>
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>

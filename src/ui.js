@@ -38,13 +38,15 @@ const UI = {
         ${brandLockup(132)}
         <p class="brand-tag">Call the plays. Run the front office.</p>
         <p class="muted small">Continental Gridiron League</p>
-        <div class="col gap">
-          <button class="btn primary big" onclick="UI.newFranchise()">New Franchise</button>
-          ${hasAny ? `<button class="btn big" onclick="UI.continueGame()">Continue</button>` : ''}
-          ${hasAny ? `<button class="btn ghost big" onclick="UI.loadScreen()">Load</button>` : ''}
-          <button class="btn ghost big" onclick="UI.exhibitionSetup()">Exhibition</button>
-          ${typeof H2H !== 'undefined' && H2H.available() ? '<button class="btn big" onclick="H2H.lobby()">Play a friend</button>' : ''}
-          <button class="btn ghost big" onclick="UI.howTo()">How to Play</button>
+        <div class="col gap title-btns">
+          ${hasAny ? `<button class="btn primary big" onclick="UI.continueGame()">Continue</button>` : ''}
+          <button class="btn ${hasAny ? '' : 'primary'} big" onclick="UI.newFranchise()">New Franchise</button>
+          <div class="title-grid">
+          ${typeof H2H !== 'undefined' && H2H.available() ? '<button class="btn" onclick="H2H.lobby()">Play a friend</button>' : ''}
+          <button class="btn ghost" onclick="UI.exhibitionSetup()">Exhibition</button>
+          ${hasAny ? `<button class="btn ghost" onclick="UI.loadScreen()">Load</button>` : ''}
+          <button class="btn ghost" onclick="UI.howTo()">How to Play</button>
+        </div>
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
