@@ -6856,12 +6856,32 @@ const INBOX = {
       const res = us > them ? 'W' : us < them ? 'L' : 'T', t = S.teams[S.user];
       INBOX.add({ key: `game-${r.season}-${r.week}-${r.home}`, cat: 'games', level: res === 'L' ? 'warn' : 'info',
         title: `${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}: ${res} ${us}–${them} ${home ? 'vs' : '@'} ${opp.city}`,
-        text: `${t.city} are now ${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}.`, act: "UI.go('league','standings')", actLabel: 'Standings',
+        text: INBOX.gameText(r), act: "UI.go('league','standings')", actLabel: 'Standings',
         when: `S${r.season} · ${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}`, read: true });   // you just saw this game, so it's filed as read
+    }
+  },
+  // "Port Calder move to 2-0." — the record right after that game, not today's record
+  gameText(r) {
+    const t = S.teams[S.user], sw = seasonWeeks(), mineR = x => (x.home === S.user || x.away === S.user) && x.season === r.season;
+    const res = x => { const h = x.home === S.user, us = h ? x.hs : x.as, th = h ? x.as : x.hs; return us > th ? 'w' : us < th ? 'l' : 't'; };
+    const me = res(r);
+    if (r.week > sw) return me === 'w' ? `Playoff win — ${t.city} move on.` : me === 'l' ? `Playoff loss — ${t.city}'s season is over.` : 'Playoff game tied.';
+    const rec = { w: 0, l: 0, t: 0 };
+    for (const x of S.results || []) if (mineR(x) && x.week <= r.week && x.week <= sw) rec[res(x)]++;
+    const str = `${rec.w}–${rec.l}${rec.t ? '–' + rec.t : ''}`;
+    return `${t.city} ${me === 'w' ? 'improve to' : me === 'l' ? 'fall to' : 'move to'} ${str}.`;
+  },
+  // older saves stored the wrong record in game messages: rewrite them from the results
+  fixGameTexts() {
+    for (const m of INBOX.list()) {
+      const k = /^game-(\d+)-(\d+)-(.+)$/.exec(m.key || ''); if (!k) continue;
+      const r = (S.results || []).find(x => x.season === +k[1] && x.week === +k[2] && String(x.home) === k[3]);
+      if (r) m.text = INBOX.gameText(r);
     }
   },
   // the inbox screen
   open(cat) {
+    INBOX.fixGameTexts();
     INBOX.cur = cat || INBOX.cur || 'all';
     const L = INBOX.list(), c = INBOX.cur;
     const shown = L.filter(m => c === 'all' ? true : c === 'unread' ? !m.read : m.cat === c);
