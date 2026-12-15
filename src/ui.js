@@ -408,7 +408,18 @@ const UI = {
   /* ---------- ROSTER ---------- */
   tab_roster() {
     const sub = UI.sub.roster || 'list';
-    return UI.subtabs('roster', [['list', 'Roster'], ['depth', 'Depth Chart'], ['staff', 'Staff']]) + (sub === 'depth' ? UI.depthChart() : sub === 'staff' ? UI.staffView() : UI.rosterList());
+    return UI.subtabs('roster', [['list', 'Roster'], ['expiring', 'Expiring'], ['depth', 'Depth Chart'], ['staff', 'Staff']]) + (sub === 'depth' ? UI.depthChart() : sub === 'staff' ? UI.staffView() : sub === 'expiring' ? UI.expiringList() : UI.rosterList());
+  },
+  // Players whose deals run out at the end of this season (or, during re-signing, the ones already out of contract)
+  expiringList() {
+    const t = S.teams[S.user], resign = S.phase === 'RESIGN';
+    const list = teamPlayers(t).filter(p => resign ? p.expiring : (p.expiring || p.contract.yearsLeft <= 1)).sort((a, b) => b.ovr - a.ovr);
+    const total = list.reduce((s, p) => s + p.contract.salary, 0);
+    refreshDepth(t); const isStarter = p => (t.depth[p.pos] || []).indexOf(p.id) > -1 && t.depth[p.pos].indexOf(p.id) < CONFIG.STARTERS[p.pos];
+    const head = resign
+      ? `<p class="muted small">${list.length} player${list.length === 1 ? '' : 's'} out of contract. Anyone you don't re-sign becomes a free agent when you go to the draft.</p>${list.length ? `<button class="btn" onclick="UI.go('market','resign')">Re-sign players →</button>` : ''}`
+      : `<p class="muted small">${list.length} contract${list.length === 1 ? '' : 's'} run out after this season · ${fmtM(total)} in salary comes off the books. You can re-sign them in the offseason; happier players ask for less.</p>`;
+    return head + `<div class="list">${list.map(p => UI.playerRow(p, (isStarter(p) ? 'Starter · ' : '') + 'Mood ' + p.morale)).join('') || '<p class="muted">No contracts expiring this season.</p>'}</div>`;
   },
   rosterList() {
     const t = S.teams[S.user], k = UI.sort.key, dir = UI.sort.dir;
