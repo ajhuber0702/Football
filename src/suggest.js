@@ -50,7 +50,7 @@ const SUGGEST = {
     const name = ($('#sugName').value || '').trim(); try { localStorage.setItem('cgl_sugname', name); } catch (e) {}
     const item = { name, kind: SUGGEST._kind || 'idea', text, meta: $('#sugMeta').checked ? SUGGEST.meta() : {} };
     const btn = $('#sugSend'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
-    try { await SUGGEST.post(item); SUGGEST.remember(item); UI.closeSheet(); UI.toast('Sent! Thanks'); }
+    try { const j = await SUGGEST.post(item); SUGGEST.remember(item); UI.closeSheet(); UI.toast(j && (j.woke === 'fired' || j.woke === 'batched') ? 'Sent! Claude is on it' : 'Sent! Thanks'); }
     catch (e) { const q = SUGGEST.queue(); q.push(item); SUGGEST.saveQueue(q); UI.closeSheet(); UI.toast('No connection, it will send automatically later'); }
   },
   remember(item) { const s = SUGGEST.sent(); s.push({ kind: item.kind, text: item.text, at: Date.now() }); try { localStorage.setItem('cgl_sugsent', JSON.stringify(s.slice(-20))); } catch (e) {} },

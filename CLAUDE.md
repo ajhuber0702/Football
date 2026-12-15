@@ -39,3 +39,6 @@ last error, status new|working|done|skipped, note).
 - List new ones: `GET https://gridiron-franchise-theta.vercel.app/api/suggest?op=list&status=new&key=KEY`
 - Mark: `GET .../api/suggest?op=mark&ids=1,2&status=done&note=short+note&key=KEY` (status: working, done, skipped)
 - The workspace shell usually can't reach vercel.app; use the Vercel MCP `web_fetch_vercel_url` tool for these URLs.
+- Instant mode: when `ROUTINE_FIRE_URL` and `ROUTINE_FIRE_TOKEN` are set in Vercel, each new suggestion fires the
+  "Gridiron Franchise suggestions" routine through its API trigger (at most once every 4 minutes; suggestions sent
+  in between share that run). `?op=health` reports `instant: true` when it's on. The routine also runs hourly.
