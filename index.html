@@ -3086,9 +3086,25 @@ function gameResize() {
   VIEW.W = cv.clientWidth; VIEW.H = cv.clientHeight;
   cv.width = Math.round(VIEW.W * VIEW.dpr); cv.height = Math.round(VIEW.H * VIEW.dpr);
   // aim for ~11–13 px per yard on any phone; wider screens show a little more field
-  VIEW.ppy = clamp(VIEW.W / (LIVE.FIELD_W + 4) * LIVE.ZOOM * 1.2, 11, 14);
+  VIEW.ppyClose = clamp(VIEW.W / (LIVE.FIELD_W + 4) * LIVE.ZOOM * 1.2, 11, 14);
+  VIEW.ppyWide = Math.min(VIEW.ppyClose, VIEW.W / (LIVE.FIELD_W + 1.5));   // both sidelines on screen
+  VIEW.ppy = camWide() ? VIEW.ppyWide : VIEW.ppyClose;
   const probe = document.getElementById('safeProbe'); VIEW.safeTop = probe ? probe.offsetHeight : 0;
   const ab = document.getElementById('actBar'); VIEW.botPad = Math.max(96, ab && ab.offsetHeight ? ab.offsetHeight + 12 : 110);
+}
+// camera zoom: 'auto' pulls back to the full field width while routes matter, 'wide' always, 'close' never
+function camMode() { try { return localStorage.getItem('cgl_cam') || 'auto'; } catch (e) { return 'auto'; } }
+function camWide() {
+  const m = VIEW.camMode || (VIEW.camMode = camMode());
+  if (m === 'wide') return true; if (m === 'close' || !G) return false;
+  const st = G.state;
+  if (st === 'PLAY_SELECT' || st === 'PRE_SNAP' || st === 'REPLAY' || st === 'WATCH' || st === 'CONV_CHOICE') return true;
+  if (st === 'LIVE' && G.play && G.play.type === 'pass') {
+    const B = G.ball; if (!B) return false;
+    if (B.state === 'air' && !B.kick) return true;
+    return B.state === 'held' && B.holder && B.holder.role === 'QB' && !G.thrown;
+  }
+  return false;
 }
 function sx(x) { return VIEW.W / 2 + (x - G.camX) * VIEW.ppy; }
 function sy(y) { return VIEW.H * LIVE.CAM_FRAC - (y - G.camY) * VIEW.ppy; }
@@ -3122,6 +3138,8 @@ function tick(dt) {
   else if (G.state === 'TURNOVER') { settleStep(dt); if (G.stateT >= LIVE.TURNOVER_T) { G.state = 'BETWEEN'; endUserDrive(G.toKind, G.toSpot); } }
   else if (G.state === 'REPLAY') H2H.replayStep(dt);
   if (G.h2h && G.state !== 'REPLAY') H2H.tick(dt);
+  // camera zoom eases between wide (whole field width) and close
+  if (VIEW.ppyWide) { const tz = camWide() ? VIEW.ppyWide : VIEW.ppyClose; VIEW.ppy += (tz - VIEW.ppy) * 0.09; if (Math.abs(tz - VIEW.ppy) < 0.01) VIEW.ppy = tz; }
   // camera
   let target = G.ball ? G.ball.y : G.drive ? G.drive.los : 30;
   if (!(VIEW.frameN = (VIEW.frameN || 0) + 1) || VIEW.frameN % 20 === 0) { const ab = document.getElementById('actBar'); if (ab) VIEW.botPad = Math.max(96, ab.offsetHeight ? ab.offsetHeight + 12 : 110); }
@@ -3133,9 +3151,9 @@ function tick(dt) {
   const topPad = (VIEW.safeTop || 0) + LIVE.HUD_PX, botPad = VIEW.botPad || 110, F = VIEW.H * LIVE.CAM_FRAC;
   const hiCam = 121 - (F - topPad) / VIEW.ppy, loCam = -1 + (VIEW.H - botPad - F) / VIEW.ppy;
   G.camY = hiCam >= loCam ? clamp(G.camY, loCam, hiCam) : (hiCam + loCam) / 2;
-  const tx = G.ball ? G.ball.x : 26.67, halfW = VIEW.W / 2 / VIEW.ppy;
+  const tx = (G.ball && VIEW.ppy > VIEW.ppyWide + 1.5) ? G.ball.x : 26.67, halfW = VIEW.W / 2 / VIEW.ppy;
   G.camX += (tx - G.camX) * LIVE.CAM_LERP;
-  G.camX = clamp(G.camX, -2 + halfW, LIVE.FIELD_W + 2 - halfW);
+  G.camX = halfW * 2 >= LIVE.FIELD_W + 4 ? LIVE.FIELD_W / 2 : clamp(G.camX, -2 + halfW, LIVE.FIELD_W + 2 - halfW);
   for (const p of G.particles) { p.life -= dt; p.vy += (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.rot != null) p.rot += dt * 8; }
   G.particles = G.particles.filter(p => p.life > 0);
   for (const b of G.banners) b.t += dt; G.banners = G.banners.filter(b => b.t < 0.28 + b.hold + 0.2);
@@ -5360,9 +5378,10 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Call defense myself' : 'Let DC call defense'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');UI.tipsOff=false;UI.togglePause();UI.toast('Tips will show again.')">Show control tips again</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : '<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button>'}</div>`; }
     else { p.hidden = true; }
   },
+  cycleCam() { const order = ['auto', 'wide', 'close'], next = order[(order.indexOf(camMode()) + 1) % 3]; try { localStorage.setItem('cgl_cam', next); } catch (e) {} VIEW.camMode = next; UI.togglePause(); UI.togglePause(); },
   simRest() {
     $('#pauseOverlay').hidden = true; G.paused = false;
     // finish quickly: alternate simulated drives until regulation ends
