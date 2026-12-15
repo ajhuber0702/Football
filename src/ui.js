@@ -414,11 +414,11 @@ const UI = {
   expiringList() {
     const t = S.teams[S.user], resign = S.phase === 'RESIGN';
     const list = teamPlayers(t).filter(p => resign ? p.expiring : (p.expiring || p.contract.yearsLeft <= 1)).sort((a, b) => b.ovr - a.ovr);
-    const total = list.reduce((s, p) => s + p.contract.salary, 0);
+    const open = list.filter(p => !p.contract.next), total = open.reduce((s, p) => s + p.contract.salary, 0);
     refreshDepth(t); const isStarter = p => (t.depth[p.pos] || []).indexOf(p.id) > -1 && t.depth[p.pos].indexOf(p.id) < CONFIG.STARTERS[p.pos];
     const head = resign
       ? `<p class="muted small">${list.length} player${list.length === 1 ? '' : 's'} out of contract. Anyone you don't re-sign becomes a free agent when you go to the draft.</p>${list.length ? `<button class="btn" onclick="UI.go('market','resign')">Re-sign players →</button>` : ''}`
-      : `<p class="muted small">${list.length} contract${list.length === 1 ? '' : 's'} run out after this season · ${fmtM(total)} in salary comes off the books. You can re-sign them in the offseason; happier players ask for less.</p>`;
+      : `<p class="muted small">${open.length} contract${open.length === 1 ? '' : 's'} run out after this season · ${fmtM(total)} in salary comes off the books. Tap <b>Extend</b> to negotiate a new deal now (it starts next season), or wait and re-sign them in the offseason. Happier players ask for less.</p>`;
     return head + `<div class="list">${list.map(p => UI.playerRow(p, (isStarter(p) ? 'Starter · ' : '') + 'Mood ' + p.morale)).join('') || '<p class="muted">No contracts expiring this season.</p>'}</div>`;
   },
   rosterList() {
@@ -432,8 +432,8 @@ const UI = {
   playerRow(p, extra) {
     const v = scoutView(p);
     return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">#${p.jersey ?? '–'}</span>
-      <span class="grow"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}${p.expiring ? ' <span class="tag">expiring</span>' : ''}<div class="muted small">Age ${p.age} · ${p.teamId ? fmtM(p.contract.salary) + ' × ' + Math.max(p.contract.yearsLeft, 0) + 'y' : 'Asks ~' + fmtM(marketValueEst(p))}${extra ? ' · ' + extra : ''}</div></span>
-      ${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`;
+      <span class="grow"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}${p.expiring ? ' <span class="tag">expiring</span>' : ''}${p.teamId && p.contract.next ? ' <span class="tag ok">extended</span>' : ''}<div class="muted small">Age ${p.age} · ${p.teamId ? fmtM(p.contract.salary) + ' × ' + Math.max(p.contract.yearsLeft, 0) + 'y' : 'Asks ~' + fmtM(marketValueEst(p))}${extra ? ' · ' + extra : ''}</div></span>
+      ${p.teamId === S.user && canExtend(p) ? `<button class="chip extbtn" onclick="event.stopPropagation();UI.offerSheet('${p.id}',false,true)">Extend</button>` : ''}${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`;
   },
   depthChart() {
     const t = S.teams[S.user]; refreshDepth(t);
@@ -486,7 +486,7 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
@@ -497,7 +497,7 @@ const UI = {
       ${v.traits.length ? `<p class="muted small">${v.traits.map(tr => `<b>${tr}:</b> ${TRAITS[tr].d}`).join(' · ')}</p>` : ''}
       ${mine ? CC.header(p) : ''}<div class="ratings ${mine ? 'mine' : ''}">${ratingRows || '<p class="muted">Scout him to reveal ratings.</p>'}</div>
       <div class="grid4 combine"><div><b>${cb.forty}</b><span>40-yd</span></div><div><b>${cb.bench}</b><span>Bench</span></div><div><b>${cb.vert}"</b><span>Vertical</span></div><div><b>${cb.shuttle}</b><span>Shuttle</span></div></div>
-      ${p.teamId ? `<div class="kv"><span>Contract</span><b>${fmtM(p.contract.salary)}/yr · ${Math.max(0, p.contract.yearsLeft)} yr left</b></div>` : ''}
+      ${p.teamId ? `<div class="kv"><span>Contract</span><b>${fmtM(p.contract.salary)}/yr · ${Math.max(0, p.contract.yearsLeft)} yr left</b></div>${p.contract.next ? `<div class="kv"><span>Extension</span><b>${fmtM(p.contract.next.salary)}/yr · ${p.contract.next.years} yr from next season</b></div>` : ''}` : ''}
       ${mine ? `<div class="kv"><span>Morale</span><b>${p.morale}</b></div>` : ''}
       ${!p.prospect ? `<div class="kv stack"><span>This season</span><b class="small">${statLine(st)}</b></div><div class="kv stack"><span>Career</span><b class="small">${statLine(cr)}</b></div>` : ''}
       <div class="col gap mt">${actions}</div>`);
@@ -508,23 +508,28 @@ const UI = {
   },
 
   /* ---------- Offers ---------- */
-  offerSheet(id, resign) {
+  offerSheet(id, resign, extend) {
     const p = S.players[id], t = S.teams[S.user];
-    const ask = resign ? p.resignAsk : marketValueEst(p), maxS = m05(S.cap * CONFIG.MAX_SALARY_PCT);
-    UI._offer = { id, resign, sal: ask, yrs: p.age >= 30 ? 3 : 2, bonus: 0 };
-    UI.sheet(`<h3>${resign ? 'Re-sign' : 'Offer'}: ${esc(playerName(p))}</h3><p class="muted small">${p.pos} · Age ${p.age} · ${resign ? 'Asking' : 'Probably asking (scout him for a better read)'} about ${fmtM(ask)}/yr · Offers left: ${CONFIG.MAX_OFFERS - (p.offers || 0)}</p>
+    const ask = resign ? p.resignAsk : extend ? extendAsk(p) : marketValueEst(p), maxS = m05(S.cap * CONFIG.MAX_SALARY_PCT);
+    UI._offer = { id, resign, extend, sal: ask, yrs: p.age >= 30 ? 3 : 2, bonus: 0 };
+    const intro = extend
+      ? `<h3>Extend: ${esc(playerName(p))}</h3><p class="muted small">${p.pos} · Age ${p.age} · OVR ${p.ovr} · Mood ${p.morale}</p>
+        <div class="kv"><span>Current deal</span><b>${fmtM(p.contract.salary)}/yr · ends after this season</b></div>
+        <p class="muted small">He's asking about <b>${fmtM(ask)}/yr</b>. The new deal starts next season, so this year's cap doesn't change. Offers left: ${CONFIG.MAX_OFFERS - (p.offers || 0)}. Lowball him and he may refuse to talk for a while.</p>`
+      : `<h3>${resign ? 'Re-sign' : 'Offer'}: ${esc(playerName(p))}</h3><p class="muted small">${p.pos} · Age ${p.age} · ${resign ? 'Asking' : 'Probably asking (scout him for a better read)'} about ${fmtM(ask)}/yr · Offers left: ${CONFIG.MAX_OFFERS - (p.offers || 0)}</p>`;
+    UI.sheet(`${intro}
       <label class="slider"><span>Salary <b id="oSal"></b></span><input type="range" min="${CONFIG.MIN_SALARY}" max="${maxS}" step="0.05" value="${ask}" oninput="UI._offer.sal=+this.value;UI.offerUpd()"></label>
       <label class="slider"><span>Years <b id="oYrs"></b></span><input type="range" min="1" max="5" step="1" value="${UI._offer.yrs}" oninput="UI._offer.yrs=+this.value;UI.offerUpd()"></label>
       <label class="slider"><span>Signing bonus (cash) <b id="oBon"></b></span><input type="range" min="0" max="${Math.max(0, Math.min(15, Math.floor(t.cash)))}" step="0.25" value="0" oninput="UI._offer.bonus=+this.value;UI.offerUpd()"></label>
-      <div class="kv"><span>Cap space after</span><b id="oCap"></b></div><div class="kv"><span>Team funds after</span><b id="oCash"></b></div>
+      <div class="kv"><span>${extend ? 'Cap room vs. new salary' : 'Cap space after'}</span><b id="oCap"></b></div><div class="kv"><span>Team funds after</span><b id="oCash"></b></div>
       <div class="interest"><span>Interest</span><div id="oInt" class="meter"></div><b id="oIntL"></b></div>
-      <button class="btn primary big" onclick="UI.submitOffer()">Submit offer</button><div id="oMsg" class="muted center"></div>`);
+      <button class="btn primary big" onclick="UI.submitOffer()">${extend ? 'Offer extension' : 'Submit offer'}</button><div id="oMsg" class="muted center"></div>`);
     UI.offerUpd();
   },
   offerUpd() {
     const o = UI._offer, p = S.players[o.id], t = S.teams[S.user];
     $('#oSal').textContent = fmtM(o.sal); $('#oYrs').textContent = o.yrs; $('#oBon').textContent = fmtM(o.bonus);
-    const space = o.resign ? capSpace(t) + p.contract.salary - o.sal : capSpace(t) - o.sal;
+    const space = o.resign || o.extend ? capSpace(t) + p.contract.salary - o.sal : capSpace(t) - o.sal;
     $('#oCap').innerHTML = UI.money(space); $('#oCash').innerHTML = UI.money(t.cash - o.bonus);
     // noisy interest estimate (±5) so it's not an exact readout
     const sc = offerScore(t, p, o.sal, o.yrs, o.bonus).score + (p.noise.ovr || 0) * 1.6;
@@ -534,8 +539,9 @@ const UI = {
   },
   submitOffer() {
     const o = UI._offer, p = S.players[o.id], t = S.teams[S.user];
-    const r = makeOffer(t, p, o.sal, o.yrs, o.bonus, o.resign);
+    const r = makeOffer(t, p, o.sal, o.yrs, o.bonus, o.resign, o.extend);
     if (r.result === 'accept') { AUDIO.init(); AUDIO.catch(); UI.closeSheet(); UI.autosave(); UI.render(); UI.toast(r.msg); return; }
+    if (o.extend && r.result === 'reject') { UI.closeSheet(); UI.autosave(); UI.render(); UI.toast(r.msg, 'bad'); return; }
     $('#oMsg').innerHTML = `<span class="${r.result === 'counter' ? 'warnText' : 'neg'}">${esc(r.msg)}</span>${r.counter ? ` <button class="chip" onclick="UI.acceptCounter(${r.counter})">Offer ${fmtM(r.counter)}</button>` : ''}`;
     UI.autosave();
   },

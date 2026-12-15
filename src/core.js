@@ -360,7 +360,7 @@ function deadCapFor(p) {
 }
 // Player interest in an offer (section 16 formula). Returns { score, startingChance }
 function offerScore(t, p, salary, years, bonus) {
-  const asking = p.expiring && p.teamId === t.abbr ? p.resignAsk : marketValue(p);
+  const asking = p.teamId === t.abbr && p.expiring ? p.resignAsk : p.teamId === t.abbr && canExtend(p) ? extendAsk(p) : marketValue(p);
   const offerValue = (salary + (bonus || 0) / Math.max(1, years)) / asking;
   const prestige = t.prestige;
   const coach = S.coaches[OFF_POS.includes(p.pos) ? t.oc : t.dc];
@@ -375,22 +375,34 @@ function offerScore(t, p, salary, years, bonus) {
   if (p.spurned && p.spurnedBy === t.abbr) score -= 15;
   return { score, asking };
 }
+// In-season extension: a player in the final year of his deal can sign a new one now.
+// The new terms start next season (stored as contract.next) so this year's cap doesn't change.
+function canExtend(p) { return !!p && !!p.teamId && !p.expiring && !p.prospect && p.contract.yearsLeft === 1 && !p.contract.next; }
+function extendAsk(p) { return m05(marketValue(p) * (p.morale >= 70 ? 1.05 : p.morale < 50 ? 1.20 : 1.10)); }
 // Make an offer. Returns {result:'accept'|'counter'|'reject'|'blocked', msg, counter}
-function makeOffer(t, p, salary, years, bonus, isResign) {
+function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
+  if (isExtend && !canExtend(p)) return { result: 'blocked', msg: `${playerName(p, true)} can't be extended right now.` };
   salary = m05(salary); bonus = m2(bonus || 0);
   const maxSal = m05(S.cap * CONFIG.MAX_SALARY_PCT);
   if (salary < CONFIG.MIN_SALARY || salary > maxSal) return { result: 'blocked', msg: `Salary must be between ${fmtM(CONFIG.MIN_SALARY)} and ${fmtM(maxSal)}.` };
-  const capAfter = isResign ? capSpace(t) + p.contract.salary - salary : capSpace(t) - salary;
+  const capAfter = isResign || isExtend ? capSpace(t) + p.contract.salary - salary : capSpace(t) - salary;
   if (capAfter < 0) return { result: 'blocked', msg: `Over the cap by ${fmtM(-capAfter)}.` };
   if (bonus > 0 && t.cash - bonus < 0) return { result: 'blocked', msg: 'Not enough cash for that bonus.' };
   if (t.cash < 0 && !isResign) return { result: 'blocked', msg: 'Team funds are negative — no signings until cash is positive.' };
-  if (!isResign && t.roster.length >= CONFIG.ROSTER_MAX) return { result: 'blocked', msg: 'Roster is full (24). Release someone first.' };
+  if (!isResign && !isExtend && t.roster.length >= CONFIG.ROSTER_MAX) return { result: 'blocked', msg: 'Roster is full (24). Release someone first.' };
   if ((p.offers || 0) >= CONFIG.MAX_OFFERS) return { result: 'blocked', msg: `${playerName(p, true)} won't take any more offers right now.` };
   if (p.spurnedBy === t.abbr && p.spurnedUntil && p.spurnedUntil > timeKey()) return { result: 'blocked', msg: `${playerName(p, true)} isn't returning your calls yet.` };
   p.offers = (p.offers || 0) + 1;
   let { score, asking } = offerScore(t, p, salary, years, bonus);
-  if (isResign) { if (p.morale < 30) score -= 12; }
+  if (isResign || isExtend) { if (p.morale < 30) score -= 12; }
   if (score >= CONFIG.OFFER_ACCEPT) {
+    if (isExtend) {
+      p.contract.next = { salary, years };
+      if (bonus) ledger(t, -bonus, 'Extension bonus: ' + playerName(p, true));
+      p.morale = clamp(p.morale + 5, 0, 100);
+      addNews(`${t.city} extended ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr from next season).`);
+      return { result: 'accept', msg: `${playerName(p, true)} signed the extension!` };
+    }
     if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
     else signPlayer(t, p, salary, years, bonus);
     addNews(`${t.city} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
@@ -902,7 +914,9 @@ function runOffseasonProcessing() {
     t.deadCap.shift(); t.deadCap.push(0);
     for (const p of teamPlayers(t)) {
       p.contract.yearsLeft--;
-      if (p.contract.yearsLeft <= 0) {
+      if (p.contract.yearsLeft <= 0 && p.contract.next) {   // extension signed during the season kicks in
+        p.contract = { salary: p.contract.next.salary, yearsLeft: p.contract.next.years, signingBonus: 0 };
+      } else if (p.contract.yearsLeft <= 0) {
         p.expiring = true;
         p.resignAsk = m05(marketValue(p) * (p.morale >= 70 ? 1.05 : p.morale < 50 ? 1.20 : 1.10));
         if (t.abbr === S.user) report.expiring.push(p.id);
@@ -1182,7 +1196,7 @@ function collectAlerts() {
   const inSeason = S.phase === 'REGULAR' || S.phase === 'PLAYOFFS' || S.phase === 'PRESEASON';
   // --- contracts ending after this season (players and coordinators)
   if (inSeason) {
-    const exp = ps.filter(p => p.contract.yearsLeft === 1).sort((a, b) => b.ovr - a.ovr);
+    const exp = ps.filter(p => p.contract.yearsLeft === 1 && !p.contract.next).sort((a, b) => b.ovr - a.ovr);
     const coaches = ['oc', 'dc', 'stc'].map(k => S.coaches[t[k]]).filter(c => c && c.yearsLeft === 1);
     const stage = S.phase === 'PRESEASON' || wk <= 2 ? 'early' : wk >= seasonWeeks() - 3 && wk <= seasonWeeks() ? 'late' : null;
     if (stage && (exp.length || coaches.length)) {
@@ -1191,8 +1205,8 @@ function collectAlerts() {
       const more = exp.length - keyP.slice(0, 6).length;
       add(`exp-${yr}-${stage}`, coaches.length || keyP.some(p => stIds.has(p.id)) ? 'warn' : 'info',
         stage === 'early' ? 'Contracts ending after this season' : `Contracts expire in ${seasonWeeks() - wk + 1} week${seasonWeeks() - wk + 1 === 1 ? '' : 's'}`,
-        `${lines.join(', ')}${more > 0 ? ` and ${more} more` : ''}. You can re-sign players when the offseason starts.${coaches.length ? ' Coordinators whose deals end leave unless you hire a replacement.' : ''}`,
-        { label: 'View roster', go: "UI.go('roster','list');UI.sort={key:'salary',dir:-1};UI.render()" });
+        `${lines.join(', ')}${more > 0 ? ` and ${more} more` : ''}. Tap Extend on Roster → Expiring to lock them up now, or re-sign them when the offseason starts.${coaches.length ? ' Coordinators whose deals end leave unless you hire a replacement.' : ''}`,
+        { label: 'Extend players', go: "UI.go('roster','expiring')" });
     }
   }
   // --- coordinator vacancies

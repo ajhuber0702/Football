@@ -103,7 +103,7 @@ function basePlayerValue(p) {
 // How much team t values player p. receiving: it would join t; otherwise t would lose him.
 function playerValueFor(p, t, receiving, ctx = {}) {
   let v = basePlayerValue(p);
-  const mode = teamMode(t), rental = (p.contract.yearsLeft || 0) <= 1;
+  const mode = teamMode(t), rental = (p.contract.yearsLeft || 0) <= 1 && !p.contract.next;
   if (mode === 'contend') { if (p.age >= 28) v *= 1.12; if (rental) v *= 1.0; }
   if (mode === 'rebuild') { if (p.age >= 29) v *= 0.55; else if (p.age <= 25) v *= 1.15; if (rental) v *= 0.7; }
   if (mode === 'middle' && rental) v *= 0.88;
