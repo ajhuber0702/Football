@@ -66,6 +66,7 @@ module.exports = async (req, res) => {
     const q = req.query || {};
     if (q.op === 'health') { const r = await sql`select count(*)::int as n from suggestions`; res.json({ ok: true, rows: r[0].n, instant: !!(process.env.ROUTINE_FIRE_URL && process.env.ROUTINE_FIRE_TOKEN) }); return; }
     if (!authed(q)) { res.status(401).json({ ok: false, error: 'key' }); return; }
+    if (q.op === 'wake') { const woke = await wakeClaude(sql, 0, 'manual'); res.json({ ok: true, woke }); return; }   // test the instant trigger
     if (q.op === 'list') {
       const lim = Math.min(200, Math.max(1, parseInt(q.limit, 10) || 50));
       const rows = q.status === 'all'
