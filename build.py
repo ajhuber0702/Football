@@ -2,7 +2,7 @@
 #   index.html  (game + PWA tags)   sw.js  (service worker, versioned by content)
 import os, hashlib, re, json
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "weather.js", "expansion.js", "trades.js", "game.js", "special.js", "logos.js", "logos2.js", "cloud.js", "ui.js", "tradeui.js", "playbook.js", "h2h.js", "offseason.js", "inbox.js"])
+js = "\n".join(open(os.path.join("src", f)).read() for f in ["core.js", "weather.js", "expansion.js", "trades.js", "game.js", "special.js", "logos.js", "logos2.js", "cloud.js", "ui.js", "tradeui.js", "playbook.js", "h2h.js", "offseason.js", "inbox.js", "defense.js"])
 js = js.replace("</script", "<\\/script")
 def V(path):  # cache-busting version stamp from the file's bytes
     return "/" + path + "?v=" + hashlib.sha1(open(path, "rb").read()).hexdigest()[:8]

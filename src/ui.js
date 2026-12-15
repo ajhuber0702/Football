@@ -96,6 +96,7 @@ const UI = {
       <li><b>Snap</b> the ball when you're ready.</li>
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Drag anywhere on the lower part of the screen to steer him yourself, and let go to hand control back.</li>
+      <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
       <li>4 downs to gain 10 yards. Touchdowns are worth 7. When your drive ends, the opponent's drive is simulated against <b>your defense and your DC</b>.</li></ul></div>
@@ -734,8 +735,9 @@ const UI = {
     const opp = G.opp, oc = S.coaches[opp.oc], dc = S.coaches[G.user.dc];
     UI.html('#gOverlay', `<div class="oppcard defcall"><div class="row gap">${logoSVG(opp, 44)}<div><div class="small muted">${esc(opp.city)} ball · ${oc ? esc(oc.scheme) + ' offense' : ''}</div><b class="big-t">CALL THE DEFENSE</b></div></div>
       <div class="coachbox"><div class="grow"><div class="small muted">${dc ? 'DC ' + esc(dc.lastName) + ' (' + dc.rating + ')' : 'Your staff'} suggests <b>${adv.call}</b></div><div class="small">${esc(adv.text)}</div></div></div>
+      ${G.h2h ? '' : `<button class="btn primary block playdef" onclick="DEF.start()">▶ PLAY DEFENSE<span>Control any defender, snap by snap</span></button><div class="small muted mt">…or sim the whole drive with one call:</div>`}
       <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="UI.defPick('${k}')"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div>
-      <label class="small row gap"><input type="checkbox" ${UI.autoDef ? 'checked' : ''} onchange="UI.setAutoDef(this.checked)"> Let my DC call the defense automatically</label></div>`);
+      <label class="small row gap"><input type="checkbox" ${UI.autoDef ? 'checked' : ''} onchange="UI.setAutoDef(this.checked)"> Always sim their drives with my DC's call</label></div>`);
   },
   defPick(k) { AUDIO.init(); AUDIO.click(); UI.html('#gOverlay', ''); resolveOppDrive(k); },
   setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); },
@@ -767,7 +769,7 @@ const UI = {
   gameLive() { $('#snapBtn').hidden = true; $('#jukeBtn').hidden = false; UI.gameActions(); },
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
-    if (!G || G.state !== 'LIVE') { UI.html('#actBar', ''); return; }
+    if (!G || G.state !== 'LIVE' || G.def) { UI.html('#actBar', ''); return; }
     const p = G.play, qb = ent('QB');
     let h = '';
     if (p.type === 'pass' && G.canPass && !G.thrown) {
@@ -792,8 +794,8 @@ const UI = {
     const ring = $('#jukeRing'); if (!ring || !G) return;
     const frac = G.jukeCd > 0 && G.jukeCdMax ? G.jukeCd / G.jukeCdMax : 0;
     ring.style.strokeDashoffset = ((1 - frac) * 226).toFixed(1);
-    $('#jukeBtn').classList.toggle('spent', G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier);
-    $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed);
+    $('#jukeBtn').classList.toggle('spent', G.def ? !!(G.ctrl && (G.ctrl.diveT > 0 || G.ctrl.stumble > 0)) : (G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier));
+    $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed); $('#jukeCount').style.display = G.def ? 'none' : '';
     if (G.state === 'LIVE' && G.canPass && (UI._tk = (UI._tk || 0) + 1) % 5 === 0) {
       for (const b of document.querySelectorAll('#actBar .rcv[data-role]')) {
         const e = ent(b.dataset.role); if (!e) continue; const sep = separation(e);
@@ -819,7 +821,7 @@ const UI = {
   gameOppDrive(info) {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const t = info.team;
-    UI.html('#gOverlay', `<div class="oppcard" onclick="UI.oppContinue()"><div class="row gap">${logoSVG(t, 48)}<div><div class="small muted">${esc(t.city)} drive · simulated against your defense</div><b class="big-t ${info.pts ? 'neg' : 'pos-t'}">${info.label}${info.pts ? ' +' + info.pts : ''}</b></div></div>
+    UI.html('#gOverlay', `<div class="oppcard" onclick="UI.oppContinue()"><div class="row gap">${logoSVG(t, 48)}<div><div class="small muted">${esc(t.city)} drive · ${info.live ? 'you played defense' : 'simulated against your defense'}</div><b class="big-t ${info.pts ? 'neg' : 'pos-t'}">${info.label}${info.pts ? ' +' + info.pts : ''}</b></div></div>
       <div class="small">${info.call ? 'Your call: <b>' + info.call + '</b> · ' : ''}${info.plays} plays, ${info.yds} yds${info.clockCost ? ' · ' + info.clockCost + ' s off the clock' : ''}</div><div class="small">${esc(info.line)}</div><div class="muted small mt">Tap to continue</div></div>`);
     clearInterval(UI._oppTimer); UI._oppTimer = setTimeout(UI.oppContinue, 2600);
   },
@@ -906,8 +908,8 @@ function boot() {
   // MOVES pad: tap = stiff arm, swipe left/right = juke, up = truck, down = dead leg, half circle = spin
   (() => {
     const pad = $('#jukeBtn'); let g = null;
-    const show = t => { const l = $('#moveLbl'); if (l) { l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); clearTimeout(show.t); show.t = setTimeout(() => { l.textContent = 'MOVES'; }, 900); } };
-    const fire = (type, dir) => { if (doMove(type, dir)) show(MOVE_INFO[type][0]); g.done = true; };
+    const show = t => { const l = $('#moveLbl'); if (l) { l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); clearTimeout(show.t); show.t = setTimeout(() => { l.textContent = G && G.def ? 'TACKLE' : 'MOVES'; }, 900); } };
+    const fire = (type, dir) => { if (G && G.def) { if (DEF.pad(type, dir)) show(DEF.padLabel(type)); } else if (doMove(type, dir)) show(MOVE_INFO[type][0]); g.done = true; };
     const classify = (final) => {
       const P = g.pts, a = P[0], b = P[P.length - 1], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
       let turn = 0, len = 0;
