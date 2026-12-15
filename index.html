@@ -2376,11 +2376,23 @@ function setupFormation(playName) {
     const spec = play.routes[e.role];
     const side = e.role === 'RB' ? G.wide : SIDE[e.role];
     if (spec === 'block') { e.blocker = true; continue; }
-    if (spec) e.route = spec.map(([dx, dy]) => ({ x: clamp(play.abs ? e.x + dx : e.x - side * dx, 1, LIVE.FIELD_W - 1), y: e.y + dy }));
+    if (spec) e.route = fitRoute(spec.map(([dx, dy]) => ({ x: clamp(play.abs ? e.x + dx : e.x - side * dx, 1, LIVE.FIELD_W - 1), y: e.y + dy })), e);
   }
   if (play.type === 'jet') { const w3 = ents[6]; w3.route = [{ x: clamp(bx - 13, 2, LIVE.FIELD_W - 2), y: los - 1.5 }, { x: clamp(bx - 15, 2, LIVE.FIELD_W - 2), y: los + 8 }]; }
   // formation slide-in
   for (const e of ents) { e.tx = e.x; e.ty = e.y; e.x = bx + (e.x - bx) * 0.2; e.y = los + (e.side === 'O' ? -8 : 8); }
+}
+// keep a route inside the field: anything past the back of the end zone is pulled in,
+// so go routes stop at the end line and corners/fades flatten out along it
+const BACK_LINE = 118.5;
+function fitRoute(pts, e) {
+  const out = [];
+  for (const p of pts) {
+    const q = { x: clamp(p.x, 1, LIVE.FIELD_W - 1), y: Math.min(p.y, BACK_LINE) };
+    const last = out[out.length - 1] || { x: e.x, y: e.y };
+    if (Math.hypot(q.x - last.x, q.y - last.y) > 0.4) out.push(q);
+  }
+  return out.length ? out : [{ x: e.x, y: Math.min(e.y + 3, BACK_LINE) }];
 }
 function cbCushion() {
   const diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
@@ -2542,6 +2554,7 @@ function stepLive(dt) {
   for (const e of G.ents) {
     e.lastPos = { x: e.x, y: e.y };
     e.x += e.vx * dt; e.y += e.vy * dt;
+    if (e !== G.carrier && e.y > 119.6) { e.y = 119.6; if (e.vy > 0) e.vy = 0; }   // nobody runs off the back of the end zone
     const sp = Math.hypot(e.vx, e.vy); if (sp > 0.5) { e.fx = e.vx / sp; e.fy = e.vy / sp; }
     if (e.side === 'D') e.x = clamp(e.x, 0.5, LIVE.FIELD_W - 0.5);
     if (e.side === 'O' && e !== G.carrier) e.x = clamp(e.x, 0.5, LIVE.FIELD_W - 0.5);
@@ -2632,7 +2645,11 @@ function offenseAI(e, dt, mul, qb, los) {
       const n = e.route.length, a = n > 1 ? e.route[n - 2] : { x: e.x, y: e.y - 1 }, b = e.route[n - 1];
       let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1;
       if ((dy < 0 && l < 2) || G.play.screen || l < 3.2) { steer(e, b.x, b.y, mul, dt); return; }   // hitch/curl/screen: settle
-      steer(e, e.x + dx / l * 5, e.y + dy / l * 5, mul, dt);
+      let gx = e.x + dx / l * 5, gy = e.y + dy / l * 5;
+      if (gy > BACK_LINE) gy = BACK_LINE;                                // at the end line: drift along it, then sit
+      gx = clamp(gx, 1, LIVE.FIELD_W - 1);
+      if (Math.hypot(gx - e.x, gy - e.y) < 1.2) { steer(e, e.x, Math.min(e.y, BACK_LINE), mul * 0.6, dt); return; }
+      steer(e, gx, gy, mul, dt);
     }
     return;
   }
@@ -2741,6 +2758,7 @@ function throwTo(r) {
   if (G.oc && G.oc.scheme === 'Ground & Pound' && mode === 'deep') speed *= 1 - 0.05 * schemeMult(G.oc);
   let tx = r.x, ty = r.y;
   for (let i = 0; i < 4; i++) { const t = Math.hypot(tx - qb.x, ty - qb.y) / speed; [tx, ty] = predictPos(r, t); }
+  ty = Math.min(ty, 119.2); tx = clamp(tx, 0.8, LIVE.FIELD_W - 0.8);
   const dist = Math.hypot(tx - qb.x, ty - qb.y);
   const err = (0.35 + (1 - liveRating(qb, 'THA') / 99) * 4.0) * (dist / 25) * Math.sqrt(rnd()), ang = rnd() * Math.PI * 2;
   tx += Math.cos(ang) * err; ty += Math.sin(ang) * err;
@@ -2862,6 +2880,11 @@ function resolvePass() {
   const pInc = Math.max(0, 1 - pc - pi), tot = pc + pi + pInc;
   const r = rnd() * tot;
   const qb = ent('QB');
+  if (recv && r < pc && (recv.y > 120 || recv.x < 0 || recv.x > LIVE.FIELD_W)) {
+    G.ball.state = 'dead';
+    floatText(recv.y > 120 ? 'OUT OF THE END ZONE' : 'OUT OF BOUNDS', recv.x, Math.min(recv.y, 119) + 1.5, '#CBD5E1');
+    return endPlay('inc', G.drive.los);
+  }
   if (recv && r < pc) {
     G.ball = { state: 'held', holder: recv, x: recv.x, y: recv.y, h: 0 };
     G.carrier = recv; G.ctrl = recv; G.phase = 'run'; recv.route = null;
