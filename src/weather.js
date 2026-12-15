@@ -79,7 +79,8 @@ function drawWeather(ctx, W, H) {
   const w = G && G.wx; if (!w || (w.type !== 'rain' && w.type !== 'snow')) return;
   const n = w.type === 'rain' ? 90 : 70, wind = WEATHER.wind();
   if (WXFX.type !== w.type || WXFX.parts.length !== n) { WXFX.type = w.type; WXFX.parts = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, s: 0.6 + Math.random() * 0.8 })); }
-  const dt = 1 / 60, drift = wind.x * 3;
+  const ts = typeof VIEW !== 'undefined' && isFinite(VIEW.tscale) ? clamp(VIEW.tscale, 0.05, 1) : 1;   // slow-mo passes slow the weather too
+  const dt = ts / 60, drift = wind.x * 3;
   if (w.type === 'snow') { ctx.fillStyle = 'rgba(241,245,249,.16)'; ctx.fillRect(0, 0, W, H); }
   ctx.save();
   if (w.type === 'rain') { ctx.strokeStyle = 'rgba(203,213,225,.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); }
