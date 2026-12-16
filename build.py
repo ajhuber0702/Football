@@ -12,9 +12,10 @@ js = js.replace('__LOGO_FILES__', LOGO_FILES)
 LOGO_VER = hashlib.sha1(b''.join(open('logos/' + f, 'rb').read() for f in sorted(os.listdir('logos')))).hexdigest()[:8]
 SFX_VER = hashlib.sha1(b''.join(open('sfx/' + f, 'rb').read() for f in sorted(os.listdir('sfx')))).hexdigest()[:8]
 SPLASH = [(375,667,2),(390,844,3),(393,852,3),(414,896,2),(414,896,3),(428,926,3),(430,932,3),(375,812,3),(360,780,3)]
+APP_VER = time.strftime('%Y.%m.%d · %H:%M UTC', time.gmtime())   # shown at the bottom of the title screen (when this build was made)
 pwa = "\n".join([
   '<meta name="cgl-build" content="' + time.strftime('%Y-%m-%d %H:%M') + '">',
-  '<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "' + SFX_VER + '"; window.LOGO_VER = "' + LOGO_VER + '";</script>',
+  '<script>window.APP_VER = "' + APP_VER + '"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "' + SFX_VER + '"; window.LOGO_VER = "' + LOGO_VER + '";</script>',
   '<link rel="manifest" href="' + V("manifest.webmanifest") + '">',
   '<link rel="icon" type="image/png" sizes="32x32" href="' + V("icons/favicon-32.png") + '">',
   '<link rel="apple-touch-icon" href="' + V("icons/apple-touch-icon.png") + '">',

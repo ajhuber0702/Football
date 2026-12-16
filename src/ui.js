@@ -54,8 +54,10 @@ const UI = {
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
         <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
+        <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
   },
+  appVersion() { const v = window.APP_VER || ((document.querySelector('meta[name="cgl-build"]') || {}).content || '').replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/, '$1.$2.$3 · $4'); return v ? 'Version ' + v : 'Version dev'; },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
   continueGame() {
     let best = +(localStorage.getItem('cgl_last_slot') || 0), bt = -1;

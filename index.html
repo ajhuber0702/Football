@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 20:18">
-<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "204558ce";</script>
+<meta name="cgl-build" content="2026-12-16 20:26">
+<script>window.APP_VER = "2026.12.16 · 20:26 UTC"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "204558ce";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -226,6 +226,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 @keyframes saveflash{0%{opacity:1;color:#BBF7D0}100%{opacity:.85}}
 .resume{background:#1E293B;border:1px solid #FACC15;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-weight:700;font-size:14px;text-align:center}
 /* ---- cloud save status ---- */
+.app-ver{margin:14px 0 0;font-size:11px;letter-spacing:.06em;color:#64748B;text-align:center;font-variant-numeric:tabular-nums}
 .cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#FCD34D}
 .sheet .cloudline{text-align:left;margin:0 0 4px}
 /* ---- front office alerts ---- */
@@ -5472,8 +5473,10 @@ const UI = {
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
         <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
+        <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
   },
+  appVersion() { const v = window.APP_VER || ((document.querySelector('meta[name="cgl-build"]') || {}).content || '').replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/, '$1.$2.$3 · $4'); return v ? 'Version ' + v : 'Version dev'; },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
   continueGame() {
     let best = +(localStorage.getItem('cgl_last_slot') || 0), bt = -1;
