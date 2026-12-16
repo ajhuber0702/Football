@@ -751,19 +751,32 @@ const UI = {
     const oc = G.oc;
     const card = n => {
       const p = PLAYS[n], locked = !avail.includes(n);
-      return `<button class="playcard ${n === sug.name ? 'sug' : ''} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="choosePlay('${n}')"`}><span class="pdwrap">${UI.playDiagram(n)}</span><b>${n}</b><span class="small">${locked ? 'Needs ' + (/^[AEIOU]/.test(p.scheme) ? 'an ' : 'a ') + p.scheme + ' OC' : p.desc}</span>${p.scheme && !locked ? '<i class="star">★</i>' : ''}</button>`;
+      const fav = UI.favs().includes(n);
+      return `<button class="playcard ${n === sug.name ? 'sug' : ''} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="choosePlay('${n}')"`}>${locked ? '' : `<span class="fav ${fav ? 'on' : ''}" role="button" aria-label="${fav ? 'Remove from' : 'Add to'} favorites" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();event.preventDefault();UI.toggleFav('${n}')">${fav ? '♥' : '♡'}</span>`}<span class="pdwrap">${UI.playDiagram(n)}</span><b>${n}</b><span class="small">${locked ? 'Needs ' + (/^[AEIOU]/.test(p.scheme) ? 'an ' : 'a ') + p.scheme + ' OC' : p.desc}</span>${p.scheme && !locked ? '<i class="star">★</i>' : ''}</button>`;
     };
     let list;
     if (cat === 'COACH') list = sug.special ? [] : [sug.name, ...sug.alts];
     else if (cat === 'MINE') list = Object.keys(PLAYS).filter(n => PLAYS[n].custom);
+    else if (cat === 'FAV') list = UI.favs().filter(n => PLAYS[n]);
     else list = Object.keys(PLAYS).filter(n => PLAYS[n].cat === cat && !PLAYS[n].custom).sort((a, b) => avail.includes(b) - avail.includes(a));
     const togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     UI.html('#gOverlay', `<div class="playbook">
       <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
       <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
       ${d.down === 4 && !d.conv ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
-      <div class="pbtabs">${[['COACH', '★ Coach'], ...PLAY_CATS, ['MINE', '✎ Mine']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
-      <div class="pbgrid">${list.map(card).join('')}${cat === 'MINE' ? `<button class="playcard pd-new" onclick="PD.open(null,'game')" ${MYPLAYS.list.length >= MYPLAYS.MAX ? 'disabled' : ''}><b>+ Draw a play</b><span class="small">Design your own routes</span></button>${list.length ? `<button class="playcard pd-new" onclick="UI.pickEditPlay()"><b>✎ Edit a play</b><span class="small">Change or delete one of yours</span></button>` : ''}` : (list.length ? '' : '<p class="small muted">Or pick a play from the tabs to go for it.</p>')}</div></div>`);
+      <div class="pbtabs">${[['COACH', '★ Coach'], ['FAV', '♥ Favorites'], ...PLAY_CATS, ['MINE', '✎ Mine']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
+      <div class="pbgrid">${list.map(card).join('')}${cat === 'MINE' ? `<button class="playcard pd-new" onclick="PD.open(null,'game')" ${MYPLAYS.list.length >= MYPLAYS.MAX ? 'disabled' : ''}><b>+ Draw a play</b><span class="small">Design your own routes</span></button>${list.length ? `<button class="playcard pd-new" onclick="UI.pickEditPlay()"><b>✎ Edit a play</b><span class="small">Change or delete one of yours</span></button>` : ''}` : (list.length ? '' : cat === 'FAV' ? '<p class="small muted fav-empty">No favorites yet. Tap the ♡ on the top left of any play to add it here.</p>' : '<p class="small muted">Or pick a play from the tabs to go for it.</p>')}</div></div>`);
+  },
+  // Suggestion #40: favorite plays (kept on this device)
+  favs() { if (UI._favs) return UI._favs; let a = []; try { a = JSON.parse(localStorage.getItem('cgl_favs') || '[]'); } catch (e) {} return (UI._favs = Array.isArray(a) ? a.filter(x => typeof x === 'string') : []); },
+  toggleFav(n) {
+    const a = UI.favs().slice(), i = a.indexOf(n);
+    if (i >= 0) a.splice(i, 1); else a.push(n);
+    UI._favs = a; try { localStorage.setItem('cgl_favs', JSON.stringify(a)); } catch (e) {}
+    AUDIO.click(); vibrate(8);
+    const g = document.querySelector('.pbgrid'), top = g ? g.scrollTop : 0;
+    UI.gamePlaySelect();
+    const g2 = document.querySelector('.pbgrid'); if (g2) g2.scrollTop = top;
   },
   pickEditPlay() { UI.sheet(`<h3>Edit which play?</h3><div class="col gap">${MYPLAYS.list.map(p => `<button class="btn" onclick="UI.closeSheet();PD.open('${p.name}','game')">${esc(p.name)}</button>`).join('')}<button class="btn ghost" onclick="UI.closeSheet()">Cancel</button></div>`); },
   runSuggestion() { const s = G.suggestion; if (s.special) specialTeams(s.name); else choosePlay(s.name); },

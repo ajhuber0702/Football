@@ -320,7 +320,7 @@ function toPlaySelect() { G.state = 'PLAY_SELECT'; G.stateT = 0; G.play = null; 
 function availablePlays() { return Object.keys(PLAYS).filter(n => !PLAYS[n].scheme || (G.oc && G.oc.scheme === PLAYS[n].scheme)); }
 function mkEnt(p, side, role, x, y) {
   const pos = p.pos === role.replace(/\d/g, '') ? p.pos : role.replace(/\d/g, '');
-  return { p, side, role, pos, x, y, vx: 0, vy: 0, fx: 0, fy: 1, route: null, wi: 0, contact: 0, stumble: 0, jukeT: 0, juked: 0, lastPos: { x, y } };
+  return { p, side, role, pos, x, y, vx: 0, vy: 0, fx: 0, fy: side === 'D' ? -1 : 1, route: null, wi: 0, contact: 0, stumble: 0, jukeT: 0, juked: 0, lastPos: { x, y } };
 }
 function entSpeed(e) {
   const b = LIVE.BASE[e.pos] || LIVE.BASE.WR;
@@ -336,6 +336,7 @@ function entAccel(e) { const b = LIVE.BASE[e.pos] || LIVE.BASE.WR; return b[1] *
 const SIDE = { WR1: -1, WR2: 1, WR3: 1 };
 function setupFormation(playName) {
   const d = G.drive, bx = d.ballX, los = d.los, ents = [];
+  G.motion = null;
   const u = G.uSt, o = G.oSt;
   const fx = x => clamp(bx + x, 2, LIVE.FIELD_W - 2);
   const F = LIVE.FORMATION;
@@ -384,8 +385,10 @@ function setupFormation(playName) {
 // so go routes stop at the end line and corners/fades flatten out along it
 const BACK_LINE = 118.5;
 // pass-defense tuning (deep balls)
-const TUNE_OFF = { airReact: [0.15, 0.25], reach: 4, airMul: 1.03, lag: true, distPen: 0.006, deepPc: 0.88 };   // you have the ball
-const TUNE_DEF = { airReact: [0, 0], reach: 99, airMul: 1.15, lag: false, distPen: 0.012, deepPc: 0.95 };      // the AI has the ball
+const TUNE_OFF = { airReact: [0.15, 0.25], reach: 4, airMul: 1.03, lag: true, distPen: 0.006, deepPc: 0.88, read: 0.6, flow: 1 };   // you have the ball
+const TUNE_DEF = { airReact: [0, 0], reach: 99, airMul: 1.15, lag: false, distPen: 0.012, deepPc: 0.95, read: 0, flow: 0 };      // the AI has the ball
+// read: defenders react to the runner's cuts a beat late (Suggestion #44). flow: only the men near the ball attack him,
+// the rest flow to the play on an angle instead of all bee-lining at him.
 const TUNE = Object.assign({}, TUNE_OFF);
 function fitRoute(pts, e) {
   const out = [];
@@ -422,8 +425,11 @@ function isRunBlock() { const p = G.play; return p.type !== 'pass' && !(p.run &&
 function snap() {
   if (G.state === 'KICK_AIM') return kickTap();
   if (G.state !== 'PRE_SNAP') return;
-  if (G.def && !DEF.snapReady()) return;     // on defense the offense snaps a beat after you tap, so you can get set
-  for (const e of G.ents) if (e.tx != null) { e.x = e.tx; e.y = e.ty; }
+  if (G.motion && !G.motion.done) return;      // a man is in motion: the ball is snapped when he gets there
+  if (G.def && !G.motion && !DEF.snapReady()) return;     // on defense the offense snaps a beat after you tap, so you can get set
+  for (const e of G.ents) if (e.tx != null) { e.x = e.tx; e.y = e.ty; e.tx = null; }
+  // Suggestion #43: on a jet sweep the slot goes in motion first, and the ball is snapped as he crosses in front of the QB
+  if (G.play && G.play.type === 'jet' && !G.motion) { const w3 = ent('WR3'); if (w3) { G.motion = { who: w3, t: 0, done: false }; AUDIO.click(); if (!G.def) { $('#snapBtn').hidden = true; UI.hint('Motion…'); } return; } }
   AUDIO.snap(); vibrate(12);
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
@@ -448,7 +454,8 @@ function snap() {
     ols.forEach((o, i) => o.blockTgt = fronts[i] ? fronts[i].role : null);
     for (const w of G.ents) if (w.side === 'O' && w.blocker && w.pos !== 'OL') { const d = nearestD(w, x => x.pos === 'CB' || x.pos === 'S' || (x.pos === 'LB' && !ols.some(o => o.blockTgt === x.role))); w.blockTgt = d ? d.role : null; }
   } else for (const e of G.ents) e.blockTgt = null;
-  if (play.type === 'jet') { const w3 = ent('WR3'); w3.x = G.drive.ballX + 4; w3.y = G.drive.los - 2.2; w3.vx = -entSpeed(w3) * 0.9; }
+  if (play.type === 'jet' && !(G.motion && G.motion.done)) { const w3 = ent('WR3'); w3.x = G.drive.ballX + 4; w3.y = G.drive.los - 2.2; w3.vx = -entSpeed(w3) * 0.9; }
+  G.motion = null;
   G.t = 0; G.thrown = false; G.handed = false; G.optionDone = false; G.qbRunner = false; G.optionPitchOpen = true;
   G.canPass = play.type === 'pass';
   G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
@@ -461,13 +468,22 @@ function snap() {
   }
   if (play.type === 'qbrun' && play.run.sneak) { G.qbRunner = true; G.phase = 'run'; }
   Object.assign(TUNE, G.def ? TUNE_DEF : TUNE_OFF);
-  G.aiQbT = 0; for (const e of G.ents) { e.diveT = 0; e.hitStick = false; e.rblock = null; }
+  G.aiQbT = 0; for (const e of G.ents) { e.diveT = 0; e.hitStick = false; e.rblock = null; e.seen = null; }
   if (G.def) DEF.onSnap();
   G.stats.plays++; G.drive.plays++;
   G.state = 'LIVE'; G.stateT = 0;
   UI.gameLive();
 }
 function ent(role) { return G.ents.find(e => e.role === role); }
+// jet motion: the slot runs flat across the formation, then the ball is snapped with him at full speed
+function motionStep(dt) {
+  const M = G.motion, w = M.who, d = G.drive; M.t += dt;
+  const spd = entSpeed(w), tvx = -spd * 0.9, ty = d.los - 2.2;
+  accelTo(w, tvx, (ty - w.y) * 3, dt * 2);
+  w.x += w.vx * dt; w.y += w.vy * dt;
+  const sp = Math.hypot(w.vx, w.vy); if (sp > 0.5) { w.fx = w.vx / sp; w.fy = w.vy / sp; }
+  if (w.x <= d.ballX + 4 || M.t > 3) { M.done = true; w.vx = Math.min(w.vx, -spd * 0.85); snap(); }
+}
 
 /* =====================================================================
    LIVE GAME — simulation step
@@ -600,6 +616,7 @@ function stepLive(dt) {
     e.lastPos = { x: e.x, y: e.y };
     e.x += e.vx * dt; e.y += e.vy * dt;
     if (e !== G.carrier && e.y > 119.6) { e.y = 119.6; if (e.vy > 0) e.vy = 0; }   // nobody runs off the back of the end zone
+    if (e.y < 0.4) { e.y = 0.4; if (e.vy < 0) e.vy = 0; }                         // ...either end zone (Suggestion #39)
     const sp = Math.hypot(e.vx, e.vy); if (sp > 0.5) { e.fx = e.vx / sp; e.fy = e.vy / sp; }
     if (e.side === 'D') e.x = clamp(e.x, 0.5, LIVE.FIELD_W - 0.5);
     if (e.side === 'O' && e !== G.carrier) e.x = clamp(e.x, 0.5, LIVE.FIELD_W - 0.5);
@@ -616,7 +633,7 @@ function stepLive(dt) {
       const ov = min - d, nx = dx / d, ny = dy / d; a.x -= nx * ov * wa; a.y -= ny * ov * wa; b.x += nx * ov * (1 - wa); b.y += ny * ov * (1 - wa);
     }
   }
-  for (const e of G.ents) { e.rvx = (e.x - e.lastPos.x) / dt; e.rvy = (e.y - e.lastPos.y) / dt; }
+  for (const e of G.ents) { if (e.y < 0.4) e.y = 0.4; e.rvx = (e.x - e.lastPos.x) / dt; e.rvy = (e.y - e.lastPos.y) / dt; }
   // ball
   if (G.ball.state === 'held') { G.ball.x = G.ball.holder.x; G.ball.y = G.ball.holder.y; G.ball.h = 0; }
   else if (G.ball.state === 'air') {
@@ -736,7 +753,18 @@ function defenseAI(e, dt, mul, qb, los) {
     let chase = tgt;
     if (play.type === 'pitchOption' && !G.handed && tgt === qb && (e.role === 'DL2' || e.role === 'LB2')) chase = e.role === 'LB2' ? ent('RB') : qb;
     const sp = entSpeed(e) * mul; const d = v2.dist(e, chase); const t = Math.min(1.5, d / Math.max(1, sp));
-    steer(e, chase.x + (chase.rvx || 0) * t, chase.y + (chase.rvy || 0) * t, mul, dt); return;
+    let vx = chase.rvx || 0, vy = chase.rvy || 0;
+    if (TUNE.read && chase === c) {
+      // he reads where the runner is going from what he's seen, so a sharp cut leaves him leaning the wrong way for a moment
+      const tau = (0.14 + 0.24 * (1 - liveRating(e, 'AWR') / 99)) * TUNE.read * (d < 2.5 ? 0.5 : d > 10 ? 1.4 : 1);
+      if (!e.seen || e.seen.who !== chase.role) e.seen = { who: chase.role, vx, vy };
+      const k = 1 - Math.exp(-dt / tau); e.seen.vx += (vx - e.seen.vx) * k; e.seen.vy += (vy - e.seen.vy) * k;
+      vx = e.seen.vx; vy = e.seen.vy;
+    }
+    const tx = chase.x + vx * t, ty = chase.y + vy * t;
+    // far from the ball: flow toward the play instead of an all-out sprint at him (slower still once he's past you)
+    if (TUNE.flow && chase === c && d > 10) mul *= 1 - TUNE.flow * (e.y < chase.y - 3 ? 0.18 : 0.1);
+    steer(e, tx, ty, mul, dt); return;
   }
   // pre-throw coverage
   const role = e.role;
@@ -1135,6 +1163,8 @@ function endPlay(reason, spotY) {
   if (G.state !== 'LIVE') return;
   // falling forward over the goal line (or stepping out in the end zone) breaks the plane: touchdown, never a spot inside the end zone
   if ((reason === 'tackle' || reason === 'oob') && spotY >= 110 && G.carrier && G.ball.state === 'held') { reason = 'td'; spotY = 110; }
+  // Suggestion #42: carried out of bounds in your own end zone is a safety, just like being tackled there
+  if (reason === 'oob' && spotY < 10 && G.carrier && G.ball.state === 'held') reason = 'safety';
   G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY; G.party = false;
   AUDIO.whistle();
   const d = G.drive, c = G.carrier;
@@ -1162,10 +1192,10 @@ function endPlay(reason, spotY) {
 // The big result banner (TOUCHDOWN, +7 YDS, INCOMPLETE...) goes up the moment the whistle blows
 function resultBanner(reason, gained) {
   const g = Math.round(gained), yds = (g >= 0 ? '+' : '') + g + ' YDS', D = !!G.def;
-  const T = D ? { td: [`${G.opp.abbr} TOUCHDOWN`, '#DC2626'], int: ['INTERCEPTION!', '#16A34A'], fumble: ['FUMBLE RECOVERED!', '#16A34A'], safety: ['SAFETY!', '#16A34A'],
+  const T = D ? { td: [`${G.opp.abbr} TOUCHDOWN`, '#DC2626'], int: ['INTERCEPTION!', '#16A34A'], fumble: ['FUMBLE RECOVERED!', '#16A34A'], safety: ['SAFETY! +2', '#16A34A'],
       inc: ['INCOMPLETE', '#16A34A'], sack: ['SACK!  ' + g + ' YDS', '#16A34A'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
       tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#DC2626' : g < 0 ? '#16A34A' : '#475569'] }
-    : { td: [G.drive && G.drive.conv === '2pt' ? 'TWO-POINT CONVERSION IS GOOD' : 'TOUCHDOWN!', '#16A34A'], int: ['INTERCEPTED', '#DC2626'], fumble: ['FUMBLE LOST', '#DC2626'], safety: ['SAFETY', '#DC2626'],
+    : { td: [G.drive && G.drive.conv === '2pt' ? 'TWO-POINT CONVERSION IS GOOD' : 'TOUCHDOWN!', '#16A34A'], int: ['INTERCEPTED', '#DC2626'], fumble: ['FUMBLE LOST', '#DC2626'], safety: [`SAFETY · +2 ${G.opp.abbr}`, '#DC2626'],
       inc: ['INCOMPLETE', '#475569'], sack: ['SACK  ' + g + ' YDS', '#DC2626'], oob: [yds + ' · OUT OF BOUNDS', '#475569'],
       tackle: [g === 0 ? 'NO GAIN' : yds, g > 0 ? '#16A34A' : g < 0 ? '#DC2626' : '#475569'] };
   const t = T[reason]; if (t) pushBanner(t[0], t[1], 1.1);
@@ -1179,8 +1209,12 @@ function evalDeadBall() {
   if (G.play) { G.playLog = G.playLog || {}; const pl = G.playLog[G.play.name] = G.playLog[G.play.name] || { n: 0, yds: 0, to: 0 }; pl.n++; pl.to += (r === 'int' || r === 'fumble') ? 1 : 0; pl.yds += (r === 'td' ? Math.min(25, 110 - d.los) : r === 'int' || r === 'fumble' || r === 'inc' ? 0 : Math.min(25, G.lastGain || 0)); }
   if (G.play) { G.catStats = G.catStats || {}; const k = G.play.cat === 'OPTION' ? (G.play.type === 'pass' ? 'SHORT' : 'RUN') : G.play.cat; const cs = G.catStats[k] = G.catStats[k] || { n: 0, yds: 0 }; cs.n++; cs.yds += (r === 'td' ? 110 - d.los : r === 'int' || r === 'fumble' ? -10 : G.lastGain || 0); }
   if (r === 'td') { G.score.user += 6; G.userTDs++; if (!G.party) { AUDIO.td(); confetti(); } G.state = 'SCORE'; G.stateT = 0; return; }
-  if (r === 'int' || r === 'fumble') { if (r === 'fumble') AUDIO.crowdGroan(0.3); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'TO'; return; }
-  if (r === 'safety') { G.score.opp += 2; G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
+  if (r === 'int' || r === 'fumble') {
+    if (r === 'fumble') AUDIO.crowdGroan(0.3);
+    let to = spot; if (r === 'int' && spot >= 110) { to = 90; pushBanner('TOUCHBACK', '#475569', 0.9, true); }   // Suggestion #41: picked in the end zone = touchback, their 20
+    G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = to; G.toKind = 'TO'; return;
+  }
+  if (r === 'safety') { G.score.opp += 2; pushBanner(`${G.opp.abbr} GETS THE FREE KICK`, '#475569', 0.9, true); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
   const gained = G.lastGain;
   if (r === 'inc') AUDIO.incomplete();
   const newLos = r === 'inc' ? d.los : spot;
@@ -1453,7 +1487,8 @@ function tick(dt) {
   if (G.state === 'PRE_SNAP') {
     const k = Math.min(1, G.stateT / 0.6), e2 = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     for (const e of G.ents) if (e.tx != null) { e.ax = e.ax ?? e.x; e.ay = e.ay ?? e.y; e.x = e.ax + (e.tx - e.ax) * e2; e.y = e.ay + (e.ty - e.ay) * e2; }
-    if (G.def && G.def.count != null) { G.def.count -= dt; if (G.def.count <= 0) snap(); }   // defensive snap count
+    if (G.motion && !G.motion.done) motionStep(dt);
+    else if (G.def && G.def.count != null) { G.def.count -= dt; if (G.def.count <= 0) snap(); }   // defensive snap count
   } else if (G.state === 'LIVE') stepLive(dt);
   else if (G.state === 'DEAD') { settleStep(dt); if (G.stateT >= LIVE.DEAD_T) evalDeadBall(); }
   else if (G.state === 'SCORE') { settleStep(dt); if (G.stateT >= LIVE.SCORE_T) startConversion(); }
