@@ -36,7 +36,7 @@ const DEF = {
     G.oppStart = null;
     // swap sides: the opponent's starters line up on offense, yours on defense
     G.defSave = { uSt: G.uSt, oSt: G.oSt, oppR: G.oppR, oppDc: G.oppDc, oc: G.oc, stats: G.stats, stacked: G.stacked, keyed: G.keyed };
-    const ur = teamRatings(G.user);
+    const ur = teamRatings(G.user); if (G.homeEdge) ur.defense += G.homeEdge > 0 ? 1.0 : -1.5;   // home crowd
     G.uSt = G.defSave.oSt; G.oSt = G.defSave.uSt; G.oppR = ur; G.oc = S.coaches[G.opp.oc];
     G.stats = { passYds: 0, rushYds: 0, longest: 0, ints: 0, plays: 0, firstDowns: 0 };
     G.def = { call: G.defAdvice ? G.defAdvice.call : 'Man', plays: 0, yds: 0, startLos: los, startClock: G.clock, role: DEF.pref(), sacks: 0, tos: 0 };

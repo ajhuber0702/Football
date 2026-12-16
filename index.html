@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 17:54">
+<meta name="cgl-build" content="2026-12-16 18:16">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "21a0d1df";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -2392,15 +2392,12 @@ function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, 
 function lum(h) { const c = hexRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 function darken(h, f) { const [r, g, b] = hexRgb(h); return '#' + [r, g, b].map(v => Math.round(v * (1 - f)).toString(16).padStart(2, '0')).join(''); }
-function uniform(team, alt) {
-  if (alt) return { body: '#F8FAFC', num: team.primary, helmet: team.primary, stripe: team.accent };
-  return { body: team.primary, num: team.secondary, helmet: darken(team.primary, 0.35), stripe: team.accent };
+// Home team wears its primary jersey and primary helmet; the away team wears white with its primary helmet.
+function uniform(team, away) {
+  if (away) return { body: '#F8FAFC', num: team.primary, helmet: team.primary, rim: darken(team.primary, 0.35), stripe: team.accent };
+  return { body: team.primary, num: team.secondary, helmet: team.primary, rim: team.secondary, stripe: team.accent };
 }
-function needsAlt(home, away) {
-  const a = hexRgb(home.primary), b = hexRgb(away.primary);
-  const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  return dist < 60 || Math.abs(lum(home.primary) - lum(away.primary)) < 0.15 && dist < 140;
-}
+function awayInWhite(home) { return lum(home.primary) < 0.6; }   // only a near-white home jersey would clash with white
 
 /* =====================================================================
    AUDIO (Web Audio synth)
@@ -2616,10 +2613,10 @@ function startLiveGame(opts) {
   const g = opts.game;
   const user = S.teams[S.user], oppAbbr = g.home === S.user ? g.away : g.home, opp = S.teams[oppAbbr];
   const home = S.teams[g.home], away = S.teams[g.away];
-  const alt = needsAlt(home, away);
+  const white = awayInWhite(home);
   G = {
     opts, g, user, opp, home, away, isPlayoff: !!g.label, ot: 0,
-    uni: { user: uniform(user, alt && user === away), opp: uniform(opp, alt && opp === away) },
+    uni: { user: uniform(user, white && user === away), opp: uniform(opp, white && opp === away) },
     oc: S.coaches[user.oc], oppDc: S.coaches[opp.dc],
     uSt: starters(user), oSt: starters(opp), oppR: teamRatings(opp),
     score: { user: 0, opp: 0 }, half: 1, clock: gameHalfLen(), halfLen: gameHalfLen(), userTDs: 0,
@@ -2628,12 +2625,15 @@ function startLiveGame(opts) {
     stats: { passYds: 0, rushYds: 0, longest: 0, ints: 0, plays: 0, firstDowns: 0 },
     log: [], paused: false, firstReceiver: null,
   };
-  G.oppR.defense += g.home === oppAbbr ? 1.0 : 0;
+  // home field: the home crowd makes life a little easier for the home side (2-phone games stay neutral)
+  G.homeEdge = opts.h2h ? 0 : g.home === S.user ? 1 : -1;
+  G.oppR.defense += G.homeEdge > 0 ? -1.0 : G.homeEdge < 0 ? 1.5 : 0;
   G.wx = WEATHER.forGame(g); G.wxFx = WEATHER.fx(G.wx);
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
   if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
+  if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' ? 2200 : 400);
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') startReturn('KO', null, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);
@@ -3587,7 +3587,7 @@ function runOppDrive(short) {
 function resolveOppDrive(call) {
   if (G.state !== 'DEF_CALL') return;
   const short = G.pendingShort;
-  const mods = defMods(call); { const wm = WEATHER.simMods(G.wx); mods.td += wm.td; mods.fg += wm.fg; mods.to += wm.to; } if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false;
+  const mods = defMods(call); { const wm = WEATHER.simMods(G.wx); mods.td += wm.td; mods.fg += wm.fg; mods.to += wm.to; } if (G.homeEdge) { mods.td -= 0.015 * G.homeEdge; mods.to += 0.01 * G.homeEdge; } if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false;
   const r = simDrive(G.opp, G.user, short, true, mods); G.lastOppResult = r.result;
   r.call = call;
   G.score.opp += r.pts;
@@ -3885,6 +3885,7 @@ function render() {
     ctx.fillStyle = u.num; ctx.font = `800 ${Math.max(6, 0.46 * ppy)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(e.p.jersey, x - hfx * 0.5 * ppy, y + hfy * 0.5 * ppy);
     ctx.fillStyle = u.helmet; ctx.beginPath(); ctx.arc(hx, hy, 0.55 * ppy, 0, 7); ctx.fill();
+    if (u.rim) { ctx.strokeStyle = u.rim; ctx.lineWidth = Math.max(1, 0.08 * ppy); ctx.stroke(); }
     ctx.strokeStyle = u.stripe; ctx.lineWidth = Math.max(1.5, 0.12 * ppy); ctx.beginPath(); ctx.moveTo(hx - e.fx * 0.5 * ppy, hy + e.fy * 0.5 * ppy); ctx.lineTo(hx + e.fx * 0.5 * ppy, hy - e.fy * 0.5 * ppy); ctx.stroke();
     // receiver badges
     if (G.state === 'LIVE' && G.canPass && !G.thrown && e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && G.play.type === 'pass' && !e.blocker) {
@@ -7619,7 +7620,7 @@ const DEF = {
     G.oppStart = null;
     // swap sides: the opponent's starters line up on offense, yours on defense
     G.defSave = { uSt: G.uSt, oSt: G.oSt, oppR: G.oppR, oppDc: G.oppDc, oc: G.oc, stats: G.stats, stacked: G.stacked, keyed: G.keyed };
-    const ur = teamRatings(G.user);
+    const ur = teamRatings(G.user); if (G.homeEdge) ur.defense += G.homeEdge > 0 ? 1.0 : -1.5;   // home crowd
     G.uSt = G.defSave.oSt; G.oSt = G.defSave.uSt; G.oppR = ur; G.oc = S.coaches[G.opp.oc];
     G.stats = { passYds: 0, rushYds: 0, longest: 0, ints: 0, plays: 0, firstDowns: 0 };
     G.def = { call: G.defAdvice ? G.defAdvice.call : 'Man', plays: 0, yds: 0, startLos: los, startClock: G.clock, role: DEF.pref(), sacks: 0, tos: 0 };

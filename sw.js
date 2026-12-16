@@ -1,5 +1,5 @@
 /* Gridiron Franchise service worker: works offline, always tries for the newest game first. */
-const CACHE = 'gridiron-cbfbdf95da';
+const CACHE = 'gridiron-ea4b97554a';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=23d92142', '/icons/icon-512.png?v=5f1f27c4', '/icons/apple-touch-icon.png?v=16a840de', '/icons/favicon-32.png?v=d102dfe8', '/brand/mark.webp'].concat('ASM BPG BRI CHL CPP CVV DMK EFP GCB GHW HPK IRR IVF KPM LCL MBB MRS NRF OHP PCS PCT PRM RMO RWR SBG SHL SLC SMH SVS TML TRS WWC'.split(' ').map(a => '/logos/' + a + '.webp?v=21a0d1df'));
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
