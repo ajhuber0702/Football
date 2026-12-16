@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 09:13">
-<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "e0a35b42";</script>
+<meta name="cgl-build" content="2026-12-16 09:20">
+<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "6902c86d";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -4849,7 +4849,7 @@ function logoInner(team) {
 let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
-const LOGO_FILE_TEAMS = 'ASM BAL BPG BRI BUF CHL CIN CLE CPP CVV DEN DMK EFP GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LCL LVG MBB MIA MRS NRF NWE NYA OHP PCS PCT PIT PRM RMO RWR SBG SHL SLC SMH SVS TEN TML TRS WWC'.split(' ');
+const LOGO_FILE_TEAMS = 'ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ');
 const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
