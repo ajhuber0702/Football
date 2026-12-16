@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 00:17">
+<meta name="cgl-build" content="2026-12-16 00:21">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -3346,6 +3346,8 @@ function tackleCheck(c) {
 function addStat(p, k, v) { p.stats.season[k] += v; p.stats.career[k] += v; }
 function endPlay(reason, spotY) {
   if (G.state !== 'LIVE') return;
+  // falling forward over the goal line (or stepping out in the end zone) breaks the plane: touchdown, never a spot inside the end zone
+  if ((reason === 'tackle' || reason === 'oob') && spotY >= 110 && G.carrier && G.ball.state === 'held') { reason = 'td'; spotY = 110; }
   G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY; G.party = false;
   AUDIO.whistle();
   const d = G.drive, c = G.carrier;

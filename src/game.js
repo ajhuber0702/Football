@@ -1112,6 +1112,8 @@ function tackleCheck(c) {
 function addStat(p, k, v) { p.stats.season[k] += v; p.stats.career[k] += v; }
 function endPlay(reason, spotY) {
   if (G.state !== 'LIVE') return;
+  // falling forward over the goal line (or stepping out in the end zone) breaks the plane: touchdown, never a spot inside the end zone
+  if ((reason === 'tackle' || reason === 'oob') && spotY >= 110 && G.carrier && G.ball.state === 'held') { reason = 'td'; spotY = 110; }
   G.state = 'DEAD'; G.stateT = 0; G.deadReason = reason; G.deadSpot = spotY; G.party = false;
   AUDIO.whistle();
   const d = G.drive, c = G.carrier;
