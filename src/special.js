@@ -340,6 +340,14 @@ function startReturn(kind, landHint, note) {
     R.landY = clamp((landHint || 38) + rf(-3, 3), 14, 60); R.landX = rf(14, 39); R.hang = rf(3.4, 4.0);
     kickY = clamp(R.landY + rf(38, 46), R.landY + 30, 108);
   }
+  // the opponent kicks toward your end zone (down the screen): wind blowing that way (y < 0) carries it deeper,
+  // into their face holds it up; crosswind drifts it sideways
+  const wd = WEATHER.wind();
+  if (wd.mph) {
+    if (kind === 'KO') R.landY = clamp(R.landY + wd.y * 0.4, -4, 26);
+    else { R.landY = clamp(R.landY + wd.y * 0.3, 10, 64); kickY = Math.max(kickY, R.landY + 24); }
+    R.landX = clamp(R.landX + wd.x * 0.18, 6, LIVE.FIELD_W - 6);
+  }
   R.kickY = kickY;
   const ents = [];
   const ret = E(retP, 'O', 'RET', clamp(R.landX + rf(-6, 6), 8, 45), kind === 'KO' ? 6 : R.landY - 6);

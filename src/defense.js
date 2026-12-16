@@ -107,7 +107,7 @@ const DEF = {
   fieldGoal(dist) {
     let p = dist > 60 ? 0.05 : clamp(0.99 - Math.max(0, dist - 25) * 0.014, 0.05, 0.99);
     const k = G.uSt.K && G.uSt.K[0]; if (k) p = clamp(p + (k.ratings.KAC - 70) / 400, 0.03, 0.99);
-    if (G.wx) p = clamp(p - (G.wx.type === 'snow' ? 0.05 : G.wx.type === 'rain' ? 0.02 : 0), 0.03, 0.99);
+    if (G.wx) { const w = WEATHER.wind(); p = clamp(p - Math.abs(w.x) * 0.004 * dist / 30 + w.y * 0.002 - (G.wx.type === 'snow' ? 0.05 : G.wx.type === 'rain' ? 0.02 : 0), 0.03, 0.99); }   // same wind rule as your kicks, in their direction
     const good = rnd() < p;
     pushBanner(`${G.opp.abbr} ${dist}-YD FIELD GOAL TRY`, '#0F172A', 1.0, true);
     DEF.wait(1.3, () => {

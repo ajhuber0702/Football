@@ -5,7 +5,9 @@
      rain  slicker ball (catches, fumbles, throws), a touch slower cuts
      snow  slower players, worse footing, shorter kicks
      wind  pushes passes and kicks (head/tail wind changes distance,
-           crosswind pushes them sideways); teams switch ends at the half
+           crosswind pushes them sideways) for both teams; it blows toward
+           one end, so it helps one side and hurts the other, and teams
+           switch ends at the half
    The same league seed gives the same weather on every phone.
    ===================================================================== */
 const WEATHER = {
@@ -60,8 +62,10 @@ const WEATHER = {
       kick: t === 'snow' ? 0.93 : t === 'rain' ? 0.97 : 1,
     };
   },
-  // wind in field coordinates for the current half (teams switch ends at halftime)
-  wind() { const w = G && G.wx; if (!w || !w.mph) return { x: 0, y: 0, mph: 0 }; const s = G.half === 2 ? -1 : 1; return { x: w.wx * w.mph * s, y: w.wy * w.mph * s, mph: w.mph }; },
+  // wind in the frame of whoever has the ball (their offense always goes "up"): it flips at halftime
+  // when the teams switch ends, and flips again when the AI has the ball (playable defense draws the
+  // field from their side), so a wind at your back is in their face.
+  wind() { const w = G && G.wx; if (!w || !w.mph) return { x: 0, y: 0, mph: 0 }; const s = (G.half === 2 ? -1 : 1) * (G.def ? -1 : 1); return { x: w.wx * w.mph * s, y: w.wy * w.mph * s, mph: w.mph }; },
   // simulated drives (opponent drives in your game, and every sim game)
   simMods(w) {
     const m = { td: 0, fg: 0, to: 0 };
