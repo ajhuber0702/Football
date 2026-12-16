@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 14:45">
+<meta name="cgl-build" content="2026-12-16 14:48">
 <script>window.APP_VER = "v1.0"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -494,6 +494,8 @@ const PRO_TEAMS = [
 // st = the league state to judge by (defaults to the open one; save-slot previews pass the stored state)
 // Alex (Dec 16): the 32-team league shows nicknames and crests again, so no team is location-only now.
 function plainTeam(t, st = S) { return false; }
+// 32-team league teams (and teams in a 32-team save) use the plain half-and-half circle logo (#28), with nicknames shown
+function splitLogoTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
 function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
 // Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
 function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }
@@ -4992,7 +4994,7 @@ function splitLogo(team) {
     <circle cx="50" cy="50" r="46" fill="none" stroke="${ink}" stroke-width="3"/>`;
 }
 function logoInner(team) {
-  if (plainTeam(team)) return splitLogo(team);
+  if (splitLogoTeam(team)) return splitLogo(team);
   const art = LOGO_ART[team.abbr];
   if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
@@ -5002,7 +5004,7 @@ let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
 const LOGO_FILE_TEAMS = 'ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ');
-const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !plainTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
+const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !splitLogoTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
   if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(teamLabel(team))} logo" loading="lazy" decoding="async" draggable="false">`;

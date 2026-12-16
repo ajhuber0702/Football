@@ -175,7 +175,7 @@ function splitLogo(team) {
     <circle cx="50" cy="50" r="46" fill="none" stroke="${ink}" stroke-width="3"/>`;
 }
 function logoInner(team) {
-  if (plainTeam(team)) return splitLogo(team);
+  if (splitLogoTeam(team)) return splitLogo(team);
   const art = LOGO_ART[team.abbr];
   if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
@@ -185,7 +185,7 @@ let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
 const LOGO_FILE_TEAMS = '__LOGO_FILES__'.split(' ');
-const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !plainTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
+const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !splitLogoTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
   if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(teamLabel(team))} logo" loading="lazy" decoding="async" draggable="false">`;
