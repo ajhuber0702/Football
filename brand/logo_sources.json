@@ -32,7 +32,14 @@
   "SVS": "MAHdvCg7Se0",
   "TML": "MAHdvNGn1GY",
   "TRS": "MAHdvHKv4nk",
-  "WWC": "MAHdvNzzGS8"
+  "WWC": "MAHdvNzzGS8",
+  "BUF": "MAHd5aZYtsM",
+  "MIA": "MAHd5eh23L4",
+  "NWE": "MAHd5Yg6I6s",
+  "NYA": "MAHd5c5ksJE",
+  "BAL": "MAHd5XoZNlQ",
+  "CIN": "MAHd5d9iOaw",
+  "CLE": "MAHd5ciXSqU"
  },
  "full_res_done": [
   "ASM",
@@ -69,5 +76,6 @@
   "TML",
   "TRS",
   "WWC"
- ]
+ ],
+ "note_32": "32-team league crests (BUF..SEA) are 256px, cut from Canva 200px previews (full-size download was blocked here)."
 }
