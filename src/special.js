@@ -87,8 +87,16 @@ function setupKick(kind) {
   const E = (p, side, role, x, y) => { const e = mkEnt(p, side, role, x, y); e.pos = p.pos; e.x0 = x; return e; };
   const ents = [], line = [-2.4, -1.2, 0, 1.2, 2.4];
   const ol = us.filter(p => p.pos === 'OL'), rest = us.filter(p => p.pos !== 'OL' && p.pos !== 'QB');
-  const linemen = ol.concat(rest).slice(0, 5);
-  linemen.forEach((p, i) => ents.push(E(p, 'O', 'L' + i, bx + line[i], los - 0.6)));
+  let linemen = ol.concat(rest).slice(0, 5);
+  if (kind === 'PUNT') {   // the two fastest skill players split wide as gunners to cover the punt
+    const fast = rest.slice().sort((a, b) => (b.ratings.SPD || 0) - (a.ratings.SPD || 0)).slice(0, 2);
+    const mid = ol.concat(rest.filter(p => !fast.includes(p))).slice(0, 3);
+    if (fast.length === 2 && mid.length === 3) linemen = [fast[0], ...mid, fast[1]];
+  }
+  linemen.forEach((p, i) => {
+    const gun = kind === 'PUNT' && (i === 0 || i === 4);
+    ents.push(E(p, 'O', 'L' + i, gun ? clamp(bx + (i === 0 ? -11 : 11), 3, LIVE.FIELD_W - 3) : bx + line[i], los - 0.6));
+  });
   const qb = us.find(p => p.pos === 'QB'), kick = (kind === 'PUNT' ? G.uSt.P && G.uSt.P[0] : G.uSt.K && G.uSt.K[0]) || us.find(p => p.pos === 'RB') || us[0];
   if (kind === 'PUNT') {
     ents.push(E(qb, 'O', 'PP', bx, los - 5));
@@ -159,9 +167,9 @@ function kickBallOff() {
     const wd = WEATHER.wind(), gross = k.max * (0.45 + 0.55 * k.pow) * (G.wxFx ? G.wxFx.kick : 1) * (1 + wd.y / 110), ang = (k.acc * ST.PUNT_DEG + gsn() * k.leg.noise * (k.leg.corner && Math.abs(k.acc) > 0.5 ? 0.4 : 1)) * Math.PI / 180;
     const fx = kicker.x, fy = kicker.y; let lx = fx + gross * Math.sin(ang) + wd.x * 0.18, ly = fy + gross * Math.cos(ang), oob = null;
     if (lx < 0 || lx > LIVE.FIELD_W) { const edge = lx < 0 ? 0 : LIVE.FIELD_W, f = (edge - fx) / (lx - fx); oob = fy + (ly - fy) * f; }
-    const hang = 3.2 + 1.4 * k.pow;      // real hang time (affects coverage)
+    const hang = 3.2 + 1.4 * k.pow;      // real hang time: the ball stays up this long so the coverage can get there
     k.res = { gross, lx, ly, oob, hang };
-    G.ball = { state: 'air', kick: true, fx, fy, tx: lx, ty: ly, x: fx, y: fy, t: 0, dur: 1.7 + 0.8 * k.pow, arc: 9 + 10 * k.pow, h: 0, spin: 0 };
+    G.ball = { state: 'air', kick: true, fx, fy, tx: lx, ty: ly, x: fx, y: fy, t: 0, dur: hang, arc: 12 + 10 * k.pow, h: 0, spin: 0 };
   } else {
     const wd = WEATHER.wind(), carry = k.max * (0.45 + 0.55 * k.pow) * (G.wxFx ? G.wxFx.kick : 1) * (1 + wd.y / 140), ang = k.base + (k.acc * ST.AIM_DEG + gsn() * k.leg.noise + wd.x * 0.1) * Math.PI / 180;
     const L = Math.min(carry, k.D + 14), fx = k.bx, fy = k.spotY;
@@ -177,6 +185,7 @@ function stepKickBall(B, dt) {
   B.x = B.fx + (B.tx - B.fx) * k; B.y = B.fy + (B.ty - B.fy) * k; B.h = 4 * B.arc * k * (1 - k); B.spin += dt * 10;
   if (k >= 1) { B.state = 'loose'; B.vx = (B.tx - B.fx) / B.dur * 0.25; B.vy = (B.ty - B.fy) / B.dur * 0.25; B.vh = 4; B.h = 0.1; }
 }
+const PUNT_COV = { gap: 8, gun: 0.95 };   // punt coverage: gunners stop this many yards short of the catch, at this share of top speed
 function kickFlightStep(dt) {
   const k = G.kick, B = G.ball, d = G.drive; k.t += dt;
   const kicker = G.ents.find(e => e.role === 'K');
@@ -185,7 +194,11 @@ function kickFlightStep(dt) {
     if (e === kicker) continue;
     if (e.side === 'D' && e.role.startsWith('R')) steer(e, e.x0 * 0.7 + k.bx * 0.3, d.los + (B.kick ? 0.2 : 0.4), 0.35, dt);
     else if (e.side === 'D' && e.role === 'PR' && k.res) steer(e, k.res.oob != null ? e.x : k.res.lx, k.res.oob != null ? e.y : k.res.ly, 0.9, dt);
-    else if (e.side === 'O' && k.kind === 'PUNT' && B.kick && k.t > 0.9) steer(e, k.res ? k.res.lx + (e.x0 - k.bx) * 1.2 : e.x, k.res ? k.res.ly + 2 : e.y + 10, 0.8, dt);
+    else if (e.side === 'O' && k.kind === 'PUNT' && (e.role === 'L0' || e.role === 'L4') && k.t > 0.25) {
+      // gunners release at the snap and run under the ball (pulling up a few yards short so there's a real return to cover)
+      if (k.res && k.res.oob == null) steer(e, k.res.lx + (e.x0 - k.bx) * 0.15, k.res.ly - PUNT_COV.gap, PUNT_COV.gun, dt); else steer(e, e.x0 + (k.bx - e.x0) * 0.3, e.y + 12, 1, dt);
+    }
+    else if (e.side === 'O' && k.kind === 'PUNT' && B.kick && e.role !== 'K') steer(e, k.res ? k.res.lx + (e.x0 - k.bx) * 0.6 : e.x, k.res ? k.res.ly - 3 : e.y + 10, 0.95, dt);
     else accelTo(e, 0, 0, dt);
   }
   if (B.snapBall) {
@@ -221,8 +234,8 @@ function kickLanded() {
       const ret = fair ? 0 : Math.max(-2, Math.round(Math.pow(rnd(), 1.4) * 20 - (r.hang - 3.2) * 4 - side - cov));
       spot = clamp(r.ly - ret, d.los + 1, 109);
       if (pr) { pr.x = r.lx; pr.y = r.ly; G.ball = { state: 'held', holder: pr, x: pr.x, y: pr.y, h: 0 }; G.carrier = pr; k.retTo = spot; k.retT = 0; }
-      txt = fair ? `PUNT · ${Math.round(spot - d.los)} YDS · FAIR CATCH` : `PUNT · ${Math.round(spot - d.los)} YDS · ${ret > 0 ? 'RETURNED ' + ret : 'DOWNED'}`;
-      if (fair) k.retTo = null;
+      txt = fair ? `PUNT · ${Math.round(spot - d.los)} YDS · FAIR CATCH` : `PUNT · ${Math.round(r.ly - d.los)} YDS`;
+      if (fair) k.retTo = null; else k.catchY = r.ly;
       AUDIO.catch();
     }
     pushBanner(txt, '#334155', 1.4);
@@ -243,17 +256,40 @@ function kickLanded() {
   settleBegin('kick', d.los); G.state = 'TURNOVER'; G.stateT = 0;
 }
 // their returner runs it back, our coverage closes in
+// the return ends when one of your cover men actually gets to him (never past the yardage he earned)
 function puntReturnStep(dt) {
-  const k = G.kick, pr = G.carrier; k.retT += dt;
-  steer(pr, pr.x + (26.67 - pr.x) * 0.1, k.retTo - 0.5, 0.95, dt);
+  const k = G.kick, pr = G.carrier;
+  if (k.meetT == null) k.meetT = Math.max(0.5, (pr.y - k.retTo) / (entSpeed(pr) * 0.8));
+  k.retT += dt;
+  const room = pr.y > k.retTo + 0.3;
+  if (room) {   // he cuts away from the closest cover man
+    let cx = null, cd = 99; for (const e of G.ents) if (e.side === 'O') { const dd = Math.hypot(e.x - pr.x, e.y - pr.y); if (dd < cd) { cd = dd; cx = e.x; } }
+    const dodge = cx != null && cd < 7 ? (pr.x >= cx ? 1 : -1) * (7 - cd) * 0.9 : 0;
+    steer(pr, clamp(pr.x + (26.67 - pr.x) * 0.1 + dodge, 2, LIVE.FIELD_W - 2), k.retTo - 0.5, 0.95, dt);
+  }
+  else steer(pr, pr.x + Math.sin(k.retT * 5) * 1.2, k.retTo, 0.35, dt);   // out of room: dancing for the last yard
+  let near = 99;
   for (const e of G.ents) {
     if (e === pr) continue;
-    if (e.side === 'O') steer(e, pr.x + (pr.x - e.x) * 0.1, pr.y - 1.5, 0.95, dt); else accelTo(e, 0, -3, dt);
+    if (e.side === 'O') {
+      // pace the pursuit so the first cover man meets him where his return runs out, then close at full speed
+      const left = k.meetT - k.retT, d = Math.hypot(e.x - pr.x, e.y - k.retTo);
+      if (left > 0.15) steer(e, pr.x, k.retTo - 0.4, clamp(d / (left * entSpeed(e)), 0.3, 1), dt);
+      else steer(e, pr.x + pr.vx * 0.2, pr.y + pr.vy * 0.2, 1, dt);
+      near = Math.min(near, Math.hypot(e.x - pr.x, e.y - pr.y));
+    }
+    else accelTo(e, 0, -3, dt);
   }
   for (const e of G.ents) { e.x += e.vx * dt; e.y += e.vy * dt; const sp = Math.hypot(e.vx, e.vy); if (sp > 0.6) { e.fx = e.vx / sp; e.fy = e.vy / sp; } }
+  if (pr.y < k.retTo) pr.y = k.retTo;
   separateEnts();
   G.ball.x = pr.x; G.ball.y = pr.y;
-  if (pr.y <= k.retTo + 0.2 || k.retT > 3) { AUDIO.tackle(); dust(pr.x, pr.y); AUDIO.whistle(); settleBegin('tackle', pr.y); G.state = 'TURNOVER'; G.stateT = 0; }
+  if (near < LIVE.R * 2 + 0.5 || k.retT > 4.5) {
+    const spot = clamp(Math.max(k.retTo, pr.y), G.drive.los + 1, 109), ret = Math.round((k.catchY != null ? k.catchY : spot) - spot);
+    G.toSpot = spot; G.pinned = spot >= 95; k.retEnd = spot;
+    pushBanner(ret > 0 ? `RETURNED ${ret} YDS` : 'DOWNED', '#334155', 1.2);
+    AUDIO.tackle(); dust(pr.x, pr.y); AUDIO.whistle(); settleBegin('tackle', spot); G.state = 'TURNOVER'; G.stateT = 0;
+  }
 }
 function drawKickMeter(ctx, W, H) {
   const k = G.kick; if (!k || G.state !== 'KICK_AIM') return;
