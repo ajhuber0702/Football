@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 18:27">
-<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "21a0d1df";</script>
+<meta name="cgl-build" content="2026-12-16 12:36">
+<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "204558ce";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -452,38 +452,38 @@ const TEAMS_DATA = [
 ];
 // The 32-team league (suggestion #25): two conferences, eight divisions of four
 const PRO_TEAMS = [
-  ['AFC East',  'BUF', 'Buffalo',       'Blizzard',     '#00338D', '#FFFFFF', '#C60C30', 'circle',  'swirl',     'heavyCond', 'Lakeside Stadium',     'Bury Them',          'Loyal',        'cold'],
-  ['AFC East',  'MIA', 'Miami',         'Riptide',      '#008E97', '#FFFFFF', '#F58220', 'circle',  'fin',       'condItal',  'Bayfront Stadium',     'Ride the Tide',      'Fair-weather', 'coastal'],
-  ['AFC East',  'NWE', 'New England',   'Colonials',    '#002244', '#FFFFFF', '#C60C30', 'shield',  'star',      'slab',      'Commonwealth Field',   'Stand Your Ground',  'Demanding',    'cold'],
-  ['AFC East',  'NYA', 'New York',      'Knights',      '#125740', '#FFFFFF', '#0B0B0B', 'shield',  'crown',     'slab',      'Harbor Yard',          'Hold the Fort',      'Rowdy',        'temperate'],
-  ['AFC North', 'BAL', 'Baltimore',     'Anchors',      '#241773', '#FFFFFF', '#0B0B0B', 'hexagon', 'anchor',    'rugged',    'Inner Harbor Field',   'Drop Anchor',        'Loyal',        'temperate'],
-  ['AFC North', 'CIN', 'Cincinnati',    'Prowlers',     '#FB4F14', '#0B0B0B', '#FFFFFF', 'diamond', 'paw',       'wideItal',  'Riverfront Park',      'On the Prowl',       'Rowdy',        'temperate'],
-  ['AFC North', 'CLE', 'Cleveland',     'Ironmen',      '#311D00', '#FF3C00', '#FFFFFF', 'hexagon', 'fist',      'heavyCond', 'Lakefront Yard',       'Forged Tough',       'Loyal',        'cold'],
-  ['AFC North', 'PIT', 'Pittsburgh',    'Forge',        '#101820', '#FFB612', '#A5ACAF', 'hexagon', 'gear',      'slab',      'The Mill',             'Hot Metal',          'Demanding',    'cold'],
-  ['AFC South', 'HOU', 'Houston',       'Wildcatters',  '#03202F', '#FFFFFF', '#A71930', 'shield',  'sun',       'wideItal',  'Bayou Dome',           'Strike Oil',         'Fair-weather', 'dome'],
-  ['AFC South', 'IND', 'Indianapolis',  'Racers',       '#002C5F', '#FFFFFF', '#A2AAAD', 'diamond', 'wing',      'italSans',  'Brickyard Dome',       'Full Throttle',      'Loyal',        'dome'],
-  ['AFC South', 'JAX', 'Jacksonville',  'Stingrays',    '#006778', '#FFFFFF', '#101820', 'diamond', 'fin',       'round',     'Riverside Field',      'Glide and Strike',   'Fair-weather', 'coastal'],
-  ['AFC South', 'TEN', 'Tennessee',     'Thunder',      '#4B92DB', '#0C2340', '#FFFFFF', 'circle',  'bolt',      'heavyCond', 'Cumberland Park',      'Hear the Roar',      'Rowdy',        'temperate'],
-  ['AFC West',  'DEN', 'Denver',        'Peaks',        '#FB4F14', '#002244', '#FFFFFF', 'shield',  'mountain',  'rugged',    'Summit Field',         'Altitude',           'Demanding',    'cold'],
-  ['AFC West',  'KAN', 'Kansas City',   'Smoke',        '#E31837', '#FFB81C', '#FFFFFF', 'circle',  'flame',     'wideItal',  'Prairie Fire Stadium', 'Feel the Heat',      'Rowdy',        'plains'],
-  ['AFC West',  'LVG', 'Las Vegas',     'High Rollers', '#101010', '#A5ACAF', '#FFFFFF', 'diamond', 'star',      'italSans',  'Neon Dome',            'All In',             'Fair-weather', 'dome'],
-  ['AFC West',  'LAA', 'Los Angeles',   'Surf',         '#0080C6', '#FFC20E', '#0B1F3A', 'circle',  'sun',       'round',     'Sunset Dome',          'Catch the Wave',     'Fair-weather', 'dome'],
-  ['NFC East',  'DAL', 'Dallas',        'Wranglers',    '#0033A0', '#869397', '#FFFFFF', 'shield',  'horseshoe', 'slab',      'Lone Star Dome',       'Saddle Up',          'Demanding',    'dome'],
-  ['NFC East',  'NYN', 'New York',      'Gothams',      '#0B2265', '#FFFFFF', '#A71930', 'hexagon', 'lantern',   'condItal',  'Empire Field',         'Big City Ball',      'Demanding',    'temperate'],
-  ['NFC East',  'PHI', 'Philadelphia',  'Liberty',      '#004C54', '#A5ACAF', '#FFFFFF', 'shield',  'feather',   'slab',      'Independence Field',   'Ring the Bell',      'Rowdy',        'temperate'],
-  ['NFC East',  'WAS', 'Washington',    'Sentinels',    '#5A1414', '#FFB612', '#FFFFFF', 'shield',  'star',      'geo',       'Capitol Field',        'Hold the Line',      'Loyal',        'temperate'],
-  ['NFC North', 'CHI', 'Chicago',       'Gale',         '#0B162A', '#C83803', '#FFFFFF', 'circle',  'swirl',     'heavyCond', 'Lakeshore Field',      'Windy and Wild',     'Loyal',        'cold'],
-  ['NFC North', 'DET', 'Detroit',       'Motors',       '#0076B6', '#B0B7BC', '#FFFFFF', 'hexagon', 'gear',      'italSans',  'Assembly Dome',        'Rev It Up',          'Loyal',        'dome'],
-  ['NFC North', 'GBY', 'Green Bay',     'Tundra',       '#203731', '#FFB612', '#FFFFFF', 'shield',  'paw',       'rugged',    'Frostbite Field',      'Embrace the Cold',   'Loyal',        'cold'],
-  ['NFC North', 'MIN', 'Minnesota',     'Voyageurs',    '#4F2683', '#FFC62F', '#FFFFFF', 'diamond', 'crown',     'slab',      'North Star Dome',      'Paddle On',          'Demanding',    'dome'],
-  ['NFC South', 'ATL', 'Atlanta',       'Firebirds',    '#A71930', '#101820', '#FFFFFF', 'circle',  'flame',     'wideItal',  'Peachtree Dome',       'Burn Bright',        'Fair-weather', 'dome'],
-  ['NFC South', 'CAR', 'Carolina',      'Copperheads',  '#0085CA', '#101820', '#BFC0BF', 'diamond', 'fang',      'condItal',  'Piedmont Stadium',     'Coil and Strike',    'Rowdy',        'temperate'],
-  ['NFC South', 'NOR', 'New Orleans',   'Krewe',        '#D3BC8D', '#101820', '#FFFFFF', 'circle',  'sun',       'round',     'Bayou Bowl Dome',      'Let It Roll',        'Rowdy',        'dome'],
-  ['NFC South', 'TBY', 'Tampa Bay',     'Tarpons',      '#D50A0A', '#FFFFFF', '#5A5550', 'shield',  'fin',       'condItal',  'Gulfside Stadium',     'Hooked',             'Fair-weather', 'coastal'],
-  ['NFC West',  'ARI', 'Arizona',       'Scorpions',    '#97233F', '#FFFFFF', '#101820', 'hexagon', 'claw',      'wideItal',  'Desert Dome',          'Strike in the Heat', 'Fair-weather', 'dome'],
-  ['NFC West',  'LAN', 'Los Angeles',   'Stars',        '#003594', '#FFD100', '#FFFFFF', 'diamond', 'star',      'italSans',  'Starlight Dome',       'Showtime',           'Fair-weather', 'dome'],
-  ['NFC West',  'SFO', 'San Francisco', 'Gold Rush',    '#AA0000', '#B3995D', '#FFFFFF', 'shield',  'mountain',  'slab',      'Bayview Park',         'Strike Gold',        'Demanding',    'coastal'],
-  ['NFC West',  'SEA', 'Seattle',       'Orcas',        '#002244', '#69BE28', '#A5ACAF', 'circle',  'trident',   'round',     'Sound Stadium',        'Make Some Noise',    'Rowdy',        'coastal'],
+  ['AFC East',  'BUF', 'Buffalo',       'Bulls',     '#00338D', '#FFFFFF', '#C60C30', 'hexagon',  'horns',     'heavyCond', 'Lakeside Stadium',     'Take the Horns',          'Loyal',        'cold'],
+  ['AFC East',  'MIA', 'Miami',         'Sharks',      '#008E97', '#FFFFFF', '#F58220', 'circle',  'fin',       'condItal',  'Bayfront Stadium',     'Smell Blood',      'Fair-weather', 'coastal'],
+  ['AFC East',  'NWE', 'New England',   'Corsairs',    '#002244', '#FFFFFF', '#C60C30', 'hexagon',  'anchor',      'slab',      'Commonwealth Field',   'Raise the Colors',  'Demanding',    'cold'],
+  ['AFC East',  'NYA', 'New York',      'Paladins',      '#125740', '#FFFFFF', '#0B0B0B', 'shield',  'crown',     'slab',      'Harbor Yard',          'Hold the Fort',      'Rowdy',        'temperate'],
+  ['AFC North', 'BAL', 'Baltimore',     'Sea Dragons',      '#241773', '#FFFFFF', '#0B0B0B', 'circle', 'trident',    'rugged',    'Inner Harbor Field',   'Rise from the Deep',        'Loyal',        'temperate'],
+  ['AFC North', 'CIN', 'Cincinnati',    'Cobras',     '#FB4F14', '#0B0B0B', '#FFFFFF', 'diamond', 'fang',       'wideItal',  'Riverfront Park',      'Coil and Strike',       'Rowdy',        'temperate'],
+  ['AFC North', 'CLE', 'Cleveland',     'Dreadnoughts',      '#311D00', '#FF3C00', '#FFFFFF', 'shield', 'anchor',      'heavyCond', 'Lakefront Yard',       'Full Steam',       'Loyal',        'cold'],
+  ['AFC North', 'PIT', 'Pittsburgh',    'Smelters',        '#101820', '#FFB612', '#A5ACAF', 'hexagon', 'anvil',      'slab',      'The Mill',             'Hot Metal',          'Demanding',    'cold'],
+  ['AFC South', 'HOU', 'Houston',       'Roughnecks',  '#03202F', '#FFFFFF', '#A71930', 'hexagon',  'gear',       'wideItal',  'Bayou Dome',           'Strike Oil',         'Fair-weather', 'dome'],
+  ['AFC South', 'IND', 'Indianapolis',  'Stallions',       '#002C5F', '#FFFFFF', '#A2AAAD', 'shield', 'horseshoe',      'italSans',  'Brickyard Dome',       'Full Gallop',      'Loyal',        'dome'],
+  ['AFC South', 'JAX', 'Jacksonville',  'Egrets',    '#006778', '#FFFFFF', '#101820', 'diamond', 'feather',       'round',     'Riverside Field',      'Wade In',   'Fair-weather', 'coastal'],
+  ['AFC South', 'TEN', 'Tennessee',     'Lightning',      '#4B92DB', '#0C2340', '#FFFFFF', 'diamond',  'bolt',      'heavyCond', 'Cumberland Park',      'Strike Twice',      'Rowdy',        'temperate'],
+  ['AFC West',  'DEN', 'Denver',        'Yetis',        '#FB4F14', '#002244', '#FFFFFF', 'shield',  'foot',  'rugged',    'Summit Field',         'Altitude',           'Demanding',    'cold'],
+  ['AFC West',  'KAN', 'Kansas City',   'Blaze',        '#E31837', '#FFB81C', '#FFFFFF', 'circle',  'sun',     'wideItal',  'Prairie Fire Stadium', 'Feel the Heat',      'Rowdy',        'plains'],
+  ['AFC West',  'LVG', 'Las Vegas',     'Royals', '#101010', '#A5ACAF', '#FFFFFF', 'shield', 'crown',      'italSans',  'Neon Dome',            'All In',             'Fair-weather', 'dome'],
+  ['AFC West',  'LAA', 'Los Angeles',   'Meteors',         '#0080C6', '#FFC20E', '#0B1F3A', 'circle',  'comet',       'round',     'Sunset Dome',          'Light It Up',     'Fair-weather', 'dome'],
+  ['NFC East',  'DAL', 'Dallas',        'Coyotes',    '#0033A0', '#869397', '#FFFFFF', 'hexagon',  'paw', 'slab',      'Lone Star Dome',       'Run with the Pack',          'Demanding',    'dome'],
+  ['NFC East',  'NYN', 'New York',      'Beacons',      '#0B2265', '#FFFFFF', '#A71930', 'hexagon', 'lantern',   'condItal',  'Empire Field',         'Big City Ball',      'Demanding',    'temperate'],
+  ['NFC East',  'PHI', 'Philadelphia',  'Peregrines',      '#004C54', '#A5ACAF', '#FFFFFF', 'diamond',  'wing',   'slab',      'Independence Field',   'Dive Bomb',      'Rowdy',        'temperate'],
+  ['NFC East',  'WAS', 'Washington',    'Canvasbacks',    '#5A1414', '#FFB612', '#FFFFFF', 'circle',  'wing',      'geo',       'Capitol Field',        'Hold the Line',      'Loyal',        'temperate'],
+  ['NFC North', 'CHI', 'Chicago',       'Twisters',         '#0B162A', '#C83803', '#FFFFFF', 'circle',  'swirl',     'heavyCond', 'Lakeshore Field',      'Windy and Wild',     'Loyal',        'cold'],
+  ['NFC North', 'DET', 'Detroit',       'Gearheads',       '#0076B6', '#B0B7BC', '#FFFFFF', 'hexagon', 'gear',      'italSans',  'Assembly Dome',        'Rev It Up',          'Loyal',        'dome'],
+  ['NFC North', 'GBY', 'Green Bay',     'Blizzard',       '#203731', '#FFB612', '#FFFFFF', 'diamond',  'flake',       'rugged',    'Frostbite Field',      'Embrace the Cold',   'Loyal',        'cold'],
+  ['NFC North', 'MIN', 'Minnesota',     'Timbermen',    '#4F2683', '#FFC62F', '#FFFFFF', 'shield', 'axes',     'slab',      'North Star Dome',      'Timber!',          'Demanding',    'dome'],
+  ['NFC South', 'ATL', 'Atlanta',       'Thunderbirds',    '#A71930', '#101820', '#FFFFFF', 'diamond',  'flame',     'wideItal',  'Peachtree Dome',       'Burn Bright',        'Fair-weather', 'dome'],
+  ['NFC South', 'CAR', 'Carolina',      'Yellowjackets',  '#0085CA', '#101820', '#BFC0BF', 'shield', 'stinger',      'condItal',  'Piedmont Stadium',     'Feel the Sting',    'Rowdy',        'temperate'],
+  ['NFC South', 'NOR', 'New Orleans',   'Gators',        '#D3BC8D', '#101820', '#FFFFFF', 'circle',  'paw',       'round',     'Bayou Bowl Dome',      'Let It Roll',        'Rowdy',        'dome'],
+  ['NFC South', 'TBY', 'Tampa Bay',     'Pelicans',      '#D50A0A', '#FFFFFF', '#5A5550', 'circle',  'gull',       'condItal',  'Gulfside Stadium',     'Hooked',             'Fair-weather', 'coastal'],
+  ['NFC West',  'ARI', 'Arizona',       'Gila Monsters',    '#97233F', '#FFFFFF', '#101820', 'shield', 'claw',      'wideItal',  'Desert Dome',          'Strike in the Heat', 'Fair-weather', 'dome'],
+  ['NFC West',  'LAN', 'Los Angeles',   'Titans',        '#003594', '#FFD100', '#FFFFFF', 'hexagon', 'fist',      'italSans',  'Starlight Dome',       'Showtime',           'Fair-weather', 'dome'],
+  ['NFC West',  'SFO', 'San Francisco', 'Sourdoughs',    '#AA0000', '#B3995D', '#FFFFFF', 'shield',  'mountain',  'slab',      'Bayview Park',         'Strike Gold',        'Demanding',    'coastal'],
+  ['NFC West',  'SEA', 'Seattle',       'Breakers',        '#002244', '#69BE28', '#A5ACAF', 'circle',  'wave',   'round',     'Sound Stadium',        'Make Some Noise',    'Rowdy',        'coastal'],
 ].map(([div, abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate]) =>
   ({ abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate, div, conf: div.slice(0, 3) }));
 // Suggestion #28: in the 32-team league teams go by their location only. Nicknames stay stored (old saves, classic league).
@@ -4914,7 +4914,7 @@ function logoInner(team) {
 let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
-const LOGO_FILE_TEAMS = 'ASM BPG BRI CHL CPP CVV DMK EFP GCB GHW HPK IRR IVF KPM LCL MBB MRS NRF OHP PCS PCT PRM RMO RWR SBG SHL SLC SMH SVS TML TRS WWC'.split(' ');
+const LOGO_FILE_TEAMS = 'ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ');
 const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !plainTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
