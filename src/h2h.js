@@ -54,6 +54,7 @@ const H2H = {
     if (!H2H.available()) { UI.toast('Play a friend works in the installed app.'); return; }
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.stop();UI.title()">← Back</button><h2>Play a friend</h2></div>
       <p class="muted">One game on two phones. When you have the ball you play it live while your friend calls the defense, then you swap. Nothing is saved to your franchise.</p>
+      <p class="small muted">Want it to count? Open your franchise and tap <b>👥 Play this game vs a friend</b> under your next game. Your friend plays your opponent and the result goes into your season.</p>
       <div class="col gap"><button class="btn primary big" onclick="H2H.hostSetup()">Host a game</button><button class="btn big" onclick="H2H.joinSetup()">Join with a code</button></div></div>`);
   },
   teamPicker(sel, taken, fn) {
@@ -78,15 +79,56 @@ const H2H = {
     H2H.pollLoop();
     H2H.waitScreen();
   },
+  /* ---------- franchise game: the host's real scheduled game, the friend plays the opponent (suggestion #24) ---------- */
+  // the part of the host's league the other phone needs: both rosters, coaches, schedule; nothing else
+  frLeague(g) {
+    const keep = new Set([g.home, g.away]);
+    const st = Object.assign({}, S, { news: [], results: [], history: { champions: [] }, draft: null, offseasonReport: null, liveGame: null, pendingResult: null, myPlays: undefined, inbox: undefined });
+    st.players = {}; st.teams = {};
+    for (const ab in S.teams) {
+      const t = S.teams[ab];
+      st.teams[ab] = Object.assign({}, t, { ledger: [] }, keep.has(ab) ? {} : { roster: [] });
+      if (keep.has(ab)) for (const id of t.roster) if (S.players[id]) st.players[id] = S.players[id];
+    }
+    return JSON.parse(JSON.stringify(st));
+  },
+  async franchiseHost() {
+    if (!H2H.available()) { UI.toast('Play a friend works in the installed app.'); return; }
+    const t = S.teams[S.user], iss = rosterIssues(t).filter(x => !x.startsWith('Over the salary'));
+    if (iss.length) { UI.toast(iss[0], 'bad'); return; }
+    const g = userGame(); if (!g || g.played) return;
+    const opp = g.home === S.user ? g.away : g.home;
+    const league = H2H.frLeague(g), size = JSON.stringify(league).length;
+    if (size > 380000) { UI.toast('This league is too big to send. Play it yourself or sim it.', 'bad'); return; }
+    UI._onTitle = false;
+    UI.html('#app', `<div class="page center"><h2>Creating room…</h2></div>`);
+    let code;
+    try { code = (await H2H.api({ op: 'create' })).code; } catch (e) { UI.toast(e.message || 'Could not reach the server.'); UI.enterHub(); return; }
+    H2H.stop();
+    H2H.s = { code, me: 'H', them: 'G', after: 0, active: true, fr: true, game: g, teams: { H: S.user, G: opp }, halfLen: gameHalfLen(), phase: 'lobby' };
+    await H2H.send({ t: 'hello', proto: 2, fr: 1, team: S.user, opp, halfLen: H2H.s.halfLen, label: g.label || 'Week ' + S.week, gk: [g.home, g.away], league });
+    H2H.pollLoop();
+    H2H.waitScreen();
+  },
+  frGuestScreen() {
+    const s = H2H.s, me = TEAMS_DATA.find(x => x.abbr === s.teams.G), host = TEAMS_DATA.find(x => x.abbr === s.teams.H);
+    UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
+      <div class="card center"><div class="ng-label">Franchise game · ${esc(s.label)}</div>
+      <div class="ng-teams"><div>${logoSVG(host, 56)}<b>${host.abbr}</b><span class="muted">Your friend</span></div><div class="vs">VS</div><div>${logoSVG(me, 56)}<b>${me.abbr}</b><span class="muted">You</span></div></div>
+      <p class="small muted">This is a game from your friend's season. You play ${esc(me.city)} ${esc(me.name)} with their real roster. The result counts in your friend's franchise only. Nothing changes in yours.</p></div>
+      <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
+  },
   waitScreen() {
     const s = H2H.s, t = TEAMS_DATA.find(x => x.abbr === s.teams.H);
-    UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.stop();H2H.lobby()">Cancel</button></div>
+    UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.cancelHost()">Cancel</button></div>
       ${logoSVG(t, 72)}<h3>${esc(t.city)} ${esc(t.name)}</h3>
+      ${s.fr ? `<p class="small muted">Franchise game · ${esc(s.game.label || 'Week ' + S.week)} · your friend plays ${esc(s.teams.G)}. The result counts in your season.</p>` : ''}
       <p class="muted">Tell your friend to open Gridiron Franchise, tap <b>Play a friend</b>, then <b>Join with a code</b>, and enter:</p>
       <div class="roomcode">${s.code}</div>
       <button class="btn" onclick="H2H.share()">Share code</button>
       <p class="small muted mt">Waiting for your friend to join…</p></div>`);
   },
+  cancelHost() { const fr = H2H.s && H2H.s.fr; H2H.stop(); if (fr) UI.enterHub(); else H2H.lobby(); },
   share() {
     const s = H2H.s, txt = `Play me in Gridiron Franchise! Open ${location.origin}, tap Play a friend, then Join with a code: ${s.code}`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { try { navigator.clipboard.writeText(txt); UI.toast('Copied.'); } catch (e) {} }
@@ -109,6 +151,14 @@ const H2H = {
     } catch (e) { UI.toast(e.message || 'Could not reach the server.'); H2H.joinSetup(); return; }
     if (!hello) { UI.toast('No game with that code. Check it and try again.'); H2H.joinSetup(); return; }
     const b = hello.b;
+    if (b.proto === 2 && b.fr && b.league && b.league.teams && b.league.teams[b.opp]) {
+      H2H.stop();
+      H2H.s = { code, me: 'G', them: 'H', after: hello.id, active: true, fr: true, league: b.league, gk: b.gk, label: b.label || 'Franchise game', teams: { H: b.team, G: b.opp }, halfLen: b.halfLen, phase: 'lobby' };
+      H2H._pick = b.opp;
+      H2H.pollLoop();
+      H2H.frGuestScreen();
+      return;
+    }
     if (b.proto !== H2H.PROTO || H2H.fingerprint(b.seed, b.team) !== b.fp) { UI.toast('Your friend has a different version. Close and reopen the app on both phones.'); H2H.lobby(); return; }
     H2H.stop();
     H2H.s = { code, me: 'G', them: 'H', after: hello.id, active: true, seed: b.seed, teams: { H: b.team }, halfLen: b.halfLen, phase: 'lobby' };
@@ -142,12 +192,24 @@ const H2H = {
   /* ---------- starting the game ---------- */
   startGame(firstRecv) {
     const s = H2H.s; s.phase = 'game';
-    UI.exhibitionBackup = S && !S.exhibition ? exportSave() : UI.exhibitionBackup;
-    newLeague(s.teams.H, s.seed); S.user = s.teams[s.me]; S.exhibition = true; UI.theme();
-    const g = { home: s.teams.H, away: s.teams.G, week: 0, played: false, hs: 0, as: 0 };
-    UI._snap = snapshotStats(g);
     s.firstRecv = firstRecv; s.playN = 0; s.queue = []; s.busy = false; s.otDrives = 0;
-    startLiveGame({ game: g, exhibition: true, h2h: true, onEnd: res => { H2H.send({ t: 'fin' }); setTimeout(() => H2H.stop(), 1500); UI.boxScore(g, res); } });
+    const onEnd = g => res => { H2H.send({ t: 'fin' }); setTimeout(() => H2H.stop(), 1500); UI.boxScore(g, res); };
+    if (s.fr && s.me === 'H') {   // my real franchise game: played in my league, saved like any other game
+      const g = s.game; S.liveGame = null; UI._snap = snapshotStats(g);
+      startLiveGame({ game: g, h2h: true, onEnd: onEnd(g) });
+      return;
+    }
+    UI.exhibitionBackup = S && !S.exhibition ? exportSave() : UI.exhibitionBackup;
+    let g;
+    if (s.fr) {   // the friend's league, borrowed for this one game; my own save comes back afterwards
+      S = s.league; s.league = null; S.user = s.teams.G; S.exhibition = true; UI.theme();
+      g = currentGames().find(x => x.home === s.gk[0] && x.away === s.gk[1]) || { home: s.gk[0], away: s.gk[1], week: 0, played: false, hs: 0, as: 0 };
+    } else {
+      newLeague(s.teams.H, s.seed); S.user = s.teams[s.me]; S.exhibition = true; UI.theme();
+      g = { home: s.teams.H, away: s.teams.G, week: 0, played: false, hs: 0, as: 0 };
+    }
+    UI._snap = snapshotStats(g);
+    startLiveGame({ game: g, exhibition: true, h2h: true, onEnd: onEnd(g) });
   },
   begin() {
     const s = H2H.s;
@@ -232,7 +294,7 @@ const H2H = {
     if (G.ot > 0) {
       s.otDrives++;
       if (s.otDrives % 2 === 1) next = { who: other, how: 'OT35', note: 'Overtime: your drive' };
-      else if (tied && G.ot < 3) next = { who: other, how: 'OT35', ot: G.ot + 1, msg: 'OVERTIME ' + (G.ot + 1), note: 'Overtime: your drive' };
+      else if (tied && (G.ot < 3 || (s.fr && G.isPlayoff))) next = { who: other, how: 'OT35', ot: G.ot + 1, msg: 'OVERTIME ' + (G.ot + 1), note: 'Overtime: your drive' };
       else next = { final: true };
     } else if (G.clock <= 0) {
       if (G.half === 1) next = { who: s.firstRecv === 'H' ? 'G' : 'H', how: 'KO', half: 2, msg: 'HALFTIME', note: 'You receive the second-half kickoff.' };
@@ -275,7 +337,7 @@ const H2H = {
     if (s.phase === 'lobby') {
       if (s.me === 'H' && m.t === 'join') {
         if (m.team === s.teams.H) return;
-        s.teams.G = m.team;
+        if (!s.fr) s.teams.G = m.team;
         const first = Math.random() < 0.5 ? 'H' : 'G';
         H2H.send({ t: 'start', first, teams: s.teams });
         H2H.startGame(first);
@@ -370,10 +432,24 @@ const H2H = {
   left() {
     const s = H2H.s; if (!s || s.ended) return;
     s.ended = true;
-    if (G && G.h2h) { G.state = 'MESSAGE'; UI.gameMessage('OPPONENT LEFT', 'Your friend left the game.', () => { H2H.stop(); UI.stopGame(); UI.endExhibition(); }); }
+    if (G && G.h2h && H2H.frMine()) { H2H.frKeep(); G.state = 'MESSAGE'; UI.gameMessage('OPPONENT LEFT', 'Your friend left. Your game is saved: tap RESUME to finish it against the computer, or SIM.', () => { H2H.stop(); UI.stopGame(); UI.enterHub(); }); }
+    else if (G && G.h2h) { G.state = 'MESSAGE'; UI.gameMessage('OPPONENT LEFT', 'Your friend left the game.', () => { H2H.stop(); UI.stopGame(); UI.endExhibition(); }); }
+    else if (s.fr && s.me === 'H') { UI.toast('Your friend left.'); H2H.stop(); UI.enterHub(); }
     else { UI.toast('Your friend left.'); H2H.stop(); H2H.lobby(); }
   },
-  quit() { H2H.send({ t: 'bye' }); const s = H2H.s; if (s) s.ended = true; setTimeout(() => H2H.stop(), 1500); UI.stopGame(); UI.endExhibition(); },
+  quit() {
+    H2H.send({ t: 'bye' }); const s = H2H.s, mine = H2H.frMine(); if (s) s.ended = true; setTimeout(() => H2H.stop(), 1500);
+    if (mine) { H2H.frKeep(); UI.stopGame(); UI.enterHub(); UI.toast('Game saved. Tap RESUME to finish it against the computer.'); return; }
+    UI.stopGame(); UI.endExhibition();
+  },
+  // host of a franchise game: this game lives in my real league
+  frMine() { const s = H2H.s; return !!(s && s.fr && s.me === 'H'); },
+  // leaving early: save the game where it stands so it can be finished solo (resume) or simmed
+  frKeep() {
+    const s = H2H.s; if (!G || !s) return;
+    if (G.rp) { const m = G.rp.m; G.rp = null; H2H.applyScore(m.score); G.clock = m.clock; G.half = m.half; }
+    if (s.driving && G.drive) saveLive('play'); else { G.drive = null; G.oppStart = null; saveLive('def'); }
+  },
 };
 // banners that fire during my live play go into the replay
 (function () {
