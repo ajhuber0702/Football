@@ -1538,10 +1538,11 @@ function render() {
     let hfx = e.fx, hfy = e.fy; if (e.move && e.move.type === 'spin') { const an = e.move.t / e.move.dur * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an); hfx = e.fx * ca - e.fy * sa; hfy = e.fx * sa + e.fy * ca; }
     if (e.move && (e.move.type === 'stiff' || e.move.type === 'truck') && e.move.t < e.move.dur) { ctx.strokeStyle = e.move.type === 'truck' ? '#F97316' : '#F8FAFC'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + e.fx * r * 1.9, y - e.fy * r * 1.9); ctx.stroke(); }
     const hx = x + hfx * 0.3 * ppy, hy = y - hfy * 0.3 * ppy;
+    // jersey number: small, on the back half of the jersey (behind the helmet), drawn first so the helmet stays on top
+    ctx.fillStyle = u.num; ctx.font = `800 ${Math.max(6, 0.46 * ppy)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(e.p.jersey, x - hfx * 0.5 * ppy, y + hfy * 0.5 * ppy);
     ctx.fillStyle = u.helmet; ctx.beginPath(); ctx.arc(hx, hy, 0.55 * ppy, 0, 7); ctx.fill();
     ctx.strokeStyle = u.stripe; ctx.lineWidth = Math.max(1.5, 0.12 * ppy); ctx.beginPath(); ctx.moveTo(hx - e.fx * 0.5 * ppy, hy + e.fy * 0.5 * ppy); ctx.lineTo(hx + e.fx * 0.5 * ppy, hy - e.fy * 0.5 * ppy); ctx.stroke();
-    ctx.fillStyle = u.num; ctx.font = `800 ${Math.max(9, 0.75 * ppy)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(e.p.jersey, x, y + 0.15 * ppy);
     // receiver badges
     if (G.state === 'LIVE' && G.canPass && !G.thrown && e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && G.play.type === 'pass' && !e.blocker) {
       const n = e.role === 'RB' ? 4 : +e.role[2];
