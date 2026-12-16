@@ -1030,7 +1030,7 @@ function resolvePass() {
     G.lastTiming = grade;
   }
   // your SWAT timing on defense: a defender of yours near the ball can break it up (and now and then pick it)
-  let swat = null, swatBy = null;
+  let swat = null, swatBy = null; G.swatInPos = false;
   if (B.dtiming && B.dtiming.press != null) {
     const d = B.dtiming.press - B.dur, me = G.ctrl && G.ctrl.side === 'D' ? G.ctrl : null;
     swatBy = me && Math.hypot(me.x - spot.x, me.y - spot.y) <= 3.0 ? me : (defs[0] && defs[0][1] <= 2.2 ? defs[0][0] : null);
@@ -1039,7 +1039,17 @@ function resolvePass() {
     if (swat === 'perfect') { pc *= 1 - 0.6 * own; pi += 0.07 * own; }
     else if (swat === 'good') { pc *= 1 - 0.3 * own; pi += 0.02 * own; }
     else if (swat === 'early') pc = Math.min(0.98, pc * 1.05);   // bit too soon: he's beaten
-    G.lastSwat = swat;
+    // Suggestion #29: in position = right at the catch point and in front of the receiver (between him and the QB).
+    // Then a well-timed swat turns many break-ups into picks, more for good hands and perfect timing.
+    const qbE = ent('QB'), from = qbE ? qbE : { x: B.fx, y: B.fy };
+    const inPos = swatBy && (swat === 'perfect' || swat === 'good') && Math.hypot(swatBy.x - spot.x, swatBy.y - spot.y) <= 1.6 &&
+      (!recv || Math.hypot(swatBy.x - from.x, swatBy.y - from.y) < Math.hypot(recv.x - from.x, recv.y - from.y) - 0.3);
+    if (inPos) {
+      const hands = liveRating(swatBy, 'CTH');
+      const k = swat === 'perfect' ? clamp(0.55 + (hands - 60) / 200, 0.4, 0.75) : clamp(0.25 + (hands - 60) / 400, 0.15, 0.35);
+      pi += Math.max(0, 1 - pc - pi) * k * own;
+    }
+    G.lastSwat = swat; G.swatInPos = !!inPos;
   }
   const pInc = Math.max(0, 1 - pc - pi), tot = pc + pi + pInc;
   const r = rnd() * tot;
@@ -1064,7 +1074,7 @@ function resolvePass() {
     const d = (swat === 'perfect' || swat === 'good') && swatBy ? swatBy : nearD || defs[0][0];
     addStat(qb.p, 'int', 1); addStat(d.p, 'defInt', 1); G.stats.ints++;
     G.ball = { state: 'held', holder: d, x: d.x, y: d.y, h: 0 };
-    AUDIO.pick(); floatText('PICKED!', d.x, d.y + 1.5, '#EF4444');
+    AUDIO.pick(); floatText(G.def && G.swatInPos && d === swatBy ? 'JUMPED IT! PICKED!' : 'PICKED!', d.x, d.y + 1.5, G.def ? '#22C55E' : '#EF4444');
     return endPlay('int', d.y);
   }
   G.ball.state = 'dead';
