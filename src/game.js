@@ -604,6 +604,7 @@ function stepLive(dt) {
       if (e === G.carrier && G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2)) spd *= 0.92;
       if (!manual && isRunner(e)) { [jx, jy] = autoRunDir(e); }
       else if (!manual && e.role === 'QB') { const tg = qbScript(e); if (tg) { steer(e, tg[0], tg[1], mul, dt); continue; } [jx, jy] = autoRunDir(e); }
+      if (jukeHold(e, dt)) continue;
       if (e.jukeT > 0 && !manual) { jx = jx * 0.5 + e.fx * 0.5; jy = jy * 0.5 + e.fy * 0.5; const k = Math.hypot(jx, jy) || 1; jx /= k; jy /= k; }
       ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       continue;
@@ -1123,7 +1124,9 @@ function tackleCheck(c) {
     if (d.side !== 'D') continue;
     const engaged = G.ents.some(o => o.side === 'O' && o !== c && o.role !== 'QB' && v2.dist(o, d) < 1.8);
     if (engaged && ((d.pos === 'DL' && d.blockLeft > 0) || (d.pos !== 'DL' && d.rblock > 0))) { d.contact = 0; continue; }
-    const reach = d.diveT > 0 ? LIVE.R * (d.hitStick ? 2.7 : 3.3) : LIVE.R * 2;
+    // a dive only reaches further if he's actually diving at the runner (Suggestion #34)
+    const diveAt = d.diveT > 0 && d.diveDx != null && ((c.x - d.x) * d.diveDx + (c.y - d.y) * d.diveDy) / (v2.dist(d, c) || 1) > 0.6;
+    const reach = diveAt ? LIVE.R * (d.hitStick ? 2.7 : 3.3) : LIVE.R * 2;
     if (v2.dist(d, c) < reach) d.contact = Math.max(d.contact + 1, d.diveT > 0 ? 2 : 0); else d.contact = 0;
     if (d.contact >= 2 && c.jukeT <= 0) {
       if (d.diveT > 0) { d.diveT = 0; d.vx *= 0.2; d.vy *= 0.2; }
@@ -1138,6 +1141,7 @@ function tackleCheck(c) {
         }
       }
       // tackled
+      tackleContact(d, c);
       G.lastTackler = d.role; addStat(d.p, 'tkl', 1);
       const qb = ent('QB');
       const sack = c === qb && !G.thrown && c.y < G.drive.los && G.play.type === 'pass' && !G.qbRunner;
@@ -1157,6 +1161,12 @@ function tackleCheck(c) {
       return endPlay(sack ? 'sack' : 'tackle', spotY);
     }
   }
+}
+// Suggestion #34: the tackler ends up visibly on the runner (bodies touching, facing him), never tackling from a gap
+function tackleContact(d, c) {
+  const dx = c.x - d.x, dy = c.y - d.y, l = Math.hypot(dx, dy) || 1, touch = LIVE.R * 1.9;
+  if (l > touch) { d.x = c.x - dx / l * touch; d.y = c.y - dy / l * touch; }
+  d.fx = dx / l; d.fy = dy / l; d.vx = 0; d.vy = 0;
 }
 function addStat(p, k, v) { p.stats.season[k] += v; p.stats.career[k] += v; }
 function endPlay(reason, spotY) {
@@ -1342,8 +1352,11 @@ function doMove(type, dir) {
   c.move = { type, t: 0, dur: MOVE_INFO[type][1], used: false };
   if (type === 'juke') {   // hard sideways cut relative to the way he's running
     dir = dir || 1; const px = fy * dir, py = -fx * dir, v = entSpeed(c);
-    c.vx = px * v * (0.8 + 0.3 * agi) + fx * v * 0.45; c.vy = py * v * (0.8 + 0.3 * agi) + fy * v * 0.45;
-    c.jukeT = 0.18 + 0.2 * agi;
+    // Suggestion #35: a real sideways jump. The cut is held for its first part even while you push the stick upfield,
+    // so the juke carries him about 2.5-3.5 yards to the side instead of being straightened out at once.
+    const lat = v * (1.05 + 0.3 * agi);
+    c.vx = px * lat + fx * v * 0.3; c.vy = py * lat + fy * v * 0.3;
+    c.jukeT = 0.26 + 0.16 * agi; c.jukeHold = 0.2 + 0.08 * agi; c.jukeV = { x: c.vx, y: c.vy };
   }
   if (type === 'juke' || type === 'deadleg') {   // defenders closing in can bite on it and stumble
     for (const d of G.ents) {
@@ -1373,6 +1386,13 @@ function moveBreak(c, d) {
   if (m.type === 'truck') { c.stumble = 0.15; shake(5); }
   floatText(m.type === 'spin' ? 'SPUN OUT!' : m.type === 'truck' ? 'TRUCKED!' : 'STIFF ARM!', c.x, c.y + 1.5, '#FACC15');
   AUDIO.pads(0, m.type === 'truck' ? 1.4 : 0.9); AUDIO.crowdSwell(0.24, 0.6);
+  return true;
+}
+// while a juke is "held" the carrier keeps the sideways burst whatever the stick says
+function jukeHold(e, dt) {
+  if (!(e.jukeHold > 0) || !e.jukeV) return false;
+  e.jukeHold -= dt; e.vx = e.jukeV.x; e.vy = e.jukeV.y;
+  if (e.jukeHold <= 0) e.jukeV = null;
   return true;
 }
 function doJuke() {
@@ -1466,12 +1486,22 @@ function gameRecover(err) {
     G.state = 'BETWEEN'; newUserDrive(los);
   } catch (e) {}
 }
+// slow motion while a pass is in the air: always for your CATCH timing; on defense (SWAT) only when one of
+// your defenders can actually make a play on it, not when the receiver is wide open (Suggestion #37)
+function passSlowMo() {
+  const B = G.ball; if (!B || B.state !== 'air' || G.state !== 'LIVE') return false;
+  if (B.timing) return true;
+  if (!B.dtiming) return false;
+  if (B.covered == null || (B.covT = (B.covT || 0) + 1) % 6 === 0)
+    B.covered = G.ents.some(d => d.side === 'D' && (Math.hypot(d.x - B.tx, d.y - B.ty) < 4 || (B.target && v2.dist(d, B.target) < 2.5)));
+  return B.covered;
+}
 function loop(ts) {
   if (!VIEW.running) return;
   requestAnimationFrame(loop);
   const now = ts / 1000; let frame = Math.min(0.25, now - (VIEW.last || now)); VIEW.last = now;
   if (G && !G.paused) {
-    const slow = G.ball && G.ball.state === 'air' && (G.ball.timing || G.ball.dtiming) && G.state === 'LIVE' ? 0.4 : 1;
+    const slow = passSlowMo() ? 0.4 : 1;
     VIEW.tscale = (VIEW.tscale || 1) + (slow - (VIEW.tscale || 1)) * 0.25;
     if (!isFinite(VIEW.acc) || !isFinite(VIEW.tscale)) { VIEW.acc = 0; VIEW.tscale = 1; }
     VIEW.acc += frame * VIEW.tscale;
@@ -1525,6 +1555,7 @@ function tick(dt) {
   for (const f of G.flash) f.t += dt; G.flash = G.flash.filter(f => f.t < 1);
   if (G.shake > 0) G.shake -= dt;
   if (G.state === 'LIVE' || G.state === 'PRE_SNAP') UI.gameHudTick();
+  DEF.syncSwitch();
 }
 function render() {
   const { ctx, W, H, dpr, ppy } = VIEW;
@@ -1801,6 +1832,7 @@ function setupGameInput(cv) {
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
     if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def && !swatPress()) DEF.pad('stiff'); else doJuke(); }
+    if (k === 'z' && G.def) DEF.switchBtn();
     const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) { if (G.def) DEF.pad(mk[0], mk[1]); else doMove(mk[0], mk[1]); }
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();

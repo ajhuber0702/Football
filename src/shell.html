@@ -153,6 +153,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .rcv.open{background:#15803D;border-color:#86EFAC}.rcv.tight{background:#A16207;border-color:#FDE047}.rcv.covered{background:#7F1D1D;border-color:#FCA5A5;opacity:.85}
 .rcv.act{background:#FACC15;color:#0F172A;border-color:#fff}
 .rcv:active{transform:scale(.94)}
+#swBtn{position:absolute;right:30px;bottom:calc(128px + var(--sab));min-width:80px;height:36px;padding:0 10px;border-radius:18px;border:2px solid rgba(255,255,255,.85);background:rgba(15,23,42,.82);color:#F8FAFC;font-weight:900;font-size:12px;letter-spacing:.5px;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.35)}
 #jukeBtn.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}#jukeBtn.swat{background:#F26A1B;color:#fff;animation:catchpulse .5s infinite alternate}
 #dpad{position:absolute;left:18px;bottom:calc(20px + var(--sab));width:124px;height:124px;border-radius:50%;background:rgba(15,23,42,.42);border:2px solid rgba(248,250,252,.35);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dpad::before{content:'';position:absolute;top:-40px;left:-18px;right:0;bottom:-20px;border-radius:50px}
@@ -311,6 +312,7 @@ button.pro-pick{width:100%;background:none;border:0;border-bottom:1px solid var(
   <div id="actBar"></div>
   <button id="snapBtn" hidden>SNAP</button>
   <button id="jukeBtn" hidden><span class="mv-ar mv-u">▲</span><span class="mv-ar mv-d">▼</span><span class="mv-ar mv-l">◀</span><span class="mv-ar mv-r">▶</span><b id="moveLbl">MOVES</b><span id="jukeCount">2</span><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36" fill="none" stroke="rgba(15,23,42,.65)" stroke-width="6" stroke-dasharray="226" stroke-dashoffset="226" id="jukeRing"/></svg></button>
+  <button id="swBtn" hidden onpointerdown="event.preventDefault();DEF.switchBtn()">⇄ SWITCH</button>
   <div id="dpad" hidden><span class="dp-ar dp-u">▲</span><span class="dp-ar dp-d">▼</span><span class="dp-ar dp-l">◀</span><span class="dp-ar dp-r">▶</span><i id="dpadKnob"></i></div>
   <div id="pauseOverlay" hidden></div>
 </div>

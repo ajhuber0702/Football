@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 20:13">
+<meta name="cgl-build" content="2026-12-16 20:18">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "204558ce";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -172,6 +172,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .rcv.open{background:#15803D;border-color:#86EFAC}.rcv.tight{background:#A16207;border-color:#FDE047}.rcv.covered{background:#7F1D1D;border-color:#FCA5A5;opacity:.85}
 .rcv.act{background:#FACC15;color:#0F172A;border-color:#fff}
 .rcv:active{transform:scale(.94)}
+#swBtn{position:absolute;right:30px;bottom:calc(128px + var(--sab));min-width:80px;height:36px;padding:0 10px;border-radius:18px;border:2px solid rgba(255,255,255,.85);background:rgba(15,23,42,.82);color:#F8FAFC;font-weight:900;font-size:12px;letter-spacing:.5px;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.35)}
 #jukeBtn.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}#jukeBtn.swat{background:#F26A1B;color:#fff;animation:catchpulse .5s infinite alternate}
 #dpad{position:absolute;left:18px;bottom:calc(20px + var(--sab));width:124px;height:124px;border-radius:50%;background:rgba(15,23,42,.42);border:2px solid rgba(248,250,252,.35);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dpad::before{content:'';position:absolute;top:-40px;left:-18px;right:0;bottom:-20px;border-radius:50px}
@@ -330,6 +331,7 @@ button.pro-pick{width:100%;background:none;border:0;border-bottom:1px solid var(
   <div id="actBar"></div>
   <button id="snapBtn" hidden>SNAP</button>
   <button id="jukeBtn" hidden><span class="mv-ar mv-u">▲</span><span class="mv-ar mv-d">▼</span><span class="mv-ar mv-l">◀</span><span class="mv-ar mv-r">▶</span><b id="moveLbl">MOVES</b><span id="jukeCount">2</span><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="36" fill="none" stroke="rgba(15,23,42,.65)" stroke-width="6" stroke-dasharray="226" stroke-dashoffset="226" id="jukeRing"/></svg></button>
+  <button id="swBtn" hidden onpointerdown="event.preventDefault();DEF.switchBtn()">⇄ SWITCH</button>
   <div id="dpad" hidden><span class="dp-ar dp-u">▲</span><span class="dp-ar dp-d">▼</span><span class="dp-ar dp-l">◀</span><span class="dp-ar dp-r">▶</span><i id="dpadKnob"></i></div>
   <div id="pauseOverlay" hidden></div>
 </div>
@@ -2948,6 +2950,7 @@ function stepLive(dt) {
       if (e === G.carrier && G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2)) spd *= 0.92;
       if (!manual && isRunner(e)) { [jx, jy] = autoRunDir(e); }
       else if (!manual && e.role === 'QB') { const tg = qbScript(e); if (tg) { steer(e, tg[0], tg[1], mul, dt); continue; } [jx, jy] = autoRunDir(e); }
+      if (jukeHold(e, dt)) continue;
       if (e.jukeT > 0 && !manual) { jx = jx * 0.5 + e.fx * 0.5; jy = jy * 0.5 + e.fy * 0.5; const k = Math.hypot(jx, jy) || 1; jx /= k; jy /= k; }
       ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       continue;
@@ -3467,7 +3470,9 @@ function tackleCheck(c) {
     if (d.side !== 'D') continue;
     const engaged = G.ents.some(o => o.side === 'O' && o !== c && o.role !== 'QB' && v2.dist(o, d) < 1.8);
     if (engaged && ((d.pos === 'DL' && d.blockLeft > 0) || (d.pos !== 'DL' && d.rblock > 0))) { d.contact = 0; continue; }
-    const reach = d.diveT > 0 ? LIVE.R * (d.hitStick ? 2.7 : 3.3) : LIVE.R * 2;
+    // a dive only reaches further if he's actually diving at the runner (Suggestion #34)
+    const diveAt = d.diveT > 0 && d.diveDx != null && ((c.x - d.x) * d.diveDx + (c.y - d.y) * d.diveDy) / (v2.dist(d, c) || 1) > 0.6;
+    const reach = diveAt ? LIVE.R * (d.hitStick ? 2.7 : 3.3) : LIVE.R * 2;
     if (v2.dist(d, c) < reach) d.contact = Math.max(d.contact + 1, d.diveT > 0 ? 2 : 0); else d.contact = 0;
     if (d.contact >= 2 && c.jukeT <= 0) {
       if (d.diveT > 0) { d.diveT = 0; d.vx *= 0.2; d.vy *= 0.2; }
@@ -3482,6 +3487,7 @@ function tackleCheck(c) {
         }
       }
       // tackled
+      tackleContact(d, c);
       G.lastTackler = d.role; addStat(d.p, 'tkl', 1);
       const qb = ent('QB');
       const sack = c === qb && !G.thrown && c.y < G.drive.los && G.play.type === 'pass' && !G.qbRunner;
@@ -3501,6 +3507,12 @@ function tackleCheck(c) {
       return endPlay(sack ? 'sack' : 'tackle', spotY);
     }
   }
+}
+// Suggestion #34: the tackler ends up visibly on the runner (bodies touching, facing him), never tackling from a gap
+function tackleContact(d, c) {
+  const dx = c.x - d.x, dy = c.y - d.y, l = Math.hypot(dx, dy) || 1, touch = LIVE.R * 1.9;
+  if (l > touch) { d.x = c.x - dx / l * touch; d.y = c.y - dy / l * touch; }
+  d.fx = dx / l; d.fy = dy / l; d.vx = 0; d.vy = 0;
 }
 function addStat(p, k, v) { p.stats.season[k] += v; p.stats.career[k] += v; }
 function endPlay(reason, spotY) {
@@ -3686,8 +3698,11 @@ function doMove(type, dir) {
   c.move = { type, t: 0, dur: MOVE_INFO[type][1], used: false };
   if (type === 'juke') {   // hard sideways cut relative to the way he's running
     dir = dir || 1; const px = fy * dir, py = -fx * dir, v = entSpeed(c);
-    c.vx = px * v * (0.8 + 0.3 * agi) + fx * v * 0.45; c.vy = py * v * (0.8 + 0.3 * agi) + fy * v * 0.45;
-    c.jukeT = 0.18 + 0.2 * agi;
+    // Suggestion #35: a real sideways jump. The cut is held for its first part even while you push the stick upfield,
+    // so the juke carries him about 2.5-3.5 yards to the side instead of being straightened out at once.
+    const lat = v * (1.05 + 0.3 * agi);
+    c.vx = px * lat + fx * v * 0.3; c.vy = py * lat + fy * v * 0.3;
+    c.jukeT = 0.26 + 0.16 * agi; c.jukeHold = 0.2 + 0.08 * agi; c.jukeV = { x: c.vx, y: c.vy };
   }
   if (type === 'juke' || type === 'deadleg') {   // defenders closing in can bite on it and stumble
     for (const d of G.ents) {
@@ -3717,6 +3732,13 @@ function moveBreak(c, d) {
   if (m.type === 'truck') { c.stumble = 0.15; shake(5); }
   floatText(m.type === 'spin' ? 'SPUN OUT!' : m.type === 'truck' ? 'TRUCKED!' : 'STIFF ARM!', c.x, c.y + 1.5, '#FACC15');
   AUDIO.pads(0, m.type === 'truck' ? 1.4 : 0.9); AUDIO.crowdSwell(0.24, 0.6);
+  return true;
+}
+// while a juke is "held" the carrier keeps the sideways burst whatever the stick says
+function jukeHold(e, dt) {
+  if (!(e.jukeHold > 0) || !e.jukeV) return false;
+  e.jukeHold -= dt; e.vx = e.jukeV.x; e.vy = e.jukeV.y;
+  if (e.jukeHold <= 0) e.jukeV = null;
   return true;
 }
 function doJuke() {
@@ -3810,12 +3832,22 @@ function gameRecover(err) {
     G.state = 'BETWEEN'; newUserDrive(los);
   } catch (e) {}
 }
+// slow motion while a pass is in the air: always for your CATCH timing; on defense (SWAT) only when one of
+// your defenders can actually make a play on it, not when the receiver is wide open (Suggestion #37)
+function passSlowMo() {
+  const B = G.ball; if (!B || B.state !== 'air' || G.state !== 'LIVE') return false;
+  if (B.timing) return true;
+  if (!B.dtiming) return false;
+  if (B.covered == null || (B.covT = (B.covT || 0) + 1) % 6 === 0)
+    B.covered = G.ents.some(d => d.side === 'D' && (Math.hypot(d.x - B.tx, d.y - B.ty) < 4 || (B.target && v2.dist(d, B.target) < 2.5)));
+  return B.covered;
+}
 function loop(ts) {
   if (!VIEW.running) return;
   requestAnimationFrame(loop);
   const now = ts / 1000; let frame = Math.min(0.25, now - (VIEW.last || now)); VIEW.last = now;
   if (G && !G.paused) {
-    const slow = G.ball && G.ball.state === 'air' && (G.ball.timing || G.ball.dtiming) && G.state === 'LIVE' ? 0.4 : 1;
+    const slow = passSlowMo() ? 0.4 : 1;
     VIEW.tscale = (VIEW.tscale || 1) + (slow - (VIEW.tscale || 1)) * 0.25;
     if (!isFinite(VIEW.acc) || !isFinite(VIEW.tscale)) { VIEW.acc = 0; VIEW.tscale = 1; }
     VIEW.acc += frame * VIEW.tscale;
@@ -3869,6 +3901,7 @@ function tick(dt) {
   for (const f of G.flash) f.t += dt; G.flash = G.flash.filter(f => f.t < 1);
   if (G.shake > 0) G.shake -= dt;
   if (G.state === 'LIVE' || G.state === 'PRE_SNAP') UI.gameHudTick();
+  DEF.syncSwitch();
 }
 function render() {
   const { ctx, W, H, dpr, ppy } = VIEW;
@@ -4145,6 +4178,7 @@ function setupGameInput(cv) {
     INPUT.keys[ev.key.toLowerCase()] = true; updateKeys();
     const k = ev.key.toLowerCase();
     if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def && !swatPress()) DEF.pad('stiff'); else doJuke(); }
+    if (k === 'z' && G.def) DEF.switchBtn();
     const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) { if (G.def) DEF.pad(mk[0], mk[1]); else doMove(mk[0], mk[1]); }
     if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();
@@ -4447,6 +4481,8 @@ function puntReturnStep(dt) {
     const spot = clamp(Math.max(k.retTo, pr.y), G.drive.los + 1, 109), ret = Math.round((k.catchY != null ? k.catchY : spot) - spot);
     G.toSpot = spot; G.pinned = spot >= 95; k.retEnd = spot;
     pushBanner(ret > 0 ? `RETURNED ${ret} YDS` : 'DOWNED', '#334155', 1.2);
+    const tk = G.ents.filter(e => e.side === 'O').sort((a, b) => v2.dist(a, pr) - v2.dist(b, pr))[0];
+    if (tk && v2.dist(tk, pr) < 4) tackleContact(tk, pr);
     AUDIO.tackle(); dust(pr.x, pr.y); AUDIO.whistle(); settleBegin('tackle', spot); G.state = 'TURNOVER'; G.stateT = 0;
   }
 }
@@ -4660,7 +4696,8 @@ function stepReturn(dt) {
     if (e === ret) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
       const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.25 : 1) * moveSpd(e) * (G.retMods ? G.retMods.retSpd : 1);
-      if (manual) ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
+      if (jukeHold(e, dt)) { /* keep the juke's sideways burst */ }
+      else if (manual) ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       else if (R.phase === 'run') { const [ax, ay] = returnAutoDir(e); accelTo(e, ax * spd, ay * spd, dt); }
       else steer(e, target.x, target.y - 0.3, mul, dt);
       continue;
@@ -4721,7 +4758,7 @@ function stepReturn(dt) {
     if (dist < LIVE.R * 3.4 && dist > LIVE.R * 2 && !(d.diveCd > 0) && c.jukeT <= 0) {
       // diving tackle from a step away: tacklers win more often than agile returners
       d.diveCd = 1.2; const p = clamp(0.5 + (liveRating(d, 'TAK') - liveRating(c, 'AGI')) / 120, 0.25, 0.75);
-      if (rnd() < p) { addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20); floatText('DIVING STOP', c.x, c.y + 1.5, '#F8FAFC'); return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y); }
+      if (rnd() < p) { tackleContact(d, c); addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20); floatText('DIVING STOP', c.x, c.y + 1.5, '#F8FAFC'); return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y); }
       d.diveT = 0.9; d.vx = (c.x - d.x) * 2; d.vy = (c.y - d.y) * 2; floatText('MISSED', d.x, d.y + 1.5, '#FACC15'); continue;
     }
     if (d.diveCd > 0) d.diveCd -= 1 / 60;
@@ -4737,7 +4774,7 @@ function stepReturn(dt) {
         const ch = clamp((liveRating(c, 'STR') + liveRating(c, 'AGI')) / 2 - (liveRating(d, 'TAK') + liveRating(d, 'HIT')) / 2, 0, 30);
         if (rnd() * 100 < ch) { c.stumble = 0.25; const dx = d.x - c.x, dy = d.y - c.y, l = Math.hypot(dx, dy) || 1; d.x += dx / l * 1.4; d.y += dy / l * 1.4; d.vx = 0; d.vy = 0; d.contact = -20; floatText('BROKEN TACKLE', c.x, c.y + 1.5, '#FACC15'); AUDIO.pads(0, 0.8); AUDIO.crowdSwell(0.2, 0.5); continue; }
       }
-      addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20);
+      tackleContact(d, c); addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20);
       return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y);
     }
   }
@@ -5483,7 +5520,7 @@ const UI = {
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap <b>SWAT</b> (the TACKLE pad, or the field) as it closes to break the pass up, if one of your defenders is close. The man you're playing reaches it best. If he's right at the catch point and in front of the receiver (between him and the QB), a good swat can become an interception, and a perfect one often does. Too early and the receiver beats you.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
-      <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe sideways = switch to the man nearest the ball.</li>
+      <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe left/right = dive that way. The small <b>SWITCH</b> button above it takes the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
       <li>4 downs to gain 10 yards. Touchdowns are worth 7. When your drive ends, the opponent's drive is simulated against <b>your defense and your DC</b>.</li></ul></div>
@@ -7824,7 +7861,7 @@ const DEF = {
     else G.blitzers = new Set(p.rush);
     G.react += p.react || 0;
     G.def.plays++;
-    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
+    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive at the runner, swipe up = big hit, swipe left/right = dive that way. SWITCH (above it) = take the man nearest the ball.' : '');
     $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';
   },
 
@@ -7850,17 +7887,28 @@ const DEF = {
   pad(type, dir) {
     if (!G.def || G.state !== 'LIVE') return false;
     const e = G.ctrl; if (!e) return false;
-    if (type === 'juke') return DEF.switchMan(dir);
     if (G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) return swatPress();   // pass in the air: tap = SWAT
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
     let dx = e.fx, dy = e.fy;
-    if (tgt) { const tx = tgt.x + (tgt.rvx || 0) * 0.25 - e.x, ty = tgt.y + (tgt.rvy || 0) * 0.25 - e.y, L = Math.hypot(tx, ty) || 1; dx = tx / L; dy = ty / L; }
+    if (type === 'juke') {   // Suggestion #36: swipe left/right = dive that way (angled toward the runner's yard line)
+      const by = tgt ? clamp((tgt.y - e.y) / 4, -0.7, 0.7) : 0, L = Math.hypot(1, by);
+      dx = (dir < 0 ? -1 : 1) / L; dy = by / L;
+    } else if (tgt) { const tx = tgt.x + (tgt.rvx || 0) * 0.25 - e.x, ty = tgt.y + (tgt.rvy || 0) * 0.25 - e.y, L = Math.hypot(tx, ty) || 1; dx = tx / L; dy = ty / L; }
     e.diveDx = dx; e.diveDy = dy; e.diveT = type === 'truck' ? 0.28 : 0.38; e.hitStick = type === 'truck';
     vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
     return true;
   },
-  padLabel(type) { return type === 'juke' ? 'SWITCH' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  padLabel(type) { return type === 'juke' ? 'DIVE' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  // the small SWITCH button above the TACKLE pad
+  switchBtn() { AUDIO.init(); if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
+  syncSwitch() {
+    const b = document.getElementById('swBtn'); if (!b) return;
+    const jb = document.getElementById('jukeBtn'), on = !!(G && G.def && G.state === 'LIVE' && jb && !jb.hidden);
+    if (b.hidden === on) b.hidden = !on;
+    if (on && (DEF._swN = (DEF._swN || 0) + 1) % 15 === 1) { const r = jb.getBoundingClientRect(), pr = b.offsetParent ? b.offsetParent.getBoundingClientRect() : { bottom: innerHeight, right: innerWidth };
+      b.style.bottom = Math.round(pr.bottom - r.top + 8) + 'px'; b.style.right = Math.round(pr.right - r.right + (r.width - b.offsetWidth) / 2) + 'px'; }
+  },
   switchMan(dir) {
     const ref = G.carrier || G.ball, cur = G.ctrl;
     const list = G.ents.filter(x => x.side === 'D' && x !== cur).sort((a, b) => v2.dist(a, ref) - v2.dist(b, ref));

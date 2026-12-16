@@ -288,6 +288,8 @@ function puntReturnStep(dt) {
     const spot = clamp(Math.max(k.retTo, pr.y), G.drive.los + 1, 109), ret = Math.round((k.catchY != null ? k.catchY : spot) - spot);
     G.toSpot = spot; G.pinned = spot >= 95; k.retEnd = spot;
     pushBanner(ret > 0 ? `RETURNED ${ret} YDS` : 'DOWNED', '#334155', 1.2);
+    const tk = G.ents.filter(e => e.side === 'O').sort((a, b) => v2.dist(a, pr) - v2.dist(b, pr))[0];
+    if (tk && v2.dist(tk, pr) < 4) tackleContact(tk, pr);
     AUDIO.tackle(); dust(pr.x, pr.y); AUDIO.whistle(); settleBegin('tackle', spot); G.state = 'TURNOVER'; G.stateT = 0;
   }
 }
@@ -501,7 +503,8 @@ function stepReturn(dt) {
     if (e === ret) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
       const manual = l > 0.15, spd = entSpeed(e) * mul * (e.jukeT > 0 ? 1.25 : 1) * moveSpd(e) * (G.retMods ? G.retMods.retSpd : 1);
-      if (manual) ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
+      if (jukeHold(e, dt)) { /* keep the juke's sideways burst */ }
+      else if (manual) ctrlAccelTo(e, jx * spd, jy * spd, dt * (e.jukeT > 0 ? 2 : 1));
       else if (R.phase === 'run') { const [ax, ay] = returnAutoDir(e); accelTo(e, ax * spd, ay * spd, dt); }
       else steer(e, target.x, target.y - 0.3, mul, dt);
       continue;
@@ -562,7 +565,7 @@ function stepReturn(dt) {
     if (dist < LIVE.R * 3.4 && dist > LIVE.R * 2 && !(d.diveCd > 0) && c.jukeT <= 0) {
       // diving tackle from a step away: tacklers win more often than agile returners
       d.diveCd = 1.2; const p = clamp(0.5 + (liveRating(d, 'TAK') - liveRating(c, 'AGI')) / 120, 0.25, 0.75);
-      if (rnd() < p) { addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20); floatText('DIVING STOP', c.x, c.y + 1.5, '#F8FAFC'); return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y); }
+      if (rnd() < p) { tackleContact(d, c); addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20); floatText('DIVING STOP', c.x, c.y + 1.5, '#F8FAFC'); return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y); }
       d.diveT = 0.9; d.vx = (c.x - d.x) * 2; d.vy = (c.y - d.y) * 2; floatText('MISSED', d.x, d.y + 1.5, '#FACC15'); continue;
     }
     if (d.diveCd > 0) d.diveCd -= 1 / 60;
@@ -578,7 +581,7 @@ function stepReturn(dt) {
         const ch = clamp((liveRating(c, 'STR') + liveRating(c, 'AGI')) / 2 - (liveRating(d, 'TAK') + liveRating(d, 'HIT')) / 2, 0, 30);
         if (rnd() * 100 < ch) { c.stumble = 0.25; const dx = d.x - c.x, dy = d.y - c.y, l = Math.hypot(dx, dy) || 1; d.x += dx / l * 1.4; d.y += dy / l * 1.4; d.vx = 0; d.vy = 0; d.contact = -20; floatText('BROKEN TACKLE', c.x, c.y + 1.5, '#FACC15'); AUDIO.pads(0, 0.8); AUDIO.crowdSwell(0.2, 0.5); continue; }
       }
-      addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20);
+      tackleContact(d, c); addStat(d.p, 'tkl', 1); shake(4); dust(c.x, c.y); AUDIO.tackle(false); vibrate(20);
       return endReturn(c.y < 10 ? 'touchback' : 'tackle', c.y < 10 ? (R.kind === 'KO' ? 35 : 30) : c.y);
     }
   }

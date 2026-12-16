@@ -183,7 +183,7 @@ const DEF = {
     else G.blitzers = new Set(p.rush);
     G.react += p.react || 0;
     G.def.plays++;
-    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
+    UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive at the runner, swipe up = big hit, swipe left/right = dive that way. SWITCH (above it) = take the man nearest the ball.' : '');
     $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';
   },
 
@@ -209,17 +209,28 @@ const DEF = {
   pad(type, dir) {
     if (!G.def || G.state !== 'LIVE') return false;
     const e = G.ctrl; if (!e) return false;
-    if (type === 'juke') return DEF.switchMan(dir);
     if (G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) return swatPress();   // pass in the air: tap = SWAT
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
     let dx = e.fx, dy = e.fy;
-    if (tgt) { const tx = tgt.x + (tgt.rvx || 0) * 0.25 - e.x, ty = tgt.y + (tgt.rvy || 0) * 0.25 - e.y, L = Math.hypot(tx, ty) || 1; dx = tx / L; dy = ty / L; }
+    if (type === 'juke') {   // Suggestion #36: swipe left/right = dive that way (angled toward the runner's yard line)
+      const by = tgt ? clamp((tgt.y - e.y) / 4, -0.7, 0.7) : 0, L = Math.hypot(1, by);
+      dx = (dir < 0 ? -1 : 1) / L; dy = by / L;
+    } else if (tgt) { const tx = tgt.x + (tgt.rvx || 0) * 0.25 - e.x, ty = tgt.y + (tgt.rvy || 0) * 0.25 - e.y, L = Math.hypot(tx, ty) || 1; dx = tx / L; dy = ty / L; }
     e.diveDx = dx; e.diveDy = dy; e.diveT = type === 'truck' ? 0.28 : 0.38; e.hitStick = type === 'truck';
     vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
     return true;
   },
-  padLabel(type) { return type === 'juke' ? 'SWITCH' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  padLabel(type) { return type === 'juke' ? 'DIVE' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  // the small SWITCH button above the TACKLE pad
+  switchBtn() { AUDIO.init(); if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
+  syncSwitch() {
+    const b = document.getElementById('swBtn'); if (!b) return;
+    const jb = document.getElementById('jukeBtn'), on = !!(G && G.def && G.state === 'LIVE' && jb && !jb.hidden);
+    if (b.hidden === on) b.hidden = !on;
+    if (on && (DEF._swN = (DEF._swN || 0) + 1) % 15 === 1) { const r = jb.getBoundingClientRect(), pr = b.offsetParent ? b.offsetParent.getBoundingClientRect() : { bottom: innerHeight, right: innerWidth };
+      b.style.bottom = Math.round(pr.bottom - r.top + 8) + 'px'; b.style.right = Math.round(pr.right - r.right + (r.width - b.offsetWidth) / 2) + 'px'; }
+  },
   switchMan(dir) {
     const ref = G.carrier || G.ball, cur = G.ctrl;
     const list = G.ents.filter(x => x.side === 'D' && x !== cur).sort((a, b) => v2.dist(a, ref) - v2.dist(b, ref));
