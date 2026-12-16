@@ -7,6 +7,19 @@
    ===================================================================== */
 const DEF = {
   CALL_SCHEME: { Blitz: 'Blitz Heavy', Zone: 'Cover 2', Man: 'Man Press' },
+  // defensive playbook: each play belongs to a family (Blitz / Zone / Man) that the sim, your DC's advice and the
+  // drive summary still use. The first play of each family is the original call, so default behaviour is unchanged.
+  PLAYS: {
+    'LB Blitz':   { fam: 'Blitz', scheme: 'Blitz Heavy', rush: ['LB1', 'LB2'], react: -0.03, d: 'Both linebackers come. Quick pressure, soft middle.' },
+    'Zero Blitz': { fam: 'Blitz', scheme: 'Blitz Heavy', rush: ['LB1', 'LB2', 'S1'], react: -0.04, d: 'Everyone comes, no deep help. Sack or big play.' },
+    'Fire Zone':  { fam: 'Blitz', scheme: 'Cover 2', rush: ['LB1'], react: -0.01, d: 'One linebacker rushes, two deep safeties behind it.' },
+    'Cover 2':    { fam: 'Zone', scheme: 'Cover 2', rush: [], d: 'Two deep halves. Takes away the deep ball.' },
+    'Prevent':    { fam: 'Zone', scheme: "Bend Don't Break", rush: [], d: 'Everyone sits deep. Give up short stuff, never the big one.' },
+    'Man Press':  { fam: 'Man', scheme: 'Man Press', rush: 'maybe', d: 'Jam at the line, man to man. Linebacker sometimes blitzes.' },
+    'Man Blitz':  { fam: 'Man', scheme: 'Man Press', rush: ['LB1'], react: -0.02, d: 'Man coverage with the middle linebacker on a blitz.' },
+  },
+  FIRST: { Blitz: 'LB Blitz', Zone: 'Cover 2', Man: 'Man Press' },
+  playOf(D) { return DEF.PLAYS[D && D.play] ? D.play : DEF.FIRST[(D && D.call) || 'Man'] || 'Man Press'; },
   ROLES: ['DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S1'],
   ROLE_NAME: { DL1: 'DE', DL2: 'DT', LB1: 'MLB', LB2: 'OLB', CB1: 'CB', CB2: 'CB', S1: 'S' },
   pref() { try { return localStorage.getItem('cgl_defrole') || 'LB1'; } catch (e) { return 'LB1'; } },
@@ -81,7 +94,7 @@ const DEF = {
     }
     G.settle = null;
     const name = DEF.aiPick();
-    G.oppDc = DEF.dcFor(D.call);
+    G.oppDc = DEF.dcFor(D.call, DEF.playOf(D));
     setupFormation(name);
     G.lastAiPlay = name;
     G.ctrl = ent(D.role) || ent('LB1');
@@ -89,7 +102,7 @@ const DEF = {
     setTimeout(() => { if (G && G.state === 'PRE_SNAP') AUDIO.setCall(); }, 450);
     DEF.preSnapUI();
   },
-  dcFor(call) { const dc = S.coaches[G.user.dc]; return { scheme: DEF.CALL_SCHEME[call], rating: dc ? dc.rating : 60, trait: dc ? dc.trait : null }; },
+  dcFor(call, play) { const dc = S.coaches[G.user.dc], p = DEF.PLAYS[play]; return { scheme: p ? p.scheme : DEF.CALL_SCHEME[call], rating: dc ? dc.rating : 60, trait: dc ? dc.trait : null }; },
   // the AI offense's play call
   aiPick() {
     const d = G.drive, togo = d.firstLine - d.los, oc = G.oc;
@@ -125,17 +138,17 @@ const DEF = {
   preSnapUI() {
     const D = G.def; if (!D) return;
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#gOverlay', '');
-    const adv = G.defAdvice && G.defAdvice.call;
+    const adv = G.defAdvice && G.defAdvice.call, cur = DEF.playOf(D), fams = ['Blitz', 'Zone', 'Man'];
     const me = r => { const e = ent(r); return e ? `${DEF.ROLE_NAME[r]}<i>${esc(e.p.lastName || '')}</i>` : r; };
     UI.html('#actBar', `<div class="defbar">
-      <div class="dftip">Pick a call, tap the defender you want to play (or tap him on the field), then SNAP.</div>
-      <div class="dfrow">${Object.keys(DEF_CALLS).map(k => `<button class="chip ${k === D.call ? 'on' : ''}" onclick="DEF.setCall('${k}')">${k}${k === adv ? ' ★' : ''}</button>`).join('')}
-</div>
+      <div class="dftip"><b>${esc(cur)}</b> · ${esc(DEF.PLAYS[cur].d)}</div>
+      <div class="dfrow dfbook">${fams.map(f => `<span class="dffam">${f}${f === adv ? ' ★' : ''}</span>` + Object.keys(DEF.PLAYS).filter(k => DEF.PLAYS[k].fam === f).map(k => `<button class="chip ${k === cur ? 'on' : ''}" onclick="DEF.setPlay('${k}')">${k}</button>`).join('')).join('')}</div>
       <div class="dfrow plr">${DEF.ROLES.filter(r => ent(r)).map(r => `<button class="chip ${G.ctrl && G.ctrl.role === r ? 'on' : ''}" onclick="DEF.pick('${r}')">${me(r)}</button>`).join('')}</div>
       <div class="dfgo"><button class="btn simdef" onclick="DEF.simRest()">⏩ Sim drive<span>${D.call} call</span></button><button class="btn primary defsnap" onclick="snap()">SNAP</button></div></div>`);
     UI.hint('');
   },
-  setCall(k) { if (!G.def) return; AUDIO.click(); G.def.call = k; G.oppDc = DEF.dcFor(k); DEF.preSnapUI(); },
+  setCall(k) { if (!G.def) return; DEF.setPlay(DEF.FIRST[k] || 'Man Press'); },
+  setPlay(k) { const p = DEF.PLAYS[k]; if (!G.def || !p) return; AUDIO.click(); G.def.play = k; G.def.call = p.fam; G.oppDc = DEF.dcFor(p.fam, k); DEF.preSnapUI(); },
   pick(role) {
     if (!G.def || (G.state !== 'PRE_SNAP' && G.state !== 'LIVE')) return;
     const e = ent(role); if (!e || e.side !== 'D') return;
@@ -149,12 +162,12 @@ const DEF = {
   },
   // called by snap(): apply the call
   onSnap() {
-    const call = G.def.call;
+    const p = DEF.PLAYS[DEF.playOf(G.def)];
     G.stacked = false; G.keyed = false;
     G.react = Math.max(0.08, G.react - 0.09); G.diffSpeed = (G.diffSpeed || 1) + 0.05;   // tuned so live drives score about like simmed ones
-    if (call === 'Blitz') { G.blitzers = new Set(['LB1', 'LB2']); G.react -= 0.03; }
-    else if (call === 'Zone') G.blitzers = new Set();
-    else { G.blitzers = new Set(); if (chance(0.25)) G.blitzers.add('LB1'); }
+    if (p.rush === 'maybe') { G.blitzers = new Set(); if (chance(0.25)) G.blitzers.add('LB1'); }
+    else G.blitzers = new Set(p.rush);
+    G.react += p.react || 0;
     G.def.plays++;
     UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
     $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';

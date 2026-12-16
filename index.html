@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 00:06">
+<meta name="cgl-build" content="2026-12-16 00:17">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -143,7 +143,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #gameUI>*{pointer-events:auto}
 #pauseBtn{position:absolute;top:calc(var(--sat) + 80px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-weight:900;color:#fff}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-.defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.sugkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.sugsent{font-size:12px;color:#CBD5E1;padding:4px 0;border-top:1px solid #1E293B}.sugsent b{text-transform:uppercase;font-size:10px;color:#F26A1B;margin-right:4px}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.dfgo{display:flex;gap:6px}.dfgo .defsnap{flex:1 1 auto}.simdef{flex:0 0 auto;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:14px;padding:4px 12px}.simdef span{font-size:10px;font-weight:500;opacity:.75}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
+.defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dfbook{align-items:center}.dffam{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#F26A1B;padding:0 2px 0 6px}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.sugkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.sugsent{font-size:12px;color:#CBD5E1;padding:4px 0;border-top:1px solid #1E293B}.sugsent b{text-transform:uppercase;font-size:10px;color:#F26A1B;margin-right:4px}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.dfgo{display:flex;gap:6px}.dfgo .defsnap{flex:1 1 auto}.simdef{flex:0 0 auto;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:14px;padding:4px 12px}.simdef span{font-size:10px;font-weight:500;opacity:.75}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
 #jukeBtn.spent{opacity:.45}#jukeBtn{touch-action:none;width:92px;height:92px;font-size:12px;letter-spacing:.5px}#jukeBtn .mv-ar{position:absolute;font-size:9px;opacity:.55;line-height:1}.mv-u{top:7px;left:50%;transform:translateX(-50%)}.mv-d{bottom:7px;left:50%;transform:translateX(-50%)}.mv-l{left:8px;top:50%;transform:translateY(-50%)}.mv-r{right:8px;top:50%;transform:translateY(-50%)}#moveLbl{display:block;max-width:64px;margin:0 auto;line-height:1.05}#moveLbl.pop{animation:mvpop .5s}@keyframes mvpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}#jukeBtn svg{position:absolute;inset:-6px;width:104px;height:104px;transform:rotate(-90deg);pointer-events:none}
 #jukeCount{position:absolute;top:-4px;right:-4px;background:#0F172A;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;display:flex;align-items:center;justify-content:center}
 #snapBtn{touch-action:none;-webkit-tap-highlight-color:transparent;position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);width:120px;height:56px;border-radius:28px;border:3px solid #fff;background:var(--team-primary);color:var(--on-primary);font:italic 900 22px system-ui;animation:pulse 1s ease-in-out infinite}
@@ -3921,7 +3921,7 @@ function drawHUD(ctx, W) {
     ctx.font = '800 13px system-ui'; ctx.fillStyle = '#FACC15'; ctx.textAlign = 'left';
     ctx.fillText(d.conv ? (d.conv === 'xp' ? 'Extra point' : '2-pt try') : `${ordinal(Math.min(d.down, 4))} & ${togo}`, m + 12, top + 52);
     ctx.textAlign = 'center'; ctx.fillStyle = '#F8FAFC'; ctx.fillText(yl, W / 2, top + 56);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#94A3B8'; ctx.fillText(G.play && G.state !== 'PLAY_SELECT' ? (G.def ? (G.state === 'PRE_SNAP' ? 'DEFENSE · ' + G.def.call.toUpperCase() : G.play.name) : G.play.name) : '', W - m - 12, top + 52);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#94A3B8'; ctx.fillText(G.play && G.state !== 'PLAY_SELECT' ? (G.def ? (G.state === 'PRE_SNAP' ? 'DEF · ' + DEF.playOf(G.def).toUpperCase() : G.play.name) : G.play.name) : '', W - m - 12, top + 52);
   } else if (G.play && G.play.type === 'return') { ctx.font = '800 13px system-ui'; ctx.fillStyle = '#FACC15'; ctx.textAlign = 'center'; ctx.fillText(G.play.name, W / 2, top + 56); }
 }
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -6950,19 +6950,14 @@ const H2H = {
     G.state = 'WATCH';
     const adv = dcAdvice(), d = m.d, togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     const where = d.conv ? 'Two-point try' : `${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'their ' + Math.round(d.los - 10) : 'your ' + Math.round(110 - d.los)}`;
-    let left = H2H.DEF_SECONDS;
-    const draw = () => UI.html('#gOverlay', `<div class="oppcard defcall"><div class="row gap">${logoSVG(G.opp, 40)}<div><div class="small muted">${esc(G.opp.abbr)} ball · ${where}</div><b class="big-t banner-text">CALL THE DEFENSE</b></div><span class="h2hclock">${left}</span></div>
-      <div class="small muted">${esc(adv.text)}</div>
-      <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="H2H.pickDef('${k}',${m.n})"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div></div>`);
-    draw();
-    clearInterval(H2H._defTimer);
-    H2H._defTimer = setInterval(() => { left--; if (left <= 0) H2H.pickDef(adv.call, m.n); else { const c = document.querySelector('.h2hclock'); if (c) c.textContent = left; } }, 1000);
+    // multiplayer keeps moving: your DC makes the call for you (suggestion #21)
+    H2H.pickDef(adv.call, m.n, true, where);
   },
-  pickDef(call, n) {
+  pickDef(call, n, auto, where) {
     const s = H2H.s; if (!s || !s.busy) return;
-    clearInterval(H2H._defTimer); AUDIO.init(); AUDIO.click();
+    clearInterval(H2H._defTimer); if (!auto) { AUDIO.init(); AUDIO.click(); }
     H2H.send({ t: 'def', call, n });
-    H2H.watchCard(`You called ${call}. Waiting for the snap…`);
+    H2H.watchCard(auto ? `${where ? where + " · " : ""}Your DC called ${call}. Waiting for the snap…` : `You called ${call}. Waiting for the snap…`);
     s.busy = false; H2H.pump();
   },
   replay(m) {
@@ -7329,6 +7324,19 @@ const INBOX = {
    ===================================================================== */
 const DEF = {
   CALL_SCHEME: { Blitz: 'Blitz Heavy', Zone: 'Cover 2', Man: 'Man Press' },
+  // defensive playbook: each play belongs to a family (Blitz / Zone / Man) that the sim, your DC's advice and the
+  // drive summary still use. The first play of each family is the original call, so default behaviour is unchanged.
+  PLAYS: {
+    'LB Blitz':   { fam: 'Blitz', scheme: 'Blitz Heavy', rush: ['LB1', 'LB2'], react: -0.03, d: 'Both linebackers come. Quick pressure, soft middle.' },
+    'Zero Blitz': { fam: 'Blitz', scheme: 'Blitz Heavy', rush: ['LB1', 'LB2', 'S1'], react: -0.04, d: 'Everyone comes, no deep help. Sack or big play.' },
+    'Fire Zone':  { fam: 'Blitz', scheme: 'Cover 2', rush: ['LB1'], react: -0.01, d: 'One linebacker rushes, two deep safeties behind it.' },
+    'Cover 2':    { fam: 'Zone', scheme: 'Cover 2', rush: [], d: 'Two deep halves. Takes away the deep ball.' },
+    'Prevent':    { fam: 'Zone', scheme: "Bend Don't Break", rush: [], d: 'Everyone sits deep. Give up short stuff, never the big one.' },
+    'Man Press':  { fam: 'Man', scheme: 'Man Press', rush: 'maybe', d: 'Jam at the line, man to man. Linebacker sometimes blitzes.' },
+    'Man Blitz':  { fam: 'Man', scheme: 'Man Press', rush: ['LB1'], react: -0.02, d: 'Man coverage with the middle linebacker on a blitz.' },
+  },
+  FIRST: { Blitz: 'LB Blitz', Zone: 'Cover 2', Man: 'Man Press' },
+  playOf(D) { return DEF.PLAYS[D && D.play] ? D.play : DEF.FIRST[(D && D.call) || 'Man'] || 'Man Press'; },
   ROLES: ['DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S1'],
   ROLE_NAME: { DL1: 'DE', DL2: 'DT', LB1: 'MLB', LB2: 'OLB', CB1: 'CB', CB2: 'CB', S1: 'S' },
   pref() { try { return localStorage.getItem('cgl_defrole') || 'LB1'; } catch (e) { return 'LB1'; } },
@@ -7403,7 +7411,7 @@ const DEF = {
     }
     G.settle = null;
     const name = DEF.aiPick();
-    G.oppDc = DEF.dcFor(D.call);
+    G.oppDc = DEF.dcFor(D.call, DEF.playOf(D));
     setupFormation(name);
     G.lastAiPlay = name;
     G.ctrl = ent(D.role) || ent('LB1');
@@ -7411,7 +7419,7 @@ const DEF = {
     setTimeout(() => { if (G && G.state === 'PRE_SNAP') AUDIO.setCall(); }, 450);
     DEF.preSnapUI();
   },
-  dcFor(call) { const dc = S.coaches[G.user.dc]; return { scheme: DEF.CALL_SCHEME[call], rating: dc ? dc.rating : 60, trait: dc ? dc.trait : null }; },
+  dcFor(call, play) { const dc = S.coaches[G.user.dc], p = DEF.PLAYS[play]; return { scheme: p ? p.scheme : DEF.CALL_SCHEME[call], rating: dc ? dc.rating : 60, trait: dc ? dc.trait : null }; },
   // the AI offense's play call
   aiPick() {
     const d = G.drive, togo = d.firstLine - d.los, oc = G.oc;
@@ -7447,17 +7455,17 @@ const DEF = {
   preSnapUI() {
     const D = G.def; if (!D) return;
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#gOverlay', '');
-    const adv = G.defAdvice && G.defAdvice.call;
+    const adv = G.defAdvice && G.defAdvice.call, cur = DEF.playOf(D), fams = ['Blitz', 'Zone', 'Man'];
     const me = r => { const e = ent(r); return e ? `${DEF.ROLE_NAME[r]}<i>${esc(e.p.lastName || '')}</i>` : r; };
     UI.html('#actBar', `<div class="defbar">
-      <div class="dftip">Pick a call, tap the defender you want to play (or tap him on the field), then SNAP.</div>
-      <div class="dfrow">${Object.keys(DEF_CALLS).map(k => `<button class="chip ${k === D.call ? 'on' : ''}" onclick="DEF.setCall('${k}')">${k}${k === adv ? ' ★' : ''}</button>`).join('')}
-</div>
+      <div class="dftip"><b>${esc(cur)}</b> · ${esc(DEF.PLAYS[cur].d)}</div>
+      <div class="dfrow dfbook">${fams.map(f => `<span class="dffam">${f}${f === adv ? ' ★' : ''}</span>` + Object.keys(DEF.PLAYS).filter(k => DEF.PLAYS[k].fam === f).map(k => `<button class="chip ${k === cur ? 'on' : ''}" onclick="DEF.setPlay('${k}')">${k}</button>`).join('')).join('')}</div>
       <div class="dfrow plr">${DEF.ROLES.filter(r => ent(r)).map(r => `<button class="chip ${G.ctrl && G.ctrl.role === r ? 'on' : ''}" onclick="DEF.pick('${r}')">${me(r)}</button>`).join('')}</div>
       <div class="dfgo"><button class="btn simdef" onclick="DEF.simRest()">⏩ Sim drive<span>${D.call} call</span></button><button class="btn primary defsnap" onclick="snap()">SNAP</button></div></div>`);
     UI.hint('');
   },
-  setCall(k) { if (!G.def) return; AUDIO.click(); G.def.call = k; G.oppDc = DEF.dcFor(k); DEF.preSnapUI(); },
+  setCall(k) { if (!G.def) return; DEF.setPlay(DEF.FIRST[k] || 'Man Press'); },
+  setPlay(k) { const p = DEF.PLAYS[k]; if (!G.def || !p) return; AUDIO.click(); G.def.play = k; G.def.call = p.fam; G.oppDc = DEF.dcFor(p.fam, k); DEF.preSnapUI(); },
   pick(role) {
     if (!G.def || (G.state !== 'PRE_SNAP' && G.state !== 'LIVE')) return;
     const e = ent(role); if (!e || e.side !== 'D') return;
@@ -7471,12 +7479,12 @@ const DEF = {
   },
   // called by snap(): apply the call
   onSnap() {
-    const call = G.def.call;
+    const p = DEF.PLAYS[DEF.playOf(G.def)];
     G.stacked = false; G.keyed = false;
     G.react = Math.max(0.08, G.react - 0.09); G.diffSpeed = (G.diffSpeed || 1) + 0.05;   // tuned so live drives score about like simmed ones
-    if (call === 'Blitz') { G.blitzers = new Set(['LB1', 'LB2']); G.react -= 0.03; }
-    else if (call === 'Zone') G.blitzers = new Set();
-    else { G.blitzers = new Set(); if (chance(0.25)) G.blitzers.add('LB1'); }
+    if (p.rush === 'maybe') { G.blitzers = new Set(); if (chance(0.25)) G.blitzers.add('LB1'); }
+    else G.blitzers = new Set(p.rush);
+    G.react += p.react || 0;
     G.def.plays++;
     UI.html('#actBar', ''); UI.hint(G.def.plays <= 2 ? 'Move pad (bottom left) to move. TACKLE pad: tap = dive, swipe up = big hit, swipe sideways = switch player.' : '');
     $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';

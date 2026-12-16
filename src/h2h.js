@@ -301,19 +301,14 @@ const H2H = {
     G.state = 'WATCH';
     const adv = dcAdvice(), d = m.d, togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     const where = d.conv ? 'Two-point try' : `${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'their ' + Math.round(d.los - 10) : 'your ' + Math.round(110 - d.los)}`;
-    let left = H2H.DEF_SECONDS;
-    const draw = () => UI.html('#gOverlay', `<div class="oppcard defcall"><div class="row gap">${logoSVG(G.opp, 40)}<div><div class="small muted">${esc(G.opp.abbr)} ball · ${where}</div><b class="big-t banner-text">CALL THE DEFENSE</b></div><span class="h2hclock">${left}</span></div>
-      <div class="small muted">${esc(adv.text)}</div>
-      <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="H2H.pickDef('${k}',${m.n})"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div></div>`);
-    draw();
-    clearInterval(H2H._defTimer);
-    H2H._defTimer = setInterval(() => { left--; if (left <= 0) H2H.pickDef(adv.call, m.n); else { const c = document.querySelector('.h2hclock'); if (c) c.textContent = left; } }, 1000);
+    // multiplayer keeps moving: your DC makes the call for you (suggestion #21)
+    H2H.pickDef(adv.call, m.n, true, where);
   },
-  pickDef(call, n) {
+  pickDef(call, n, auto, where) {
     const s = H2H.s; if (!s || !s.busy) return;
-    clearInterval(H2H._defTimer); AUDIO.init(); AUDIO.click();
+    clearInterval(H2H._defTimer); if (!auto) { AUDIO.init(); AUDIO.click(); }
     H2H.send({ t: 'def', call, n });
-    H2H.watchCard(`You called ${call}. Waiting for the snap…`);
+    H2H.watchCard(auto ? `${where ? where + " · " : ""}Your DC called ${call}. Waiting for the snap…` : `You called ${call}. Waiting for the snap…`);
     s.busy = false; H2H.pump();
   },
   replay(m) {

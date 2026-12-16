@@ -1687,7 +1687,7 @@ function drawHUD(ctx, W) {
     ctx.font = '800 13px system-ui'; ctx.fillStyle = '#FACC15'; ctx.textAlign = 'left';
     ctx.fillText(d.conv ? (d.conv === 'xp' ? 'Extra point' : '2-pt try') : `${ordinal(Math.min(d.down, 4))} & ${togo}`, m + 12, top + 52);
     ctx.textAlign = 'center'; ctx.fillStyle = '#F8FAFC'; ctx.fillText(yl, W / 2, top + 56);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#94A3B8'; ctx.fillText(G.play && G.state !== 'PLAY_SELECT' ? (G.def ? (G.state === 'PRE_SNAP' ? 'DEFENSE · ' + G.def.call.toUpperCase() : G.play.name) : G.play.name) : '', W - m - 12, top + 52);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#94A3B8'; ctx.fillText(G.play && G.state !== 'PLAY_SELECT' ? (G.def ? (G.state === 'PRE_SNAP' ? 'DEF · ' + DEF.playOf(G.def).toUpperCase() : G.play.name) : G.play.name) : '', W - m - 12, top + 52);
   } else if (G.play && G.play.type === 'return') { ctx.font = '800 13px system-ui'; ctx.fillStyle = '#FACC15'; ctx.textAlign = 'center'; ctx.fillText(G.play.name, W / 2, top + 56); }
 }
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
