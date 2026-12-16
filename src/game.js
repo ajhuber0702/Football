@@ -422,6 +422,7 @@ function isRunBlock() { const p = G.play; return p.type !== 'pass' && !(p.run &&
 function snap() {
   if (G.state === 'KICK_AIM') return kickTap();
   if (G.state !== 'PRE_SNAP') return;
+  if (G.def && !DEF.snapReady()) return;     // on defense the offense snaps a beat after you tap, so you can get set
   for (const e of G.ents) if (e.tx != null) { e.x = e.tx; e.y = e.ty; }
   AUDIO.snap(); vibrate(12);
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
@@ -1452,6 +1453,7 @@ function tick(dt) {
   if (G.state === 'PRE_SNAP') {
     const k = Math.min(1, G.stateT / 0.6), e2 = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     for (const e of G.ents) if (e.tx != null) { e.ax = e.ax ?? e.x; e.ay = e.ay ?? e.y; e.x = e.ax + (e.tx - e.ax) * e2; e.y = e.ay + (e.ty - e.ay) * e2; }
+    if (G.def && G.def.count != null) { G.def.count -= dt; if (G.def.count <= 0) snap(); }   // defensive snap count
   } else if (G.state === 'LIVE') stepLive(dt);
   else if (G.state === 'DEAD') { settleStep(dt); if (G.stateT >= LIVE.DEAD_T) evalDeadBall(); }
   else if (G.state === 'SCORE') { settleStep(dt); if (G.stateT >= LIVE.SCORE_T) startConversion(); }

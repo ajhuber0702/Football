@@ -71,7 +71,7 @@ const DEF = {
     DEF.wait(0.9, () => { G.state = 'OPP_DRIVE'; G.stateT = 0; UI.gameOppDrive(info); });
   },
   simRest() {   // hand the rest of the drive to the sim
-    if (!G.def || G.state !== 'PRE_SNAP') return;
+    if (!G.def || G.state !== 'PRE_SNAP' || G.def.count != null) return;
     const short = G.drive.los >= 60, call = G.def.call;
     G.def = null; DEF.restore(); G.ctrl = null; G.settle = null; G.defWait = null;
     INPUT.active = false; INPUT.jx = 0; INPUT.jy = 0;
@@ -148,17 +148,31 @@ const DEF = {
     UI.hint('');
   },
   setCall(k) { if (!G.def) return; DEF.setPlay(DEF.FIRST[k] || 'Man Press'); },
-  setPlay(k) { const p = DEF.PLAYS[k]; if (!G.def || !p) return; AUDIO.click(); G.def.play = k; G.def.call = p.fam; G.oppDc = DEF.dcFor(p.fam, k); DEF.preSnapUI(); },
+  setPlay(k) { const p = DEF.PLAYS[k]; if (!G.def || !p || G.def.count != null) return; AUDIO.click(); G.def.play = k; G.def.call = p.fam; G.oppDc = DEF.dcFor(p.fam, k); DEF.preSnapUI(); },
   pick(role) {
     if (!G.def || (G.state !== 'PRE_SNAP' && G.state !== 'LIVE')) return;
     const e = ent(role); if (!e || e.side !== 'D') return;
     G.ctrl = e; G.def.role = role; DEF.setPref(role); AUDIO.click(); vibrate(8);
-    if (G.state === 'PRE_SNAP') DEF.preSnapUI();
+    if (G.state === 'PRE_SNAP' && G.def.count == null) DEF.preSnapUI();
   },
   pickAt(w) {   // tap on the field before the snap
     const e = G.ents.filter(x => x.side === 'D').map(x => [x, Math.hypot(x.x - w.x, x.y - w.y)]).sort((a, b) => a[1] - b[1])[0];
     if (e && e[1] < 3.5) { DEF.pick(e[0].role); return true; }
     return false;
+  },
+  // tapping SNAP on defense starts a short count; the offense snaps when it runs out
+  SNAP_DELAY: 1.1,
+  snapReady() {
+    const D = G.def;
+    if (D.count == null) {
+      D.count = DEF.SNAP_DELAY; AUDIO.click(); vibrate(8);
+      UI.html('#actBar', ''); UI.hint('Get set… the ball is about to be snapped.');
+      $('#jukeBtn').hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE';
+      pushBanner('SET…', '#0F172A', DEF.SNAP_DELAY * 0.8, true);
+      return false;
+    }
+    if (D.count > 0) return false;
+    D.count = null; return true;
   },
   // called by snap(): apply the call
   onSnap() {
