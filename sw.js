@@ -1,6 +1,6 @@
 /* Gridiron Franchise service worker: works offline, always tries for the newest game first. */
-const CACHE = 'gridiron-a6b3175eca';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=23d92142', '/icons/icon-512.png?v=5f1f27c4', '/icons/apple-touch-icon.png?v=16a840de', '/icons/favicon-32.png?v=d102dfe8', '/brand/mark.webp'].concat('ASM BAL BPG BRI BUF CHL CIN CLE CPP CVV DEN DMK EFP GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LCL LVG MBB MIA MRS NRF NWE NYA OHP PCS PCT PIT PRM RMO RWR SBG SHL SLC SMH SVS TEN TML TRS WWC'.split(' ').map(a => '/logos/' + a + '.webp?v=474724f3'));
+const CACHE = 'gridiron-1f3286431f';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=23d92142', '/icons/icon-512.png?v=5f1f27c4', '/icons/apple-touch-icon.png?v=16a840de', '/icons/favicon-32.png?v=d102dfe8', '/brand/mark.webp'].concat('ASM BAL BPG BRI BUF CHL CIN CLE CPP CVV DEN DMK EFP GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LCL LVG MBB MIA MRS NRF NWE NYA OHP PCS PCT PIT PRM RMO RWR SBG SHL SLC SMH SVS TEN TML TRS WWC'.split(' ').map(a => '/logos/' + a + '.webp?v=7b0fe1a0'));
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
