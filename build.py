@@ -12,7 +12,16 @@ js = js.replace('__LOGO_FILES__', LOGO_FILES)
 LOGO_VER = hashlib.sha1(b''.join(open('logos/' + f, 'rb').read() for f in sorted(os.listdir('logos')))).hexdigest()[:8]
 SFX_VER = hashlib.sha1(b''.join(open('sfx/' + f, 'rb').read() for f in sorted(os.listdir('sfx')))).hexdigest()[:8]
 SPLASH = [(375,667,2),(390,844,3),(393,852,3),(414,896,2),(414,896,3),(428,926,3),(430,932,3),(375,812,3),(360,780,3)]
-APP_VER = time.strftime('%Y.%m.%d · %H:%M UTC', time.gmtime())   # shown at the bottom of the title screen (when this build was made)
+# App version (shown at the bottom of the title screen) lives in VERSION as MAJOR.MINOR, e.g. 1.4.
+#   python3 build.py minor   -> bump the minor number (1.4 -> 1.5) for a normal update, then build
+#   python3 build.py major   -> bump the major number and reset minor (1.9 -> 2.0) for a big update, then build
+#   python3 build.py         -> just build, version unchanged
+import sys
+_maj, _min = (int(x) for x in open('VERSION').read().strip().split('.'))
+if 'major' in sys.argv[1:]: _maj, _min = _maj + 1, 0
+elif 'minor' in sys.argv[1:]: _min += 1
+open('VERSION', 'w').write(f'{_maj}.{_min}\n')
+APP_VER = f'v{_maj}.{_min}'
 pwa = "\n".join([
   '<meta name="cgl-build" content="' + time.strftime('%Y-%m-%d %H:%M') + '">',
   '<script>window.APP_VER = "' + APP_VER + '"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "' + SFX_VER + '"; window.LOGO_VER = "' + LOGO_VER + '";</script>',

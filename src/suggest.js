@@ -18,7 +18,7 @@ const SUGGEST = {
       where: typeof G !== 'undefined' && G ? `in game: ${G.state}${G.def ? ' (defense)' : ''}${G.play ? ' · ' + G.play.name : ''}` : `menu: ${UI.tab || ''}`,
       season: S && S.season, week: S && S.week, phase: S && S.phase, team: t ? t.abbr : '',
       screen: `${innerWidth}x${innerHeight}`, ua: navigator.userAgent.slice(0, 160),
-      build: (document.querySelector('meta[name="cgl-build"]') || {}).content || '', lastErr: lastErr.slice(0, 600),
+      ver: window.APP_VER || '', build: (document.querySelector('meta[name="cgl-build"]') || {}).content || '', lastErr: lastErr.slice(0, 600),
     };
   },
   open(kind) {

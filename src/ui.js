@@ -57,7 +57,7 @@ const UI = {
         <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
   },
-  appVersion() { const v = window.APP_VER || ((document.querySelector('meta[name="cgl-build"]') || {}).content || '').replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/, '$1.$2.$3 · $4'); return v ? 'Version ' + v : 'Version dev'; },
+  appVersion() { return window.APP_VER || 'dev'; },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
   continueGame() {
     let best = +(localStorage.getItem('cgl_last_slot') || 0), bt = -1;
