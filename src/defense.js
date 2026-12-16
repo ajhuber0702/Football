@@ -209,7 +209,7 @@ const DEF = {
   pad(type, dir) {
     if (!G.def || G.state !== 'LIVE') return false;
     const e = G.ctrl; if (!e) return false;
-    if (G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) return swatPress();   // pass in the air: tap = SWAT
+    // pass in the air: swat by tapping the field, the pad stays TACKLE (suggestion #46)
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
     let dx = e.fx, dy = e.fy;
@@ -221,7 +221,7 @@ const DEF = {
     vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
     return true;
   },
-  padLabel(type) { return type === 'juke' ? 'DIVE' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  padLabel(type) { return type === 'juke' ? 'DIVE' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
   // the small SWITCH button above the TACKLE pad
   switchBtn() { AUDIO.init(); if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
   syncSwitch() {

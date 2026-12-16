@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 20:53">
-<script>window.APP_VER = "v1.1"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-16 22:08">
+<script>window.APP_VER = "v1.2"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -4016,7 +4016,7 @@ function render() {
     ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.stroke();
     if (pr == null) { ctx.strokeStyle = zone; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r0 + Math.max(0, left) * 7 * ppy, 0, 7); ctx.stroke(); }
     else { const g = pr - B.dur >= -0.13 ? '#22C55E' : pr - B.dur >= -0.3 ? '#FACC15' : '#EF4444'; ctx.fillStyle = g; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.fill(); }
-    if (B.dtiming && pr == null) { ctx.globalAlpha = 1; ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; ctx.font = `900 ${Math.max(11, 0.7 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeText('SWAT', cx, cy - r0 - 6); ctx.fillText('SWAT', cx, cy - r0 - 6); }
+    if (B.dtiming && pr == null) { ctx.globalAlpha = 1; ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; ctx.font = `900 ${Math.max(11, 0.7 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeText('TAP TO SWAT', cx, cy - r0 - 6); ctx.fillText('TAP TO SWAT', cx, cy - r0 - 6); }
     ctx.restore();
   }
   // ball
@@ -4158,7 +4158,7 @@ function setupGameInput(cv) {
     if (G.state === 'KICK_AIM') { kickTap(); return; }
     if (G.def && G.state === 'PRE_SNAP') { if (DEF.pickAt({ x: wx(x), y: wy(y) })) return; }
     if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { catchPress(); return; }
-    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null && !(UI.dpadOn === false && zone(x, y))) { swatPress(); return; }
+    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) { swatPress(); if (!(UI.dpadOn === false && zone(x, y))) return; }   // any tap on the field swats (#46); with the drag stick on, the tap still starts the stick
     if (G.state === 'LIVE' && !G.def) {
       // tap a receiver?
       const w = { x: wx(x), y: wy(y) };
@@ -5536,7 +5536,7 @@ const UI = {
       <li><b>Passing:</b> tap a receiver button at the bottom of the screen. <b>Green = open</b>, yellow = tight, red = covered. You can also tap the receiver on the field.</li>
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Touch the move pad in the bottom-left corner (or just around it) toward any direction to steer him yourself: hold to keep going, tap for a quick step, slide to change direction; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
-      <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap <b>SWAT</b> (the TACKLE pad, or the field) as it closes to break the pass up, if one of your defenders is close. The man you're playing reaches it best. If he's right at the catch point and in front of the receiver (between him and the QB), a good swat can become an interception, and a perfect one often does. Too early and the receiver beats you.</li>
+      <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap anywhere on the field as it closes (the TACKLE pad stays a tackle pad) to break the pass up, if one of your defenders is close. The man you're playing reaches it best. If he's right at the catch point and in front of the receiver (between him and the QB), a good swat can become an interception, and a perfect one often does. Too early and the receiver beats you.</li>
       <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe left/right = dive that way. The small <b>SWITCH</b> button above it takes the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
@@ -6258,8 +6258,7 @@ const UI = {
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
     if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { UI.html('#actBar', G.ball.timing.press == null ? '<button class="btn primary block catchbtn" onpointerdown="event.preventDefault();catchPress()">CATCH</button>' : ''); return; }
-    // on defense the TACKLE pad itself turns into SWAT while the ball is in the air (no extra bar), so the pad and
-    // the move pad stay exactly where your thumbs are (suggestion #33)
+    // on defense there's no SWAT button while the ball is in the air: tap the field to swat (suggestions #33, #46)
     if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', ''); return; }
     if (!G || G.state !== 'LIVE' || G.def) { UI.html('#actBar', ''); return; }
     const p = G.play, qb = ent('QB');
@@ -6287,10 +6286,6 @@ const UI = {
     ring.style.strokeDashoffset = ((1 - frac) * 226).toFixed(1);
     $('#jukeBtn').classList.toggle('spent', G.def ? !!(G.ctrl && (G.ctrl.diveT > 0 || G.ctrl.stumble > 0)) : (G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier));
     $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed); $('#jukeCount').style.display = G.def ? 'none' : '';
-    if (G.def) {   // TACKLE pad reads SWAT (and pulses) while their pass is in the air
-      const sw = G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null, jb = $('#jukeBtn'), l = $('#moveLbl');
-      if (jb.classList.contains('swat') !== !!sw) { jb.classList.toggle('swat', !!sw); if (l) l.textContent = sw ? 'SWAT' : 'TACKLE'; }
-    }
     if (G.state === 'LIVE' && G.canPass && (UI._tk = (UI._tk || 0) + 1) % 5 === 0) {
       for (const b of document.querySelectorAll('#actBar .rcv[data-role]')) {
         const e = ent(b.dataset.role); if (!e) continue; const sep = separation(e);
@@ -7905,7 +7900,7 @@ const DEF = {
   pad(type, dir) {
     if (!G.def || G.state !== 'LIVE') return false;
     const e = G.ctrl; if (!e) return false;
-    if (G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) return swatPress();   // pass in the air: tap = SWAT
+    // pass in the air: swat by tapping the field, the pad stays TACKLE (suggestion #46)
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
     let dx = e.fx, dy = e.fy;
@@ -7917,7 +7912,7 @@ const DEF = {
     vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
     return true;
   },
-  padLabel(type) { return type === 'juke' ? 'DIVE' : G.ball && G.ball.dtiming && G.ball.state === 'air' ? 'SWAT' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
+  padLabel(type) { return type === 'juke' ? 'DIVE' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
   // the small SWITCH button above the TACKLE pad
   switchBtn() { AUDIO.init(); if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
   syncSwitch() {

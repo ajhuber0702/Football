@@ -1654,7 +1654,7 @@ function render() {
     ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.stroke();
     if (pr == null) { ctx.strokeStyle = zone; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r0 + Math.max(0, left) * 7 * ppy, 0, 7); ctx.stroke(); }
     else { const g = pr - B.dur >= -0.13 ? '#22C55E' : pr - B.dur >= -0.3 ? '#FACC15' : '#EF4444'; ctx.fillStyle = g; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, 7); ctx.fill(); }
-    if (B.dtiming && pr == null) { ctx.globalAlpha = 1; ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; ctx.font = `900 ${Math.max(11, 0.7 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeText('SWAT', cx, cy - r0 - 6); ctx.fillText('SWAT', cx, cy - r0 - 6); }
+    if (B.dtiming && pr == null) { ctx.globalAlpha = 1; ctx.fillStyle = '#F8FAFC'; ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 3; ctx.font = `900 ${Math.max(11, 0.7 * ppy)}px system-ui`; ctx.textAlign = 'center'; ctx.strokeText('TAP TO SWAT', cx, cy - r0 - 6); ctx.fillText('TAP TO SWAT', cx, cy - r0 - 6); }
     ctx.restore();
   }
   // ball
@@ -1796,7 +1796,7 @@ function setupGameInput(cv) {
     if (G.state === 'KICK_AIM') { kickTap(); return; }
     if (G.def && G.state === 'PRE_SNAP') { if (DEF.pickAt({ x: wx(x), y: wy(y) })) return; }
     if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { catchPress(); return; }
-    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null && !(UI.dpadOn === false && zone(x, y))) { swatPress(); return; }
+    if (G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null) { swatPress(); if (!(UI.dpadOn === false && zone(x, y))) return; }   // any tap on the field swats (#46); with the drag stick on, the tap still starts the stick
     if (G.state === 'LIVE' && !G.def) {
       // tap a receiver?
       const w = { x: wx(x), y: wy(y) };
