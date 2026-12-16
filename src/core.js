@@ -332,7 +332,7 @@ function newLeague(userAbbr, seed, rename) {
     autoDepth(t);
   });
   for (let i = 0; i < CONFIG.INITIAL_FA * (pro ? 2 : 1); i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
-  addStarFAs(pro ? 16 : 8, 72, 83);
+  addStarFAs(pro ? 18 : 8, 72, pro ? 84 : 83);
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
   refreshCoachMarket(true);
   S.schedule = makeSchedule(Object.keys(S.teams));
@@ -829,7 +829,7 @@ function advanceWeek(userResult) {
   weekEnd();
   if (typeof tradeTick === 'function' && S.phase === 'REGULAR') tradeTick();
   if (S.phase === 'REGULAR') {
-    if (S.week >= seasonWeeks()) startPlayoffs(); else { S.week++; if (S.week % 3 === 0) { const vets = addStarFAs(ri(1, 2), 70, 80); const t = pick(Object.values(S.teams).filter(x => x.abbr !== S.user)); addNews(`${cityLabel(t)} released ${vets.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(' and ')} in a cap move. ${vets.length > 1 ? 'They\'re' : 'He\'s'} a free agent.`); S.vetDrop = { week: S.week, ids: vets.map(p => p.id), team: t.abbr }; } }
+    if (S.week >= seasonWeeks()) startPlayoffs(); else { S.week++; if (S.week % (S.pro ? 2 : 3) === 0) { const vets = S.pro ? addStarFAs(ri(1, 2), 72, 82) : addStarFAs(ri(1, 2), 70, 80); const t = pick(Object.values(S.teams).filter(x => x.abbr !== S.user)); addNews(`${cityLabel(t)} released ${vets.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(', ').replace(/, ([^,]*)$/, ' and $1')} in a cap move. ${vets.length > 1 ? 'They\'re' : 'He\'s'} a free agent.`); S.vetDrop = { week: S.week, ids: vets.map(p => p.id), team: t.abbr }; } }
   } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
   S.lastPlayed = Date.now();
 }
@@ -1059,6 +1059,10 @@ function runOffseasonProcessing() {
   S.fired = ut.cash < CONFIG.FIRED_CASH;
   // cap growth
   S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
+  // cap casualties: proven veterans hit the market as soon as the season ends
+  // (32-team league only; the small league's market already stays stocked)
+  const cuts = S.pro ? addStarFAs(ri(4, 6), 74, 85) : [];
+  if (cuts.length) addNews(`Cap casualties: ${cuts.slice(0, 3).map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(', ')}${cuts.length > 3 ? ` and ${cuts.length - 3} more` : ''} were released and are free agents now.`);
   // free agents' asking prices refresh
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
   report.capNew = S.cap;
@@ -1168,7 +1172,7 @@ function endDraft() {
   if (S.pickOwn) for (const k of Object.keys(S.pickOwn)) if (+k.split('-')[0] <= S.season) delete S.pickOwn[k];
   for (const p of Object.values(S.players)) if (p.prospect) { p.prospect = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; }
   S.phase = 'FA'; S.faDay = 1;
-  const stars = addStarFAs(ri(9, 12), 75, 89);
+  const stars = addStarFAs(S.pro ? ri(12, 15) : ri(9, 12), 75, 89);
   addNews(`Free agency is open! 5 days to build your roster. Top names: ${stars.slice(0, 3).map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(', ')}.`);
 }
 // CPU free agency bidding for one day
@@ -1238,6 +1242,9 @@ function startPreseason() {
   const fas = Object.values(S.players).filter(p => !p.teamId && !p.prospect).sort((a, b) => b.ovr - a.ovr);
   for (const p of fas.slice(S.pro ? 2 * CONFIG.FA_POOL_MAX : CONFIG.FA_POOL_MAX)) { NAMESET.delete(p.firstName + ' ' + p.lastName); delete S.players[p.id]; }
   for (const p of Object.values(S.players)) if (!p.teamId) { p.offers = 0; }
+  // training-camp cuts keep a few real starters on the market after free agency
+  const camp = S.pro ? addStarFAs(ri(3, 5), 72, 80) : [];
+  if (camp.length) addNews(`Training-camp cuts: ${camp.slice(0, 3).map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(', ')}${camp.length > 3 ? ` and ${camp.length - 3} more` : ''} are free agents.`);
   addNews(`Preseason ${S.season + 1}. Set your depth chart and staff.`);
   S.season++; S.week = 1;
   S.results = S.results.filter(r => r.season >= S.season - 2);   // keep saves small as the league grows
