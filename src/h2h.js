@@ -212,7 +212,7 @@ const H2H = {
     if (B) {
       const st = { held: 0, air: 1, loose: 2, tee: 3, dead: 4 }[B.state] ?? 0;
       const rot = B.state === 'air' ? Math.atan2((B.ty || 0) - (B.fy || 0), (B.tx || 0) - (B.fx || 0)) * -1 + Math.PI / 2 + (B.kick ? B.spin || 0 : 0) : B.state === 'loose' ? B.spin || 0 : 0;
-      b = [st, R(B.x), R(B.y), R(B.h || 0), R(B.arc || 1), Math.round(rot * 100)];
+      b = [st, R(B.x), R(B.y), R(B.h || 0), R(B.arc || 1), Math.round(rot * 100), B.state === 'held' && B.holder && (G.state === 'LIVE' || G.state === 'RETURN') ? G.ents.indexOf(B.holder) : -1];
     }
     return { e, b };
   },
@@ -338,6 +338,12 @@ const H2H = {
     if (ba) {
       const st = ['held', 'air', 'loose', 'tee', 'dead'][ba[0]];
       G.ball = { state: st, x: (ba[1] + (bb[1] - ba[1]) * k) / 10, y: (ba[2] + (bb[2] - ba[2]) * k) / 10, h: (ba[3] + (bb[3] - ba[3]) * k) / 10, arc: ba[4] / 10, rot: ba[5] / 100, spin: 0 };
+      // who has the ball (so the football marker shows over the carrier); older phones don't send it: use the nearest player
+      if (st === 'held') {
+        let hi = ba[6] != null ? ba[6] : -1;
+        if (hi < 0 && ba[6] == null) { let bd = 2.25; G.ents.forEach((e, n) => { const d = (e.x - G.ball.x) ** 2 + (e.y - G.ball.y) ** 2; if (d < bd) { bd = d; hi = n; } }); }
+        if (hi >= 0 && G.ents[hi]) G.ball.holder = G.ents[hi];
+      }
     } else G.ball = null;
   },
   replayStep(dt) {

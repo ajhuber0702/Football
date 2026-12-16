@@ -1533,7 +1533,7 @@ function render() {
     }
   }
   // ball-carrier marker: a little football + arrow above whoever has the ball (live plays and returns)
-  if ((G.state === 'LIVE' || G.state === 'RETURN') && G.ball && G.ball.state === 'held' && G.ball.holder) {
+  if ((G.state === 'LIVE' || G.state === 'RETURN' || G.state === 'REPLAY') && G.ball && G.ball.state === 'held' && G.ball.holder) {
     const h = G.ball.holder, x = sx(h.x), y = sy(h.y) - (h.hop || 0) * ppy * 0.55, bob = Math.sin(performance.now() / 1000 * Math.PI * 3) * 2;
     const s = Math.max(11, 0.6 * ppy), my = y - Math.max(r, 8) - s * 1.7 + bob;
     if (x > -20 && x < W + 20 && my > -20 && my < H + 20) {
