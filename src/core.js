@@ -150,7 +150,8 @@ const PRO_TEAMS = [
   ({ abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate, div, conf: div.slice(0, 3) }));
 // Suggestion #28: in the 32-team league teams go by their location only. Nicknames stay stored (old saves, classic league).
 // st = the league state to judge by (defaults to the open one; save-slot previews pass the stored state)
-function plainTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
+// Alex (Dec 16): the 32-team league shows nicknames and crests again, so no team is location-only now.
+function plainTeam(t, st = S) { return false; }
 function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
 // Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
 function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }
@@ -1385,7 +1386,19 @@ function validateState(st) {
   if (!st.teams[st.user]) throw new Error('User team not found');
   return true;
 }
-function loadState(st) { validateState(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); if (typeof MYPLAYS !== 'undefined') MYPLAYS.syncFromSave(); }
+// Earlier default nicknames of the 32-team league; saves that still carry one get the current name and slogan
+const OLD_PRO_NAMES = ('Blizzard Riptide Colonials Knights Anchors Prowlers Ironmen Forge Wildcatters Racers Stingrays Thunder Peaks Smoke|High Rollers|Surf ' +
+  'Wranglers Gothams Liberty Sentinels Gale Motors Tundra Voyageurs Firebirds Copperheads Krewe Tarpons Scorpions Stars|Gold Rush|Orcas ' +
+  'Bulls Sharks Corsairs Paladins|Sea Dragons|Cobras Dreadnoughts Smelters Roughnecks Stallions Egrets Lightning Yetis Blaze Royals Meteors ' +
+  'Coyotes Beacons Peregrines Canvasbacks Twisters Gearheads Timbermen Thunderbirds Yellowjackets Gators Pelicans|Gila Monsters|Titans Sourdoughs Breakers')
+  .split(/[ |]/).filter(Boolean).concat(['High Rollers', 'Gold Rush', 'Sea Dragons', 'Gila Monsters']);
+function refreshProNames(st) {
+  for (const t of Object.values(st.teams || {})) {
+    const d = PRO_TEAMS.find(x => x.abbr === t.abbr);
+    if (d && t.name !== d.name && OLD_PRO_NAMES.includes(t.name)) { t.name = d.name; t.slogan = d.slogan; }
+  }
+}
+function loadState(st) { validateState(st); refreshProNames(st); S = st; NAMESET = new Set(Object.values(S.players).map(p => p.firstName + ' ' + p.lastName).concat(Object.values(S.coaches).map(c => c.firstName + ' ' + c.lastName))); upgradeSpecialTeams(); if (typeof MYPLAYS !== 'undefined') MYPLAYS.syncFromSave(); }
 function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }
