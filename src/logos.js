@@ -168,7 +168,14 @@ function genLogo(team) {
     <g ${sc(0.56)}><path d="${g}" fill="${team.secondary}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round" fill-rule="${team.glyph === 'gear' ? 'evenodd' : 'nonzero'}"/></g>`;
 }
 const LOGO_INK = { IVF: '#140f0d', PCT: '#042f2e', MRS: '#1c0a0a', NRF: '#0b1430', CHL: '#1a1207', SLC: '#1e0b3d', BPG: '#082036', GCB: '#120f0e' };
+// Suggestion #28: 32-team league logos are a plain circle, left half primary, right half secondary
+function splitLogo(team) {
+  const ink = darkenHex(team.primary, 0.55);
+  return `<path d="M50 4 A46 46 0 0 0 50 96 Z" fill="${team.primary}"/><path d="M50 4 A46 46 0 0 1 50 96 Z" fill="${team.secondary}"/>
+    <circle cx="50" cy="50" r="46" fill="none" stroke="${ink}" stroke-width="3"/>`;
+}
 function logoInner(team) {
+  if (plainTeam(team)) return splitLogo(team);
   const art = LOGO_ART[team.abbr];
   if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
@@ -178,13 +185,13 @@ let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
 const LOGO_FILE_TEAMS = '__LOGO_FILES__'.split(' ');
-const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
+const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !plainTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
-  if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(team.name)} logo" loading="lazy" decoding="async" draggable="false">`;
+  if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(teamLabel(team))} logo" loading="lazy" decoding="async" draggable="false">`;
   // ids inside each copy must be unique so clip paths don't collide on one page
   const n = ++LOGO_UID, inner = logoInner(team).replace(/id="(\w+)"/g, `id="$1${n}"`).replace(/url\(#(\w+)\)/g, `url(#$1${n})`);
-  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${team.name} logo">${inner}</svg>`;
+  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(teamLabel(team))} logo">${inner}</svg>`;
 }
 const LOGO_IMG = {};
 function logoImage(team) {

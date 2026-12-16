@@ -61,7 +61,7 @@ async function cloudFlush() {
     const parts = Math.ceil(packed.data.length / CLOUD_PART) || 1;
     const col = cloudCol(), t = S.teams[S.user];
     for (let i = 0; i < parts; i++) await withTimeout(col.doc(`slot${slot}_p${i}`).set({ ver, i, data: packed.data.slice(i * CLOUD_PART, (i + 1) * CLOUD_PART) }), 20000);
-    const meta = { ver, parts, enc: packed.enc, savedAt: Date.now(), abbr: S.user, team: t.city + ' ' + t.name, season: S.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: S.phase, bytes: json.length };
+    const meta = { ver, parts, enc: packed.enc, savedAt: Date.now(), abbr: S.user, team: teamLabel(t), season: S.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: S.phase, bytes: json.length };
     await withTimeout(col.doc('slot' + slot).set(meta), 20000);
     const old = CLOUD.metas[slot];
     CLOUD.metas[slot] = meta; CLOUD.lastOk = Date.now(); CLOUD.status = 'saved'; CLOUD.lastErr = '';

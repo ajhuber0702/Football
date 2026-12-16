@@ -68,7 +68,7 @@ function expansionTick() {     // called at the start of each preseason
   if (pool.length < EXPANSION.PER) return;
   const ids = shuffle(pool.slice()).slice(0, Math.min(EXPANSION.PER, EXPANSION.MAX - nTeams()));
   S.expansion = { announced: S.season, joinAfter: S.season, teams: ids.map(d => d.abbr), exposed: null };
-  addNews(`EXPANSION: The CGL will grow to ${nTeams() + ids.length} teams. ${ids.map(d => d.city + ' ' + d.name).join(' and ')} join after this season, with an expansion draft in the offseason.`);
+  addNews(`EXPANSION: The CGL will grow to ${nTeams() + ids.length} teams. ${ids.map(d => teamLabel(d)).join(' and ')} join after this season, with an expansion draft in the offseason.`);
 }
 function expansionIdentity(abbr) { return EXPANSION_POOL.find(d => d.abbr === abbr); }
 
@@ -134,13 +134,13 @@ function runExpansion() {      // called from finishResign, before the college d
   S.lastExpansion = S.season; S.expansion = null;
   S.expansionLog = (S.expansionLog || []).concat([{ season: S.season, teams: created.map(t => t.abbr), picks: taken.map(x => ({ id: x.p.id, from: x.from, to: x.to })) }]);
   const mine = taken.filter(x => x.from === S.user);
-  addNews(`Expansion draft: ${created.map(t => t.city + ' ' + t.name).join(' and ')} built their first rosters, taking ${taken.length} players.${mine.length ? ` ${S.teams[S.user].city} lost ${mine.map(x => x.p.pos + ' ' + playerName(x.p, true)).join(', ')}.` : ''}`);
+  addNews(`Expansion draft: ${created.map(t => teamLabel(t)).join(' and ')} built their first rosters, taking ${taken.length} players.${mine.length ? ` ${S.teams[S.user].city} lost ${mine.map(x => x.p.pos + ' ' + playerName(x.p, true)).join(', ')}.` : ''}`);
   addNews(`The CGL now has ${nTeams()} teams in ${leagueDivs().length} divisions. ${created.map(t => t.abbr).join(' and ')} pick first in the draft.`);
   return taken;
 }
 function expansionAlerts(add) {
   const X = S.expansion; if (!X) return;
-  const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
+  const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? teamLabel(d) : a; }).join(' and ');
   add('exp-ann-' + X.announced, 'info', 'The league is expanding', `${names} join after this season. In the offseason there's an expansion draft: you leave ${EXPANSION.EXPOSE} players unprotected and each new team can take one of them.`, { label: 'Protect players', go: 'UI.protectSheet()' });
   if (S.phase === 'RESIGN' && X.joinAfter === S.season) add('exp-draft-' + S.season, 'warn', 'Expansion draft next', `Pick the ${EXPANSION.EXPOSE} players you'll leave unprotected before you head to the draft. If you don't choose, your lowest-value players are exposed.`, { label: 'Protect players', go: 'UI.protectSheet()' });
 }

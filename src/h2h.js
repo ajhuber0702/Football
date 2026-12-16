@@ -115,13 +115,13 @@ const H2H = {
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
       <div class="card center"><div class="ng-label">Franchise game · ${esc(s.label)}</div>
       <div class="ng-teams"><div>${logoSVG(host, 56)}<b>${host.abbr}</b><span class="muted">Your friend</span></div><div class="vs">VS</div><div>${logoSVG(me, 56)}<b>${me.abbr}</b><span class="muted">You</span></div></div>
-      <p class="small muted">This is a game from your friend's season. You play ${esc(me.city)} ${esc(me.name)} with their real roster. The result counts in your friend's franchise only. Nothing changes in yours.</p></div>
+      <p class="small muted">This is a game from your friend's season. You play ${esc(teamLabel(me))} with their real roster. The result counts in your friend's franchise only. Nothing changes in yours.</p></div>
       <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
   },
   waitScreen() {
     const s = H2H.s, t = teamData(s.teams.H);
     UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.cancelHost()">Cancel</button></div>
-      ${logoSVG(t, 72)}<h3>${esc(t.city)} ${esc(t.name)}</h3>
+      ${logoSVG(t, 72)}<h3>${esc(teamLabel(t))}</h3>
       ${s.fr ? `<p class="small muted">Franchise game · ${esc(s.game.label || 'Week ' + S.week)} · your friend plays ${esc(s.teams.G)}. The result counts in your season.</p>` : ''}
       <p class="muted">Tell your friend to open Gridiron Franchise, tap <b>Play a friend</b>, then <b>Join with a code</b>, and enter:</p>
       <div class="roomcode">${s.code}</div>
@@ -170,7 +170,7 @@ const H2H = {
     const host = TEAMS_DATA.find(x => x.abbr === s.teams.H);
     H2H._pick = abbr || (H2H._pick && H2H._pick !== s.teams.H ? H2H._pick : TEAMS_DATA.find(t => t.abbr !== s.teams.H).abbr);
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
-      <div class="row gap">${logoSVG(host, 44)}<div><div class="small muted">Your opponent</div><b>${esc(host.city)} ${esc(host.name)}</b></div></div>
+      <div class="row gap">${logoSVG(host, 44)}<div><div class="small muted">Your opponent</div><b>${esc(teamLabel(host))}</b></div></div>
       <h3>Your team</h3>${H2H.teamPicker(H2H._pick, s.teams.H, 'H2H.guestPick')}
       <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
   },

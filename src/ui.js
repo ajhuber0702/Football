@@ -124,7 +124,7 @@ const UI = {
     const toggle = `<div class="seg league-seg"><button class="chip ${kind === 'pro' ? 'on' : ''}" onclick="UI._leagueKind='pro';UI.newFranchise()">32 teams</button><button class="chip ${kind === 'classic' ? 'on' : ''}" onclick="UI._leagueKind='classic';UI.newFranchise()">Classic 8</button></div>`;
     if (kind === 'pro') {
       const divs = []; for (const t of PRO_TEAMS) if (!divs.includes(t.div)) divs.push(t.div);
-      const list = divs.map(d => `<div class="card"><h3>${d}</h3>${PRO_TEAMS.filter(t => t.div === d).map(t => `<button class="lrow pro-pick" style="--tp:${t.primary}" onclick="UI.pickTeam('${t.abbr}')">${logoSVG(t, 40)}<span class="grow"><b>${esc(t.city)} ${esc(t.name)}</b><span class="muted small">${esc(t.stadium)} · ${t.fans} fans</span></span><span class="pro-ovr"><b>${tmpRatings[t.abbr].ovr}</b><span class="muted small">OVR</span></span></button>`).join('')}</div>`).join('');
+      const list = divs.map(d => `<div class="card"><h3>${d}</h3>${PRO_TEAMS.filter(t => t.div === d).map(t => `<button class="lrow pro-pick" style="--tp:${t.primary}" onclick="UI.pickTeam('${t.abbr}')">${logoSVG(t, 40)}<span class="grow"><b>${esc(teamLabel(t))}</b><span class="muted small">${esc(t.stadium)} · ${t.fans} fans</span></span><span class="pro-ovr"><b>${tmpRatings[t.abbr].ovr}</b><span class="muted small">OVR</span></span></button>`).join('')}</div>`).join('');
       UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
         ${toggle}<p class="muted">32 teams, two conferences, eight divisions. Tap a team. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>${list}</div>`);
       return;
@@ -139,7 +139,7 @@ const UI = {
         <div class="kv"><span>Fans</span><b>${t.fans}</b></div>
         <div class="kv"><span>Team overall</span><b>${r.ovr}</b></div>
         <div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>
-        <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(t.name)}</button></div></div>`;
+        <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(teamNick(t))}</button></div></div>`;
     }).join('');
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
       ${toggle}<p class="muted">8 teams that grow through expansion. Swipe to browse. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>
@@ -159,12 +159,12 @@ const UI = {
     const info = isProAbbr(abbr) && r ? `<div class="kv"><span>Division</span><b>${t.div}</b></div><div class="kv"><span>Stadium</span><b>${esc(t.stadium)}</b></div><div class="kv"><span>Team overall</span><b>${r.ovr}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>` : '';
     UI.sheet(`<div class="center">${logoSVG(t, 80)}</div>${info}<h3 class="center">Name your franchise</h3>
       <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
-      <label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>
+      ${plainTeam(t) ? '' : `<label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>`}
       <p class="muted small">Colors and logo stay the same.</p>
       <button class="btn primary big" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
   },
   createFranchise(abbr) {
-    const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName').value || '').trim().slice(0, 16);
+    const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName') ? $('#rnName').value || '' : '').trim().slice(0, 16);
     const kind = isProAbbr(abbr) ? 'pro' : 'classic', pv = UI._previews && UI._previews[kind];
     newLeague(abbr, pv ? pv.seed : (Date.now() >>> 0), { city, name });
     UI._previews = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
@@ -182,7 +182,7 @@ const UI = {
     const body = UI['tab_' + UI.tab]();
     UI.html('#app', `<div class="hub">
       <header class="topbar"><div class="tb-row">
-        <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.city)} ${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
+        <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(teamLabel(t))}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
         <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.toast('Coaching credits: open a player card and tap + to upgrade him')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
@@ -259,7 +259,7 @@ const UI = {
     } else if (S.phase === 'AWARDS') {
       const a = S.lastAwards, P = S.playoffs;
       const ch = P && S.teams[P.champion];
-      main = `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+      main = `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(teamLabel(ch)) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
         ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
         <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details>
         <button class="btn primary big" onclick="UI.toOffseason()">Begin the offseason</button></div>`;
@@ -400,9 +400,9 @@ const UI = {
   },
   fired() {
     const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
-    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of the ${esc(S.teams[S.user].city)} ${esc(S.teams[S.user].name)} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
-      <p class="muted">The ${esc(worst.city + ' ' + worst.name)} are offering you a job.</p>
-      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(worst.name)} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
+    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of ${esc(teamLabel(S.teams[S.user]))} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
+      <p class="muted">${esc(teamLabel(worst))} ${plainTeam(worst) ? 'is' : 'are'} offering you a job.</p>
+      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(teamNick(worst))} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
   },
   takeJob(abbr) { S.user = abbr; S.fired = false; for (const p of Object.values(S.players)) { p.scout = 0; } const t = S.teams[abbr]; t.userDepth = false; t.cash = Math.max(t.cash, 5); for (const p of teamPlayers(t)) p.expiring = p.contract.yearsLeft <= 0; UI.autosave(); UI.enterHub(); },
   finishResign() {
@@ -503,7 +503,7 @@ const UI = {
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
-    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(t.city + ' ' + t.name) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
+    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(teamLabel(t)) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
       <div class="center">${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}<div class="small">POT ${v.exact ? p.potential : v.potGrade}</div></div></div>
       ${!v.exact ? `<div class="scoutlvl">Scouting level ${p.scout}/3 ${'●'.repeat(p.scout)}${'○'.repeat(3 - p.scout)}</div>` : ''}
       <div class="chips">${v.traits.map(tr => `<span class="chip trait" title="${esc(TRAITS[tr].d)}">${tr}</span>`).join('')}${!v.exact && v.traits.length < p.traits.length ? '<span class="chip muted">? hidden traits</span>' : ''}</div>
@@ -661,7 +661,7 @@ const UI = {
       const cats = [['passYds', 'Passing yards'], ['passTD', 'Passing TDs'], ['rushYds', 'Rushing yards'], ['recYds', 'Receiving yards'], ['recTD', 'Receiving TDs'], ['tkl', 'Tackles'], ['sacks', 'Sacks'], ['defInt', 'Interceptions']];
       body = cats.map(([k, l]) => `<div class="card"><h4>${l}</h4>${all.slice().sort((a, b) => b.stats.season[k] - a.stats.season[k]).slice(0, 5).map((p, i) => `<div class="lrow" onclick="UI.playerCard('${p.id}')"><span class="muted" style="width:18px">${i + 1}</span><span class="grow">${esc(playerName(p, true))} <span class="muted small">${p.pos} · ${p.teamId}</span></span><b class="num">${p.stats.season[k]}</b></div>`).join('')}</div>`).join('');
     } else if (sub === 'teams') {
-      body = `<div class="teamgrid">${Object.values(S.teams).map(t => `<div class="card tg" onclick="UI.teamPage('${t.abbr}')" style="border-top:4px solid ${t.primary}">${logoSVG(t, 54)}<b>${esc(t.city)}</b>${wordmark(t, 16)}<span class="muted small">${t.rec.w}-${t.rec.l} · OVR ${teamRatings(t).overall}</span></div>`).join('')}</div>`;
+      body = `<div class="teamgrid">${Object.values(S.teams).map(t => `<div class="card tg" onclick="UI.teamPage('${t.abbr}')" style="border-top:4px solid ${t.primary}">${logoSVG(t, 54)}${plainTeam(t) ? '' : `<b>${esc(t.city)}</b>`}${wordmark(t, 16)}<span class="muted small">${t.rec.w}-${t.rec.l} · OVR ${teamRatings(t).overall}</span></div>`).join('')}</div>`;
     } else if (sub === 'history') {
       body = `<div class="card"><h3>Champions</h3>${S.history.champions.slice().reverse().map(c => `<div class="lrow"><span class="muted" style="width:60px">S${c.season}</span><span class="grow">${logoSVG(S.teams[c.champ], 22)} ${esc(S.teams[c.champ].city)} def. ${c.runner}</span><b>${c.score}</b></div>`).join('') || '<p class="muted">No champions yet.</p>'}</div>` +
         S.history.awards.slice().reverse().map(a => `<div class="card"><h4>Season ${a.season} awards</h4>${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${k}</span><b>${esc(a[k])}</b></div>`).join('')}</div>`).join('') +
@@ -671,7 +671,7 @@ const UI = {
   },
   teamPage(abbr) {
     const t = S.teams[abbr], r = teamRatings(t), oc = S.coaches[t.oc], dc = S.coaches[t.dc];
-    UI.sheet(`<div class="team-hero" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">${logoSVG(t, 80)}<div><div class="small">${esc(t.city)}</div>${wordmark(t, 26)}<div class="small">“${esc(t.slogan)}” · ${esc(t.stadium)}</div></div></div>
+    UI.sheet(`<div class="team-hero" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">${logoSVG(t, 80)}<div><div class="small">${esc(plainTeam(t) ? (t.div || '') : t.city)}</div>${wordmark(t, 26)}<div class="small">“${esc(t.slogan)}” · ${esc(t.stadium)}</div></div></div>
       <div class="grid2"><div class="kv"><span>Record</span><b>${t.rec.w}-${t.rec.l}-${t.rec.t}</b></div><div class="kv"><span>Overall</span><b>${r.overall}</b></div><div class="kv"><span>Offense</span><b>${Math.round(r.offense)}</b></div><div class="kv"><span>Defense</span><b>${Math.round(r.defense)}</b></div><div class="kv"><span>Fans</span><b>${t.fans}</b></div><div class="kv"><span>Prestige</span><b>${t.prestige}</b></div><div class="kv"><span>Cups</span><b>${t.cups.length ? t.cups.map(s => 'S' + s).join(', ') : '—'}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(capSpace(t))}</b></div></div>
       <div class="kv stack"><span>Offensive coordinator</span><b>${oc ? esc(oc.firstName + ' ' + oc.lastName) + ' · ' + oc.scheme + ' · ' + oc.rating : 'Vacant'}</b></div>
       <div class="kv stack"><span>Defensive coordinator</span><b>${dc ? esc(dc.firstName + ' ' + dc.lastName) + ' · ' + dc.scheme + ' · ' + dc.rating : 'Vacant'}</b></div>

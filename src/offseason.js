@@ -118,7 +118,7 @@ const OFF = {
       rows.push(warns.length ? OFF.row('todo', 'Check the depth chart', warns.slice(0, 3).map(esc).join('<br>'), `<button class="btn sm" onclick="UI.go('roster','depth')">Depth chart</button>`) : OFF.row('done', 'Depth chart looks good', '', `<button class="btn sm ghost" onclick="UI.go('roster','depth')">View</button>`));
       rows.push(OFF.coachRows(t));
       rows.push(capHit(t) < floor ? OFF.row('warn', 'Below the cap floor', `Spend ${fmtM(floor - capHit(t))} more or the league charges you the difference at kickoff.`, `<button class="btn sm" onclick="UI.toFloor()">Fix</button>`) : OFF.row('done', 'Above the cap floor', `${fmtM(capSpace(t))} cap space left.`));
-      if (g) { const opp = S.teams[g.home === S.user ? g.away : g.home]; rows.push(OFF.row('info', `Week 1: ${g.home === S.user ? 'vs' : '@'} ${esc(opp.city)} ${esc(opp.name)}`, `${WEATHER.ICON[WEATHER.forGame(g).type]} ${WEATHER.text(WEATHER.forGame(g))}`, `<button class="btn sm ghost" onclick="UI.go('league','schedule')">Schedule</button>`)); }
+      if (g) { const opp = S.teams[g.home === S.user ? g.away : g.home]; rows.push(OFF.row('info', `Week 1: ${g.home === S.user ? 'vs' : '@'} ${esc(teamLabel(opp))}`, `${WEATHER.ICON[WEATHER.forGame(g).type]} ${WEATHER.text(WEATHER.forGame(g))}`, `<button class="btn sm ghost" onclick="UI.go('league','schedule')">Schedule</button>`)); }
       go = `<button class="btn primary big" ${iss.length ? 'disabled' : ''} onclick="UI.startSeason()">Start the season →</button>`;
     }
     const awards = ph === 'AWARDS' ? OFF.awardsBlock() : '';
@@ -131,7 +131,7 @@ const OFF = {
   awardsBlock() {
     const a = S.lastAwards, P = S.playoffs, ch = P && S.teams[P.champion];
     if (!a) return '';
-    return `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+    return `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(teamLabel(ch)) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
       ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
       <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details></div>`;
   },

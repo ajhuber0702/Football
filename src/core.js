@@ -148,8 +148,16 @@ const PRO_TEAMS = [
   ['NFC West',  'SEA', 'Seattle',       'Orcas',        '#002244', '#69BE28', '#A5ACAF', 'circle',  'trident',   'round',     'Sound Stadium',        'Make Some Noise',    'Rowdy',        'coastal'],
 ].map(([div, abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate]) =>
   ({ abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate, div, conf: div.slice(0, 3) }));
+// Suggestion #28: in the 32-team league teams go by their location only. Nicknames stay stored (old saves, classic league).
+// st = the league state to judge by (defaults to the open one; save-slot previews pass the stored state)
+function plainTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
+function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
+// Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
+function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }
+// What a wordmark / end zone shows: the nickname, or the location in the 32-team league
+function teamNick(t) { return plainTeam(t) ? teamLabel(t) : t.name; }
 // City, plus the nickname when two teams share a city (New York, Los Angeles)
-function cityLabel(t) { return t && S && Object.values(S.teams).some(o => o !== t && o.city === t.city) ? t.city + ' ' + t.name : t ? t.city : ''; }
+function cityLabel(t) { if (!t) return ''; if (plainTeam(t)) return teamLabel(t); return S && Object.values(S.teams).some(o => o !== t && o.city === t.city) ? t.city + ' ' + t.name : t.city; }
 const isProAbbr = abbr => PRO_TEAMS.some(d => d.abbr === abbr);
 // Identity of any team (classic, 32-team league or expansion) by its abbreviation
 function teamData(abbr) {
@@ -925,7 +933,7 @@ function advancePlayoffs() {
   S.teams[champ].cups.push(S.season);
   P.champion = champ; P.runnerUp = runner;
   S.history.champions.push({ season: S.season, champ, runner, score: `${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}` });
-  addNews(`🏆 ${S.teams[champ].city} ${S.teams[champ].name} win the Continental Cup!`);
+  addNews(`🏆 ${teamLabel(S.teams[champ])} win the Continental Cup!`);
   startOffseason();
 }
 
@@ -1382,7 +1390,7 @@ function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }
 function slotInfo(slot) {
-  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return null; const st = JSON.parse(raw).state; const t = st.teams[st.user]; return { abbr: st.user, team: t.city + ' ' + t.name, season: st.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: st.phase, last: st.lastPlayed }; } catch (e) { return null; }
+  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return null; const st = JSON.parse(raw).state; const t = st.teams[st.user]; return { abbr: st.user, team: teamLabel(t, st), season: st.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: st.phase, last: st.lastPlayed }; } catch (e) { return null; }
 }
 function exportSave() { return JSON.stringify({ version: CONFIG.VERSION, state: S }); }
 function importSave(text) { const st = migrate(JSON.parse(text)); validateState(st); loadState(st); return true; }

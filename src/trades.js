@@ -316,7 +316,7 @@ function tradeAlerts(add) {
   const w = tradeWindow();
   for (const o of w.open ? S.tradeOffers || [] : []) {
     const t = S.teams[o.from];
-    add('toffer-' + o.id, 'info', `Trade offer from ${t.city} ${t.name}`, `They want ${o.send.map(assetLabel).join(', ')} and would send ${o.recv.map(assetLabel).join(', ')}.`, { label: 'Review offer', go: `UI.go('market','trades')` });
+    add('toffer-' + o.id, 'info', `Trade offer from ${teamLabel(t)}`, `They want ${o.send.map(assetLabel).join(', ')} and would send ${o.recv.map(assetLabel).join(', ')}.`, { label: 'Review offer', go: `UI.go('market','trades')` });
   }
   if (S.phase === 'REGULAR' && S.week === TRADE.DEADLINE_WEEK) add('deadline-' + S.season, 'warn', 'Trade deadline this week', `Deals have to be done before Week ${TRADE.DEADLINE_WEEK + 1} kicks off. After that, rosters are set until the offseason.`, { label: 'Trade center', go: `UI.go('market','trades')` });
 }

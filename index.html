@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 17:22">
-<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "2a30b912";</script>
+<meta name="cgl-build" content="2026-12-16 17:39">
+<script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "21a0d1df";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -486,8 +486,16 @@ const PRO_TEAMS = [
   ['NFC West',  'SEA', 'Seattle',       'Orcas',        '#002244', '#69BE28', '#A5ACAF', 'circle',  'trident',   'round',     'Sound Stadium',        'Make Some Noise',    'Rowdy',        'coastal'],
 ].map(([div, abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate]) =>
   ({ abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate, div, conf: div.slice(0, 3) }));
+// Suggestion #28: in the 32-team league teams go by their location only. Nicknames stay stored (old saves, classic league).
+// st = the league state to judge by (defaults to the open one; save-slot previews pass the stored state)
+function plainTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
+function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
+// Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
+function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }
+// What a wordmark / end zone shows: the nickname, or the location in the 32-team league
+function teamNick(t) { return plainTeam(t) ? teamLabel(t) : t.name; }
 // City, plus the nickname when two teams share a city (New York, Los Angeles)
-function cityLabel(t) { return t && S && Object.values(S.teams).some(o => o !== t && o.city === t.city) ? t.city + ' ' + t.name : t ? t.city : ''; }
+function cityLabel(t) { if (!t) return ''; if (plainTeam(t)) return teamLabel(t); return S && Object.values(S.teams).some(o => o !== t && o.city === t.city) ? t.city + ' ' + t.name : t.city; }
 const isProAbbr = abbr => PRO_TEAMS.some(d => d.abbr === abbr);
 // Identity of any team (classic, 32-team league or expansion) by its abbreviation
 function teamData(abbr) {
@@ -1263,7 +1271,7 @@ function advancePlayoffs() {
   S.teams[champ].cups.push(S.season);
   P.champion = champ; P.runnerUp = runner;
   S.history.champions.push({ season: S.season, champ, runner, score: `${Math.max(g.hs, g.as)}-${Math.min(g.hs, g.as)}` });
-  addNews(`🏆 ${S.teams[champ].city} ${S.teams[champ].name} win the Continental Cup!`);
+  addNews(`🏆 ${teamLabel(S.teams[champ])} win the Continental Cup!`);
   startOffseason();
 }
 
@@ -1720,7 +1728,7 @@ function loadGame(slot) {
   try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return false; loadState(migrate(JSON.parse(raw))); return true; } catch (e) { return false; }
 }
 function slotInfo(slot) {
-  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return null; const st = JSON.parse(raw).state; const t = st.teams[st.user]; return { abbr: st.user, team: t.city + ' ' + t.name, season: st.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: st.phase, last: st.lastPlayed }; } catch (e) { return null; }
+  try { const raw = localStorage.getItem(CONFIG.SAVE_PREFIX + slot); if (!raw) return null; const st = JSON.parse(raw).state; const t = st.teams[st.user]; return { abbr: st.user, team: teamLabel(t, st), season: st.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: st.phase, last: st.lastPlayed }; } catch (e) { return null; }
 }
 function exportSave() { return JSON.stringify({ version: CONFIG.VERSION, state: S }); }
 function importSave(text) { const st = migrate(JSON.parse(text)); validateState(st); loadState(st); return true; }
@@ -1933,7 +1941,7 @@ function expansionTick() {     // called at the start of each preseason
   if (pool.length < EXPANSION.PER) return;
   const ids = shuffle(pool.slice()).slice(0, Math.min(EXPANSION.PER, EXPANSION.MAX - nTeams()));
   S.expansion = { announced: S.season, joinAfter: S.season, teams: ids.map(d => d.abbr), exposed: null };
-  addNews(`EXPANSION: The CGL will grow to ${nTeams() + ids.length} teams. ${ids.map(d => d.city + ' ' + d.name).join(' and ')} join after this season, with an expansion draft in the offseason.`);
+  addNews(`EXPANSION: The CGL will grow to ${nTeams() + ids.length} teams. ${ids.map(d => teamLabel(d)).join(' and ')} join after this season, with an expansion draft in the offseason.`);
 }
 function expansionIdentity(abbr) { return EXPANSION_POOL.find(d => d.abbr === abbr); }
 
@@ -1999,13 +2007,13 @@ function runExpansion() {      // called from finishResign, before the college d
   S.lastExpansion = S.season; S.expansion = null;
   S.expansionLog = (S.expansionLog || []).concat([{ season: S.season, teams: created.map(t => t.abbr), picks: taken.map(x => ({ id: x.p.id, from: x.from, to: x.to })) }]);
   const mine = taken.filter(x => x.from === S.user);
-  addNews(`Expansion draft: ${created.map(t => t.city + ' ' + t.name).join(' and ')} built their first rosters, taking ${taken.length} players.${mine.length ? ` ${S.teams[S.user].city} lost ${mine.map(x => x.p.pos + ' ' + playerName(x.p, true)).join(', ')}.` : ''}`);
+  addNews(`Expansion draft: ${created.map(t => teamLabel(t)).join(' and ')} built their first rosters, taking ${taken.length} players.${mine.length ? ` ${S.teams[S.user].city} lost ${mine.map(x => x.p.pos + ' ' + playerName(x.p, true)).join(', ')}.` : ''}`);
   addNews(`The CGL now has ${nTeams()} teams in ${leagueDivs().length} divisions. ${created.map(t => t.abbr).join(' and ')} pick first in the draft.`);
   return taken;
 }
 function expansionAlerts(add) {
   const X = S.expansion; if (!X) return;
-  const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
+  const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? teamLabel(d) : a; }).join(' and ');
   add('exp-ann-' + X.announced, 'info', 'The league is expanding', `${names} join after this season. In the offseason there's an expansion draft: you leave ${EXPANSION.EXPOSE} players unprotected and each new team can take one of them.`, { label: 'Protect players', go: 'UI.protectSheet()' });
   if (S.phase === 'RESIGN' && X.joinAfter === S.season) add('exp-draft-' + S.season, 'warn', 'Expansion draft next', `Pick the ${EXPANSION.EXPOSE} players you'll leave unprotected before you head to the draft. If you don't choose, your lowest-value players are exposed.`, { label: 'Protect players', go: 'UI.protectSheet()' });
 }
@@ -2328,7 +2336,7 @@ function tradeAlerts(add) {
   const w = tradeWindow();
   for (const o of w.open ? S.tradeOffers || [] : []) {
     const t = S.teams[o.from];
-    add('toffer-' + o.id, 'info', `Trade offer from ${t.city} ${t.name}`, `They want ${o.send.map(assetLabel).join(', ')} and would send ${o.recv.map(assetLabel).join(', ')}.`, { label: 'Review offer', go: `UI.go('market','trades')` });
+    add('toffer-' + o.id, 'info', `Trade offer from ${teamLabel(t)}`, `They want ${o.send.map(assetLabel).join(', ')} and would send ${o.recv.map(assetLabel).join(', ')}.`, { label: 'Review offer', go: `UI.go('market','trades')` });
   }
   if (S.phase === 'REGULAR' && S.week === TRADE.DEADLINE_WEEK) add('deadline-' + S.season, 'warn', 'Trade deadline this week', `Deals have to be done before Week ${TRADE.DEADLINE_WEEK + 1} kicks off. After that, rosters are set until the offseason.`, { label: 'Trade center', go: `UI.go('market','trades')` });
 }
@@ -2378,7 +2386,7 @@ const WORD_CSS = {
   round: "font-family:'Arial Rounded MT Bold','Nunito',system-ui,sans-serif;font-weight:800",
   heavyCond: 'font-weight:900;font-stretch:condensed;letter-spacing:-.03em',
 };
-function wordmark(team, sizePx) { return `<span class="wordmark" style="${WORD_CSS[team.word]};font-size:${sizePx}px">${esc(team.name.toUpperCase())}</span>`; }
+function wordmark(team, sizePx) { return `<span class="wordmark" style="${WORD_CSS[team.word]};font-size:${sizePx}px">${esc(teamNick(team).toUpperCase())}</span>`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function lum(h) { const c = hexRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
@@ -3945,7 +3953,7 @@ function drawField(ctx, W, H, ppy) {
   const ez = (yA, yB, col, team) => {
     ctx.fillStyle = col; ctx.fillRect(sx(0), sy(yB), LIVE.FIELD_W * ppy, (yB - yA) * ppy);
     ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = team.secondary; ctx.font = `900 italic ${5 * ppy}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(team.name.toUpperCase(), sx(LIVE.FIELD_W / 2), sy((yA + yB) / 2)); ctx.restore();
+    ctx.fillText(teamNick(team).toUpperCase(), sx(LIVE.FIELD_W / 2), sy((yA + yB) / 2)); ctx.restore();
   };
   ez(110, 120, '#0F172A', G.home); ez(0, 10, '#1E293B', G.away);
   // sidelines
@@ -4876,7 +4884,14 @@ function genLogo(team) {
     <g ${sc(0.56)}><path d="${g}" fill="${team.secondary}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round" fill-rule="${team.glyph === 'gear' ? 'evenodd' : 'nonzero'}"/></g>`;
 }
 const LOGO_INK = { IVF: '#140f0d', PCT: '#042f2e', MRS: '#1c0a0a', NRF: '#0b1430', CHL: '#1a1207', SLC: '#1e0b3d', BPG: '#082036', GCB: '#120f0e' };
+// Suggestion #28: 32-team league logos are a plain circle, left half primary, right half secondary
+function splitLogo(team) {
+  const ink = darkenHex(team.primary, 0.55);
+  return `<path d="M50 4 A46 46 0 0 0 50 96 Z" fill="${team.primary}"/><path d="M50 4 A46 46 0 0 1 50 96 Z" fill="${team.secondary}"/>
+    <circle cx="50" cy="50" r="46" fill="none" stroke="${ink}" stroke-width="3"/>`;
+}
 function logoInner(team) {
+  if (plainTeam(team)) return splitLogo(team);
   const art = LOGO_ART[team.abbr];
   if (!art && GEN_GLYPHS[team.glyph]) return genLogo(team);
   if (!art) return `<path d="${SHAPES[team.shape]}" fill="${team.primary}" stroke="${team.secondary}" stroke-width="6"/><path d="${GLYPHS[team.glyph]}" fill="${team.secondary}" transform="translate(50 50) scale(.62) translate(-50 -52)"/>`;
@@ -4885,14 +4900,14 @@ function logoInner(team) {
 let LOGO_UID = 0;
 // The installed app ships painted logo images; the Claude-link version keeps the drawn badges
 // filled in by build.py from the files in logos/ (falls back to the drawn badges for any team without one)
-const LOGO_FILE_TEAMS = 'ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ');
-const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
+const LOGO_FILE_TEAMS = 'ASM BPG BRI CHL CPP CVV DMK EFP GCB GHW HPK IRR IVF KPM LCL MBB MRS NRF OHP PCS PCT PRM RMO RWR SBG SHL SLC SMH SVS TML TRS WWC'.split(' ');
+const logoFile = team => typeof window !== 'undefined' && window.LOGO_IMG_BASE && !plainTeam(team) && LOGO_FILE_TEAMS.includes(team.abbr) ? window.LOGO_IMG_BASE + team.abbr + '.webp' + (window.LOGO_VER ? '?v=' + window.LOGO_VER : '') : null;
 function logoSVG(team, size = 40) {
   const f = logoFile(team);
-  if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(team.name)} logo" loading="lazy" decoding="async" draggable="false">`;
+  if (f) return `<img class="logo" src="${f}" width="${size}" height="${size}" alt="${esc(teamLabel(team))} logo" loading="lazy" decoding="async" draggable="false">`;
   // ids inside each copy must be unique so clip paths don't collide on one page
   const n = ++LOGO_UID, inner = logoInner(team).replace(/id="(\w+)"/g, `id="$1${n}"`).replace(/url\(#(\w+)\)/g, `url(#$1${n})`);
-  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${team.name} logo">${inner}</svg>`;
+  return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${esc(teamLabel(team))} logo">${inner}</svg>`;
 }
 const LOGO_IMG = {};
 function logoImage(team) {
@@ -5273,7 +5288,7 @@ async function cloudFlush() {
     const parts = Math.ceil(packed.data.length / CLOUD_PART) || 1;
     const col = cloudCol(), t = S.teams[S.user];
     for (let i = 0; i < parts; i++) await withTimeout(col.doc(`slot${slot}_p${i}`).set({ ver, i, data: packed.data.slice(i * CLOUD_PART, (i + 1) * CLOUD_PART) }), 20000);
-    const meta = { ver, parts, enc: packed.enc, savedAt: Date.now(), abbr: S.user, team: t.city + ' ' + t.name, season: S.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: S.phase, bytes: json.length };
+    const meta = { ver, parts, enc: packed.enc, savedAt: Date.now(), abbr: S.user, team: teamLabel(t), season: S.season, rec: `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`, phase: S.phase, bytes: json.length };
     await withTimeout(col.doc('slot' + slot).set(meta), 20000);
     const old = CLOUD.metas[slot];
     CLOUD.metas[slot] = meta; CLOUD.lastOk = Date.now(); CLOUD.status = 'saved'; CLOUD.lastErr = '';
@@ -5440,7 +5455,7 @@ const UI = {
     const toggle = `<div class="seg league-seg"><button class="chip ${kind === 'pro' ? 'on' : ''}" onclick="UI._leagueKind='pro';UI.newFranchise()">32 teams</button><button class="chip ${kind === 'classic' ? 'on' : ''}" onclick="UI._leagueKind='classic';UI.newFranchise()">Classic 8</button></div>`;
     if (kind === 'pro') {
       const divs = []; for (const t of PRO_TEAMS) if (!divs.includes(t.div)) divs.push(t.div);
-      const list = divs.map(d => `<div class="card"><h3>${d}</h3>${PRO_TEAMS.filter(t => t.div === d).map(t => `<button class="lrow pro-pick" style="--tp:${t.primary}" onclick="UI.pickTeam('${t.abbr}')">${logoSVG(t, 40)}<span class="grow"><b>${esc(t.city)} ${esc(t.name)}</b><span class="muted small">${esc(t.stadium)} · ${t.fans} fans</span></span><span class="pro-ovr"><b>${tmpRatings[t.abbr].ovr}</b><span class="muted small">OVR</span></span></button>`).join('')}</div>`).join('');
+      const list = divs.map(d => `<div class="card"><h3>${d}</h3>${PRO_TEAMS.filter(t => t.div === d).map(t => `<button class="lrow pro-pick" style="--tp:${t.primary}" onclick="UI.pickTeam('${t.abbr}')">${logoSVG(t, 40)}<span class="grow"><b>${esc(teamLabel(t))}</b><span class="muted small">${esc(t.stadium)} · ${t.fans} fans</span></span><span class="pro-ovr"><b>${tmpRatings[t.abbr].ovr}</b><span class="muted small">OVR</span></span></button>`).join('')}</div>`).join('');
       UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
         ${toggle}<p class="muted">32 teams, two conferences, eight divisions. Tap a team. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>${list}</div>`);
       return;
@@ -5455,7 +5470,7 @@ const UI = {
         <div class="kv"><span>Fans</span><b>${t.fans}</b></div>
         <div class="kv"><span>Team overall</span><b>${r.ovr}</b></div>
         <div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>
-        <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(t.name)}</button></div></div>`;
+        <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(teamNick(t))}</button></div></div>`;
     }).join('');
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
       ${toggle}<p class="muted">8 teams that grow through expansion. Swipe to browse. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>
@@ -5475,12 +5490,12 @@ const UI = {
     const info = isProAbbr(abbr) && r ? `<div class="kv"><span>Division</span><b>${t.div}</b></div><div class="kv"><span>Stadium</span><b>${esc(t.stadium)}</b></div><div class="kv"><span>Team overall</span><b>${r.ovr}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>` : '';
     UI.sheet(`<div class="center">${logoSVG(t, 80)}</div>${info}<h3 class="center">Name your franchise</h3>
       <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
-      <label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>
+      ${plainTeam(t) ? '' : `<label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>`}
       <p class="muted small">Colors and logo stay the same.</p>
       <button class="btn primary big" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
   },
   createFranchise(abbr) {
-    const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName').value || '').trim().slice(0, 16);
+    const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName') ? $('#rnName').value || '' : '').trim().slice(0, 16);
     const kind = isProAbbr(abbr) ? 'pro' : 'classic', pv = UI._previews && UI._previews[kind];
     newLeague(abbr, pv ? pv.seed : (Date.now() >>> 0), { city, name });
     UI._previews = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
@@ -5498,7 +5513,7 @@ const UI = {
     const body = UI['tab_' + UI.tab]();
     UI.html('#app', `<div class="hub">
       <header class="topbar"><div class="tb-row">
-        <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(t.city)} ${esc(t.name)}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
+        <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(teamLabel(t))}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
         <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.toast('Coaching credits: open a player card and tap + to upgrade him')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
@@ -5575,7 +5590,7 @@ const UI = {
     } else if (S.phase === 'AWARDS') {
       const a = S.lastAwards, P = S.playoffs;
       const ch = P && S.teams[P.champion];
-      main = `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+      main = `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(teamLabel(ch)) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
         ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
         <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details>
         <button class="btn primary big" onclick="UI.toOffseason()">Begin the offseason</button></div>`;
@@ -5716,9 +5731,9 @@ const UI = {
   },
   fired() {
     const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
-    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of the ${esc(S.teams[S.user].city)} ${esc(S.teams[S.user].name)} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
-      <p class="muted">The ${esc(worst.city + ' ' + worst.name)} are offering you a job.</p>
-      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(worst.name)} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
+    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of ${esc(teamLabel(S.teams[S.user]))} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
+      <p class="muted">${esc(teamLabel(worst))} ${plainTeam(worst) ? 'is' : 'are'} offering you a job.</p>
+      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(teamNick(worst))} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
   },
   takeJob(abbr) { S.user = abbr; S.fired = false; for (const p of Object.values(S.players)) { p.scout = 0; } const t = S.teams[abbr]; t.userDepth = false; t.cash = Math.max(t.cash, 5); for (const p of teamPlayers(t)) p.expiring = p.contract.yearsLeft <= 0; UI.autosave(); UI.enterHub(); },
   finishResign() {
@@ -5819,7 +5834,7 @@ const UI = {
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
-    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(t.city + ' ' + t.name) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
+    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(teamLabel(t)) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
       <div class="center">${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}<div class="small">POT ${v.exact ? p.potential : v.potGrade}</div></div></div>
       ${!v.exact ? `<div class="scoutlvl">Scouting level ${p.scout}/3 ${'●'.repeat(p.scout)}${'○'.repeat(3 - p.scout)}</div>` : ''}
       <div class="chips">${v.traits.map(tr => `<span class="chip trait" title="${esc(TRAITS[tr].d)}">${tr}</span>`).join('')}${!v.exact && v.traits.length < p.traits.length ? '<span class="chip muted">? hidden traits</span>' : ''}</div>
@@ -5977,7 +5992,7 @@ const UI = {
       const cats = [['passYds', 'Passing yards'], ['passTD', 'Passing TDs'], ['rushYds', 'Rushing yards'], ['recYds', 'Receiving yards'], ['recTD', 'Receiving TDs'], ['tkl', 'Tackles'], ['sacks', 'Sacks'], ['defInt', 'Interceptions']];
       body = cats.map(([k, l]) => `<div class="card"><h4>${l}</h4>${all.slice().sort((a, b) => b.stats.season[k] - a.stats.season[k]).slice(0, 5).map((p, i) => `<div class="lrow" onclick="UI.playerCard('${p.id}')"><span class="muted" style="width:18px">${i + 1}</span><span class="grow">${esc(playerName(p, true))} <span class="muted small">${p.pos} · ${p.teamId}</span></span><b class="num">${p.stats.season[k]}</b></div>`).join('')}</div>`).join('');
     } else if (sub === 'teams') {
-      body = `<div class="teamgrid">${Object.values(S.teams).map(t => `<div class="card tg" onclick="UI.teamPage('${t.abbr}')" style="border-top:4px solid ${t.primary}">${logoSVG(t, 54)}<b>${esc(t.city)}</b>${wordmark(t, 16)}<span class="muted small">${t.rec.w}-${t.rec.l} · OVR ${teamRatings(t).overall}</span></div>`).join('')}</div>`;
+      body = `<div class="teamgrid">${Object.values(S.teams).map(t => `<div class="card tg" onclick="UI.teamPage('${t.abbr}')" style="border-top:4px solid ${t.primary}">${logoSVG(t, 54)}${plainTeam(t) ? '' : `<b>${esc(t.city)}</b>`}${wordmark(t, 16)}<span class="muted small">${t.rec.w}-${t.rec.l} · OVR ${teamRatings(t).overall}</span></div>`).join('')}</div>`;
     } else if (sub === 'history') {
       body = `<div class="card"><h3>Champions</h3>${S.history.champions.slice().reverse().map(c => `<div class="lrow"><span class="muted" style="width:60px">S${c.season}</span><span class="grow">${logoSVG(S.teams[c.champ], 22)} ${esc(S.teams[c.champ].city)} def. ${c.runner}</span><b>${c.score}</b></div>`).join('') || '<p class="muted">No champions yet.</p>'}</div>` +
         S.history.awards.slice().reverse().map(a => `<div class="card"><h4>Season ${a.season} awards</h4>${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${k}</span><b>${esc(a[k])}</b></div>`).join('')}</div>`).join('') +
@@ -5987,7 +6002,7 @@ const UI = {
   },
   teamPage(abbr) {
     const t = S.teams[abbr], r = teamRatings(t), oc = S.coaches[t.oc], dc = S.coaches[t.dc];
-    UI.sheet(`<div class="team-hero" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">${logoSVG(t, 80)}<div><div class="small">${esc(t.city)}</div>${wordmark(t, 26)}<div class="small">“${esc(t.slogan)}” · ${esc(t.stadium)}</div></div></div>
+    UI.sheet(`<div class="team-hero" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">${logoSVG(t, 80)}<div><div class="small">${esc(plainTeam(t) ? (t.div || '') : t.city)}</div>${wordmark(t, 26)}<div class="small">“${esc(t.slogan)}” · ${esc(t.stadium)}</div></div></div>
       <div class="grid2"><div class="kv"><span>Record</span><b>${t.rec.w}-${t.rec.l}-${t.rec.t}</b></div><div class="kv"><span>Overall</span><b>${r.overall}</b></div><div class="kv"><span>Offense</span><b>${Math.round(r.offense)}</b></div><div class="kv"><span>Defense</span><b>${Math.round(r.defense)}</b></div><div class="kv"><span>Fans</span><b>${t.fans}</b></div><div class="kv"><span>Prestige</span><b>${t.prestige}</b></div><div class="kv"><span>Cups</span><b>${t.cups.length ? t.cups.map(s => 'S' + s).join(', ') : '—'}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(capSpace(t))}</b></div></div>
       <div class="kv stack"><span>Offensive coordinator</span><b>${oc ? esc(oc.firstName + ' ' + oc.lastName) + ' · ' + oc.scheme + ' · ' + oc.rating : 'Vacant'}</b></div>
       <div class="kv stack"><span>Defensive coordinator</span><b>${dc ? esc(dc.firstName + ' ' + dc.lastName) + ' · ' + dc.scheme + ' · ' + dc.rating : 'Vacant'}</b></div>
@@ -6444,7 +6459,7 @@ Object.assign(UI, {
   },
   offerCard(o) {
     const t = S.teams[o.from];
-    return `<div class="toffer"><div class="row gap">${logoSVG(t, 36)}<div class="grow"><b>${esc(t.city + ' ' + t.name)}</b><div class="muted small">${MODE_TEXT[teamMode(t)]} · expires after ${S.phase === 'REGULAR' ? 'this week' : 'today'}</div></div></div>
+    return `<div class="toffer"><div class="row gap">${logoSVG(t, 36)}<div class="grow"><b>${esc(teamLabel(t))}</b><div class="muted small">${MODE_TEXT[teamMode(t)]} · expires after ${S.phase === 'REGULAR' ? 'this week' : 'today'}</div></div></div>
       <div class="tsides"><div><span class="muted small">You give</span>${o.send.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div><div><span class="muted small">You get</span>${o.recv.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div></div>
       <div class="row gap"><button class="btn primary grow" onclick="UI.acceptOffer('${o.id}')">Accept</button><button class="btn grow" onclick="UI.reviewOffer('${o.id}')">Review</button><button class="btn ghost grow" onclick="UI.declineOffer('${o.id}')">Decline</button></div></div>`;
   },
@@ -6478,7 +6493,7 @@ Object.assign(UI, {
     const side = (who, list, team) => `<div class="card tside"><div class="row between"><h4>${who === 'send' ? 'You send' : 'You receive'}</h4><span class="muted small">${team.abbr}</span></div>
       ${list.length ? list.map((a, i) => `<div class="tasset">${UI.assetLine(a)}<button class="x" aria-label="Remove" onclick="UI.trade.${who}.splice(${i},1);UI.trade.result=null;UI.trade.counter=null;UI.render()">×</button></div>`).join('') : '<p class="muted small">Nothing yet.</p>'}
       <button class="btn grow" onclick="UI.tradePicker('${who}')">+ Add from ${who === 'send' ? 'your team' : team.abbr}</button></div>`;
-    h += `<div class="card"><div class="row gap">${logoSVG(partner, 44)}<div><b>${esc(partner.city + ' ' + partner.name)}</b><div class="muted small">${partner.rec.w}-${partner.rec.l} · ${MODE_TEXT[teamMode(partner)]} · cap space ${fmtM(capSpace(partner))}</div></div></div></div>`;
+    h += `<div class="card"><div class="row gap">${logoSVG(partner, 44)}<div><b>${esc(teamLabel(partner))}</b><div class="muted small">${partner.rec.w}-${partner.rec.l} · ${MODE_TEXT[teamMode(partner)]} · cap space ${fmtM(capSpace(partner))}</div></div></div></div>`;
     h += side('send', T.send, user) + side('recv', T.recv, partner);
     if (T.send.length || T.recv.length) {
       const imp = tradeImpact(T), ev = (T.send.length && T.recv.length) ? evaluateTrade(T) : null;
@@ -6502,7 +6517,7 @@ Object.assign(UI, {
     const picks = teamPicks(abbr).filter(a => !inList(a)).sort((a, b) => a.y - b.y || a.r - b.r);
     const pos = UI._tpPos || 'ALL';
     const filt = players.filter(p => pos === 'ALL' || p.pos === pos || (pos === 'PICKS' && false));
-    UI.sheet(`<h3>${who === 'send' ? 'Add from your team' : 'Add from ' + esc(t.city + ' ' + t.name)}</h3>
+    UI.sheet(`<h3>${who === 'send' ? 'Add from your team' : 'Add from ' + esc(teamLabel(t))}</h3>
       <div class="filters"><select class="input" onchange="UI._tpPos=this.value;UI.tradePicker('${who}')">${['ALL', 'PICKS', ...POS].map(p => `<option ${pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       <div class="list tpick">${pos === 'ALL' || pos === 'PICKS' ? picks.map(a => `<div class="prow" onclick='UI.addAsset("${who}", ${JSON.stringify(a)})'><span class="pos pk">R${a.r}</span><span class="grow"><b>Season ${a.y} · Round ${a.r}</b><div class="muted small">${a.orig === abbr ? 'own pick' : 'from ' + a.orig} · ${pickProjText(a)}</div></span></div>`).join('') : ''}
       ${pos !== 'PICKS' ? filt.map(p => { const v = scoutView(p); return `<div class="prow" onclick='UI.addAsset("${who}", {"type":"player","id":"${p.id}"})'><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b>${st.has(p.id) ? ' <span class="tag">starter</span>' : ''}${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}<div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)} yr</div></span>${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`; }).join('') : ''}</div>`);
@@ -6553,7 +6568,7 @@ Object.assign(UI, {
     // keep the user's own picks (even a partial list); only auto-fill the first time
     if (!X.exposed) X.exposed = autoExposed(t);
     X.exposed = X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user && !ST_POS.includes(S.players[id].pos));
-    const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
+    const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? teamLabel(d) : a; }).join(' and ');
     const list = teamPlayers(t).filter(p => !ST_POS.includes(p.pos)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
     const n = X.exposed.length;
     UI.sheet(`<h3>Expansion draft</h3><p class="muted small">${esc(names)} will each take up to one player from you. Choose exactly ${EXPANSION.EXPOSE} players to leave unprotected. Everyone else is safe. Kickers and punters are always protected.</p>
@@ -6928,13 +6943,13 @@ const H2H = {
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
       <div class="card center"><div class="ng-label">Franchise game · ${esc(s.label)}</div>
       <div class="ng-teams"><div>${logoSVG(host, 56)}<b>${host.abbr}</b><span class="muted">Your friend</span></div><div class="vs">VS</div><div>${logoSVG(me, 56)}<b>${me.abbr}</b><span class="muted">You</span></div></div>
-      <p class="small muted">This is a game from your friend's season. You play ${esc(me.city)} ${esc(me.name)} with their real roster. The result counts in your friend's franchise only. Nothing changes in yours.</p></div>
+      <p class="small muted">This is a game from your friend's season. You play ${esc(teamLabel(me))} with their real roster. The result counts in your friend's franchise only. Nothing changes in yours.</p></div>
       <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
   },
   waitScreen() {
     const s = H2H.s, t = teamData(s.teams.H);
     UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.cancelHost()">Cancel</button></div>
-      ${logoSVG(t, 72)}<h3>${esc(t.city)} ${esc(t.name)}</h3>
+      ${logoSVG(t, 72)}<h3>${esc(teamLabel(t))}</h3>
       ${s.fr ? `<p class="small muted">Franchise game · ${esc(s.game.label || 'Week ' + S.week)} · your friend plays ${esc(s.teams.G)}. The result counts in your season.</p>` : ''}
       <p class="muted">Tell your friend to open Gridiron Franchise, tap <b>Play a friend</b>, then <b>Join with a code</b>, and enter:</p>
       <div class="roomcode">${s.code}</div>
@@ -6983,7 +6998,7 @@ const H2H = {
     const host = TEAMS_DATA.find(x => x.abbr === s.teams.H);
     H2H._pick = abbr || (H2H._pick && H2H._pick !== s.teams.H ? H2H._pick : TEAMS_DATA.find(t => t.abbr !== s.teams.H).abbr);
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
-      <div class="row gap">${logoSVG(host, 44)}<div><div class="small muted">Your opponent</div><b>${esc(host.city)} ${esc(host.name)}</b></div></div>
+      <div class="row gap">${logoSVG(host, 44)}<div><div class="small muted">Your opponent</div><b>${esc(teamLabel(host))}</b></div></div>
       <h3>Your team</h3>${H2H.teamPicker(H2H._pick, s.teams.H, 'H2H.guestPick')}
       <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
   },
@@ -7391,7 +7406,7 @@ const OFF = {
       rows.push(warns.length ? OFF.row('todo', 'Check the depth chart', warns.slice(0, 3).map(esc).join('<br>'), `<button class="btn sm" onclick="UI.go('roster','depth')">Depth chart</button>`) : OFF.row('done', 'Depth chart looks good', '', `<button class="btn sm ghost" onclick="UI.go('roster','depth')">View</button>`));
       rows.push(OFF.coachRows(t));
       rows.push(capHit(t) < floor ? OFF.row('warn', 'Below the cap floor', `Spend ${fmtM(floor - capHit(t))} more or the league charges you the difference at kickoff.`, `<button class="btn sm" onclick="UI.toFloor()">Fix</button>`) : OFF.row('done', 'Above the cap floor', `${fmtM(capSpace(t))} cap space left.`));
-      if (g) { const opp = S.teams[g.home === S.user ? g.away : g.home]; rows.push(OFF.row('info', `Week 1: ${g.home === S.user ? 'vs' : '@'} ${esc(opp.city)} ${esc(opp.name)}`, `${WEATHER.ICON[WEATHER.forGame(g).type]} ${WEATHER.text(WEATHER.forGame(g))}`, `<button class="btn sm ghost" onclick="UI.go('league','schedule')">Schedule</button>`)); }
+      if (g) { const opp = S.teams[g.home === S.user ? g.away : g.home]; rows.push(OFF.row('info', `Week 1: ${g.home === S.user ? 'vs' : '@'} ${esc(teamLabel(opp))}`, `${WEATHER.ICON[WEATHER.forGame(g).type]} ${WEATHER.text(WEATHER.forGame(g))}`, `<button class="btn sm ghost" onclick="UI.go('league','schedule')">Schedule</button>`)); }
       go = `<button class="btn primary big" ${iss.length ? 'disabled' : ''} onclick="UI.startSeason()">Start the season →</button>`;
     }
     const awards = ph === 'AWARDS' ? OFF.awardsBlock() : '';
@@ -7404,7 +7419,7 @@ const OFF = {
   awardsBlock() {
     const a = S.lastAwards, P = S.playoffs, ch = P && S.teams[P.champion];
     if (!a) return '';
-    return `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(ch.city + ' ' + ch.name) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
+    return `<div class="card awards"><div class="center">${ch ? logoSVG(ch, 90) : ''}</div><h2 class="center banner-text">${ch ? esc(teamLabel(ch)) : ''}</h2><p class="center muted">Continental Cup Champions · Season ${S.season}</p>
       ${['MVP', 'OPOY', 'DPOY', 'ROY', 'COY'].map(k => `<div class="kv stack"><span>${{ MVP: 'Most Valuable Player', OPOY: 'Offensive Player of the Year', DPOY: 'Defensive Player of the Year', ROY: 'Rookie of the Year', COY: 'Coach of the Year' }[k]}</span><b>${esc(a[k])}</b></div>`).join('')}
       <details><summary>All-CGL Team</summary>${POS.map(p => `<div class="kv stack"><span>${p}</span><b>${a.allPro[p].map(esc).join('<br>')}</b></div>`).join('')}</details></div>`;
   },

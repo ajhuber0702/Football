@@ -43,7 +43,7 @@ const WORD_CSS = {
   round: "font-family:'Arial Rounded MT Bold','Nunito',system-ui,sans-serif;font-weight:800",
   heavyCond: 'font-weight:900;font-stretch:condensed;letter-spacing:-.03em',
 };
-function wordmark(team, sizePx) { return `<span class="wordmark" style="${WORD_CSS[team.word]};font-size:${sizePx}px">${esc(team.name.toUpperCase())}</span>`; }
+function wordmark(team, sizePx) { return `<span class="wordmark" style="${WORD_CSS[team.word]};font-size:${sizePx}px">${esc(teamNick(team).toUpperCase())}</span>`; }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function lum(h) { const c = hexRgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
@@ -1610,7 +1610,7 @@ function drawField(ctx, W, H, ppy) {
   const ez = (yA, yB, col, team) => {
     ctx.fillStyle = col; ctx.fillRect(sx(0), sy(yB), LIVE.FIELD_W * ppy, (yB - yA) * ppy);
     ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = team.secondary; ctx.font = `900 italic ${5 * ppy}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(team.name.toUpperCase(), sx(LIVE.FIELD_W / 2), sy((yA + yB) / 2)); ctx.restore();
+    ctx.fillText(teamNick(team).toUpperCase(), sx(LIVE.FIELD_W / 2), sy((yA + yB) / 2)); ctx.restore();
   };
   ez(110, 120, '#0F172A', G.home); ez(0, 10, '#1E293B', G.away);
   // sidelines

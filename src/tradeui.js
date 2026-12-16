@@ -25,7 +25,7 @@ Object.assign(UI, {
   },
   offerCard(o) {
     const t = S.teams[o.from];
-    return `<div class="toffer"><div class="row gap">${logoSVG(t, 36)}<div class="grow"><b>${esc(t.city + ' ' + t.name)}</b><div class="muted small">${MODE_TEXT[teamMode(t)]} · expires after ${S.phase === 'REGULAR' ? 'this week' : 'today'}</div></div></div>
+    return `<div class="toffer"><div class="row gap">${logoSVG(t, 36)}<div class="grow"><b>${esc(teamLabel(t))}</b><div class="muted small">${MODE_TEXT[teamMode(t)]} · expires after ${S.phase === 'REGULAR' ? 'this week' : 'today'}</div></div></div>
       <div class="tsides"><div><span class="muted small">You give</span>${o.send.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div><div><span class="muted small">You get</span>${o.recv.map(a => `<div>${UI.assetLine(a)}</div>`).join('')}</div></div>
       <div class="row gap"><button class="btn primary grow" onclick="UI.acceptOffer('${o.id}')">Accept</button><button class="btn grow" onclick="UI.reviewOffer('${o.id}')">Review</button><button class="btn ghost grow" onclick="UI.declineOffer('${o.id}')">Decline</button></div></div>`;
   },
@@ -59,7 +59,7 @@ Object.assign(UI, {
     const side = (who, list, team) => `<div class="card tside"><div class="row between"><h4>${who === 'send' ? 'You send' : 'You receive'}</h4><span class="muted small">${team.abbr}</span></div>
       ${list.length ? list.map((a, i) => `<div class="tasset">${UI.assetLine(a)}<button class="x" aria-label="Remove" onclick="UI.trade.${who}.splice(${i},1);UI.trade.result=null;UI.trade.counter=null;UI.render()">×</button></div>`).join('') : '<p class="muted small">Nothing yet.</p>'}
       <button class="btn grow" onclick="UI.tradePicker('${who}')">+ Add from ${who === 'send' ? 'your team' : team.abbr}</button></div>`;
-    h += `<div class="card"><div class="row gap">${logoSVG(partner, 44)}<div><b>${esc(partner.city + ' ' + partner.name)}</b><div class="muted small">${partner.rec.w}-${partner.rec.l} · ${MODE_TEXT[teamMode(partner)]} · cap space ${fmtM(capSpace(partner))}</div></div></div></div>`;
+    h += `<div class="card"><div class="row gap">${logoSVG(partner, 44)}<div><b>${esc(teamLabel(partner))}</b><div class="muted small">${partner.rec.w}-${partner.rec.l} · ${MODE_TEXT[teamMode(partner)]} · cap space ${fmtM(capSpace(partner))}</div></div></div></div>`;
     h += side('send', T.send, user) + side('recv', T.recv, partner);
     if (T.send.length || T.recv.length) {
       const imp = tradeImpact(T), ev = (T.send.length && T.recv.length) ? evaluateTrade(T) : null;
@@ -83,7 +83,7 @@ Object.assign(UI, {
     const picks = teamPicks(abbr).filter(a => !inList(a)).sort((a, b) => a.y - b.y || a.r - b.r);
     const pos = UI._tpPos || 'ALL';
     const filt = players.filter(p => pos === 'ALL' || p.pos === pos || (pos === 'PICKS' && false));
-    UI.sheet(`<h3>${who === 'send' ? 'Add from your team' : 'Add from ' + esc(t.city + ' ' + t.name)}</h3>
+    UI.sheet(`<h3>${who === 'send' ? 'Add from your team' : 'Add from ' + esc(teamLabel(t))}</h3>
       <div class="filters"><select class="input" onchange="UI._tpPos=this.value;UI.tradePicker('${who}')">${['ALL', 'PICKS', ...POS].map(p => `<option ${pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       <div class="list tpick">${pos === 'ALL' || pos === 'PICKS' ? picks.map(a => `<div class="prow" onclick='UI.addAsset("${who}", ${JSON.stringify(a)})'><span class="pos pk">R${a.r}</span><span class="grow"><b>Season ${a.y} · Round ${a.r}</b><div class="muted small">${a.orig === abbr ? 'own pick' : 'from ' + a.orig} · ${pickProjText(a)}</div></span></div>`).join('') : ''}
       ${pos !== 'PICKS' ? filt.map(p => { const v = scoutView(p); return `<div class="prow" onclick='UI.addAsset("${who}", {"type":"player","id":"${p.id}"})'><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b>${st.has(p.id) ? ' <span class="tag">starter</span>' : ''}${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}<div class="muted small">Age ${p.age} · ${fmtM(p.contract.salary)} × ${Math.max(1, p.contract.yearsLeft)} yr</div></span>${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`; }).join('') : ''}</div>`);
@@ -134,7 +134,7 @@ Object.assign(UI, {
     // keep the user's own picks (even a partial list); only auto-fill the first time
     if (!X.exposed) X.exposed = autoExposed(t);
     X.exposed = X.exposed.filter(id => S.players[id] && S.players[id].teamId === S.user && !ST_POS.includes(S.players[id].pos));
-    const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? d.city + ' ' + d.name : a; }).join(' and ');
+    const names = X.teams.map(a => { const d = expansionIdentity(a); return d ? teamLabel(d) : a; }).join(' and ');
     const list = teamPlayers(t).filter(p => !ST_POS.includes(p.pos)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.ovr - a.ovr);
     const n = X.exposed.length;
     UI.sheet(`<h3>Expansion draft</h3><p class="muted small">${esc(names)} will each take up to one player from you. Choose exactly ${EXPANSION.EXPOSE} players to leave unprotected. Everyone else is safe. Kickers and punters are always protected.</p>
