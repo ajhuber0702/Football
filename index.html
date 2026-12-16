@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-16 18:20">
+<meta name="cgl-build" content="2026-12-16 18:27">
 <script>window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "21a0d1df";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
@@ -172,7 +172,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .rcv.open{background:#15803D;border-color:#86EFAC}.rcv.tight{background:#A16207;border-color:#FDE047}.rcv.covered{background:#7F1D1D;border-color:#FCA5A5;opacity:.85}
 .rcv.act{background:#FACC15;color:#0F172A;border-color:#fff}
 .rcv:active{transform:scale(.94)}
-#jukeBtn.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}
+#jukeBtn.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}#jukeBtn.swat{background:#F26A1B;color:#fff;animation:catchpulse .5s infinite alternate}
 #dpad{position:absolute;left:18px;bottom:calc(20px + var(--sab));width:124px;height:124px;border-radius:50%;background:rgba(15,23,42,.42);border:2px solid rgba(248,250,252,.35);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #dpad::before{content:'';position:absolute;top:-40px;left:-18px;right:0;bottom:-20px;border-radius:50px}
 #dpad.raised{bottom:calc(var(--act-h,62px) + 22px + var(--sab))}
@@ -6154,7 +6154,9 @@ const UI = {
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
     if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { UI.html('#actBar', G.ball.timing.press == null ? '<button class="btn primary block catchbtn" onpointerdown="event.preventDefault();catchPress()">CATCH</button>' : ''); return; }
-    if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', G.ball.dtiming.press == null ? '<button class="btn primary block catchbtn swatbtn" onpointerdown="event.preventDefault();swatPress()">SWAT</button>' : ''); return; }
+    // on defense the TACKLE pad itself turns into SWAT while the ball is in the air (no extra bar), so the pad and
+    // the move pad stay exactly where your thumbs are (suggestion #33)
+    if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', ''); return; }
     if (!G || G.state !== 'LIVE' || G.def) { UI.html('#actBar', ''); return; }
     const p = G.play, qb = ent('QB');
     let h = '';
@@ -6181,6 +6183,10 @@ const UI = {
     ring.style.strokeDashoffset = ((1 - frac) * 226).toFixed(1);
     $('#jukeBtn').classList.toggle('spent', G.def ? !!(G.ctrl && (G.ctrl.diveT > 0 || G.ctrl.stumble > 0)) : (G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier));
     $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed); $('#jukeCount').style.display = G.def ? 'none' : '';
+    if (G.def) {   // TACKLE pad reads SWAT (and pulses) while their pass is in the air
+      const sw = G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null, jb = $('#jukeBtn'), l = $('#moveLbl');
+      if (jb.classList.contains('swat') !== !!sw) { jb.classList.toggle('swat', !!sw); if (l) l.textContent = sw ? 'SWAT' : 'TACKLE'; }
+    }
     if (G.state === 'LIVE' && G.canPass && (UI._tk = (UI._tk || 0) + 1) % 5 === 0) {
       for (const b of document.querySelectorAll('#actBar .rcv[data-role]')) {
         const e = ent(b.dataset.role); if (!e) continue; const sep = separation(e);

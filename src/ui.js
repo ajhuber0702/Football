@@ -809,7 +809,9 @@ const UI = {
   // Bottom action bar: receivers to throw to, or option buttons
   gameActions() {
     if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.timing) { UI.html('#actBar', G.ball.timing.press == null ? '<button class="btn primary block catchbtn" onpointerdown="event.preventDefault();catchPress()">CATCH</button>' : ''); return; }
-    if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', G.ball.dtiming.press == null ? '<button class="btn primary block catchbtn swatbtn" onpointerdown="event.preventDefault();swatPress()">SWAT</button>' : ''); return; }
+    // on defense the TACKLE pad itself turns into SWAT while the ball is in the air (no extra bar), so the pad and
+    // the move pad stay exactly where your thumbs are (suggestion #33)
+    if (G && G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming) { UI.html('#actBar', ''); return; }
     if (!G || G.state !== 'LIVE' || G.def) { UI.html('#actBar', ''); return; }
     const p = G.play, qb = ent('QB');
     let h = '';
@@ -836,6 +838,10 @@ const UI = {
     ring.style.strokeDashoffset = ((1 - frac) * 226).toFixed(1);
     $('#jukeBtn').classList.toggle('spent', G.def ? !!(G.ctrl && (G.ctrl.diveT > 0 || G.ctrl.stumble > 0)) : (G.jukesUsed >= G.jukesMax || G.carrier !== G.ctrl || !G.carrier));
     $('#jukeCount').textContent = Math.max(0, G.jukesMax - G.jukesUsed); $('#jukeCount').style.display = G.def ? 'none' : '';
+    if (G.def) {   // TACKLE pad reads SWAT (and pulses) while their pass is in the air
+      const sw = G.state === 'LIVE' && G.ball && G.ball.state === 'air' && G.ball.dtiming && G.ball.dtiming.press == null, jb = $('#jukeBtn'), l = $('#moveLbl');
+      if (jb.classList.contains('swat') !== !!sw) { jb.classList.toggle('swat', !!sw); if (l) l.textContent = sw ? 'SWAT' : 'TACKLE'; }
+    }
     if (G.state === 'LIVE' && G.canPass && (UI._tk = (UI._tk || 0) + 1) % 5 === 0) {
       for (const b of document.querySelectorAll('#actBar .rcv[data-role]')) {
         const e = ent(b.dataset.role); if (!e) continue; const sep = separation(e);
