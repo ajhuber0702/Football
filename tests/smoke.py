@@ -23,7 +23,7 @@ async def main():
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(800)
             # never hit the real server from tests
             await pg.evaluate("window.fetch = async () => ({ ok: true, json: async () => ({ ok: true, id: 1, items: [] }) }); 0")
-            await pg.click('text=New Franchise'); await pg.click('text=Choose Forgers'); await pg.click('text=Start franchise'); await pg.wait_for_timeout(300)
+            await pg.click('text=New Franchise'); await pg.click('text=Classic 8'); await pg.click('text=Choose Forgers'); await pg.click('text=Start franchise'); await pg.wait_for_timeout(300)
             async def got_it():
                 while await pg.locator('#modal.open button:has-text("Got it")').count():
                     await pg.locator('#modal.open button:has-text("Got it")').first.click(); await pg.wait_for_timeout(150)

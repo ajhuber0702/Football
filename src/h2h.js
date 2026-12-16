@@ -111,7 +111,7 @@ const H2H = {
     H2H.waitScreen();
   },
   frGuestScreen() {
-    const s = H2H.s, me = TEAMS_DATA.find(x => x.abbr === s.teams.G), host = TEAMS_DATA.find(x => x.abbr === s.teams.H);
+    const s = H2H.s, me = teamData(s.teams.G), host = teamData(s.teams.H);
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.send({t:'bye'});H2H.stop();H2H.lobby()">← Leave</button><h2>Join ${s.code}</h2></div>
       <div class="card center"><div class="ng-label">Franchise game · ${esc(s.label)}</div>
       <div class="ng-teams"><div>${logoSVG(host, 56)}<b>${host.abbr}</b><span class="muted">Your friend</span></div><div class="vs">VS</div><div>${logoSVG(me, 56)}<b>${me.abbr}</b><span class="muted">You</span></div></div>
@@ -119,7 +119,7 @@ const H2H = {
       <button class="btn primary big" onclick="H2H.guestReady()">Ready</button></div>`);
   },
   waitScreen() {
-    const s = H2H.s, t = TEAMS_DATA.find(x => x.abbr === s.teams.H);
+    const s = H2H.s, t = teamData(s.teams.H);
     UI.html('#app', `<div class="page center"><div class="pagehead"><button class="chip" onclick="H2H.cancelHost()">Cancel</button></div>
       ${logoSVG(t, 72)}<h3>${esc(t.city)} ${esc(t.name)}</h3>
       ${s.fr ? `<p class="small muted">Franchise game · ${esc(s.game.label || 'Week ' + S.week)} · your friend plays ${esc(s.teams.G)}. The result counts in your season.</p>` : ''}

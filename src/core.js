@@ -112,6 +112,50 @@ const TEAMS_DATA = [
   { abbr: 'BPG', city: 'Bayport',      name: 'Gulls',       primary: '#0369A1', secondary: '#FFFFFF', accent: '#FACC15', shape: 'circle',  glyph: 'gull',   word: 'round',     stadium: 'Pierside Stadium',  slogan: 'Swoop & Score',  fans: 'Rowdy',        div: 'West' },
   { abbr: 'GCB', city: 'Granite City', name: 'Bison',       primary: '#44403C', secondary: '#D6D3D1', accent: '#DC2626', shape: 'hexagon', glyph: 'horns',  word: 'heavyCond', stadium: 'The Quarry',        slogan: 'Stampede',       fans: 'Demanding',    div: 'West' },
 ];
+// The 32-team league (suggestion #25): two conferences, eight divisions of four
+const PRO_TEAMS = [
+  ['AFC East',  'BUF', 'Buffalo',       'Blizzard',     '#00338D', '#FFFFFF', '#C60C30', 'circle',  'swirl',     'heavyCond', 'Lakeside Stadium',     'Bury Them',          'Loyal',        'cold'],
+  ['AFC East',  'MIA', 'Miami',         'Riptide',      '#008E97', '#FFFFFF', '#F58220', 'circle',  'fin',       'condItal',  'Bayfront Stadium',     'Ride the Tide',      'Fair-weather', 'coastal'],
+  ['AFC East',  'NWE', 'New England',   'Colonials',    '#002244', '#FFFFFF', '#C60C30', 'shield',  'star',      'slab',      'Commonwealth Field',   'Stand Your Ground',  'Demanding',    'cold'],
+  ['AFC East',  'NYA', 'New York',      'Knights',      '#125740', '#FFFFFF', '#0B0B0B', 'shield',  'crown',     'slab',      'Harbor Yard',          'Hold the Fort',      'Rowdy',        'temperate'],
+  ['AFC North', 'BAL', 'Baltimore',     'Anchors',      '#241773', '#FFFFFF', '#0B0B0B', 'hexagon', 'anchor',    'rugged',    'Inner Harbor Field',   'Drop Anchor',        'Loyal',        'temperate'],
+  ['AFC North', 'CIN', 'Cincinnati',    'Prowlers',     '#FB4F14', '#0B0B0B', '#FFFFFF', 'diamond', 'paw',       'wideItal',  'Riverfront Park',      'On the Prowl',       'Rowdy',        'temperate'],
+  ['AFC North', 'CLE', 'Cleveland',     'Ironmen',      '#311D00', '#FF3C00', '#FFFFFF', 'hexagon', 'fist',      'heavyCond', 'Lakefront Yard',       'Forged Tough',       'Loyal',        'cold'],
+  ['AFC North', 'PIT', 'Pittsburgh',    'Forge',        '#101820', '#FFB612', '#A5ACAF', 'hexagon', 'gear',      'slab',      'The Mill',             'Hot Metal',          'Demanding',    'cold'],
+  ['AFC South', 'HOU', 'Houston',       'Wildcatters',  '#03202F', '#FFFFFF', '#A71930', 'shield',  'sun',       'wideItal',  'Bayou Dome',           'Strike Oil',         'Fair-weather', 'dome'],
+  ['AFC South', 'IND', 'Indianapolis',  'Racers',       '#002C5F', '#FFFFFF', '#A2AAAD', 'diamond', 'wing',      'italSans',  'Brickyard Dome',       'Full Throttle',      'Loyal',        'dome'],
+  ['AFC South', 'JAX', 'Jacksonville',  'Stingrays',    '#006778', '#FFFFFF', '#101820', 'diamond', 'fin',       'round',     'Riverside Field',      'Glide and Strike',   'Fair-weather', 'coastal'],
+  ['AFC South', 'TEN', 'Tennessee',     'Thunder',      '#4B92DB', '#0C2340', '#FFFFFF', 'circle',  'bolt',      'heavyCond', 'Cumberland Park',      'Hear the Roar',      'Rowdy',        'temperate'],
+  ['AFC West',  'DEN', 'Denver',        'Peaks',        '#FB4F14', '#002244', '#FFFFFF', 'shield',  'mountain',  'rugged',    'Summit Field',         'Altitude',           'Demanding',    'cold'],
+  ['AFC West',  'KAN', 'Kansas City',   'Smoke',        '#E31837', '#FFB81C', '#FFFFFF', 'circle',  'flame',     'wideItal',  'Prairie Fire Stadium', 'Feel the Heat',      'Rowdy',        'plains'],
+  ['AFC West',  'LVG', 'Las Vegas',     'High Rollers', '#101010', '#A5ACAF', '#FFFFFF', 'diamond', 'star',      'italSans',  'Neon Dome',            'All In',             'Fair-weather', 'dome'],
+  ['AFC West',  'LAA', 'Los Angeles',   'Surf',         '#0080C6', '#FFC20E', '#0B1F3A', 'circle',  'sun',       'round',     'Sunset Dome',          'Catch the Wave',     'Fair-weather', 'dome'],
+  ['NFC East',  'DAL', 'Dallas',        'Wranglers',    '#0033A0', '#869397', '#FFFFFF', 'shield',  'horseshoe', 'slab',      'Lone Star Dome',       'Saddle Up',          'Demanding',    'dome'],
+  ['NFC East',  'NYN', 'New York',      'Gothams',      '#0B2265', '#FFFFFF', '#A71930', 'hexagon', 'lantern',   'condItal',  'Empire Field',         'Big City Ball',      'Demanding',    'temperate'],
+  ['NFC East',  'PHI', 'Philadelphia',  'Liberty',      '#004C54', '#A5ACAF', '#FFFFFF', 'shield',  'feather',   'slab',      'Independence Field',   'Ring the Bell',      'Rowdy',        'temperate'],
+  ['NFC East',  'WAS', 'Washington',    'Sentinels',    '#5A1414', '#FFB612', '#FFFFFF', 'shield',  'star',      'geo',       'Capitol Field',        'Hold the Line',      'Loyal',        'temperate'],
+  ['NFC North', 'CHI', 'Chicago',       'Gale',         '#0B162A', '#C83803', '#FFFFFF', 'circle',  'swirl',     'heavyCond', 'Lakeshore Field',      'Windy and Wild',     'Loyal',        'cold'],
+  ['NFC North', 'DET', 'Detroit',       'Motors',       '#0076B6', '#B0B7BC', '#FFFFFF', 'hexagon', 'gear',      'italSans',  'Assembly Dome',        'Rev It Up',          'Loyal',        'dome'],
+  ['NFC North', 'GBY', 'Green Bay',     'Tundra',       '#203731', '#FFB612', '#FFFFFF', 'shield',  'paw',       'rugged',    'Frostbite Field',      'Embrace the Cold',   'Loyal',        'cold'],
+  ['NFC North', 'MIN', 'Minnesota',     'Voyageurs',    '#4F2683', '#FFC62F', '#FFFFFF', 'diamond', 'crown',     'slab',      'North Star Dome',      'Paddle On',          'Demanding',    'dome'],
+  ['NFC South', 'ATL', 'Atlanta',       'Firebirds',    '#A71930', '#101820', '#FFFFFF', 'circle',  'flame',     'wideItal',  'Peachtree Dome',       'Burn Bright',        'Fair-weather', 'dome'],
+  ['NFC South', 'CAR', 'Carolina',      'Copperheads',  '#0085CA', '#101820', '#BFC0BF', 'diamond', 'fang',      'condItal',  'Piedmont Stadium',     'Coil and Strike',    'Rowdy',        'temperate'],
+  ['NFC South', 'NOR', 'New Orleans',   'Krewe',        '#D3BC8D', '#101820', '#FFFFFF', 'circle',  'sun',       'round',     'Bayou Bowl Dome',      'Let It Roll',        'Rowdy',        'dome'],
+  ['NFC South', 'TBY', 'Tampa Bay',     'Tarpons',      '#D50A0A', '#FFFFFF', '#5A5550', 'shield',  'fin',       'condItal',  'Gulfside Stadium',     'Hooked',             'Fair-weather', 'coastal'],
+  ['NFC West',  'ARI', 'Arizona',       'Scorpions',    '#97233F', '#FFFFFF', '#101820', 'hexagon', 'claw',      'wideItal',  'Desert Dome',          'Strike in the Heat', 'Fair-weather', 'dome'],
+  ['NFC West',  'LAN', 'Los Angeles',   'Stars',        '#003594', '#FFD100', '#FFFFFF', 'diamond', 'star',      'italSans',  'Starlight Dome',       'Showtime',           'Fair-weather', 'dome'],
+  ['NFC West',  'SFO', 'San Francisco', 'Gold Rush',    '#AA0000', '#B3995D', '#FFFFFF', 'shield',  'mountain',  'slab',      'Bayview Park',         'Strike Gold',        'Demanding',    'coastal'],
+  ['NFC West',  'SEA', 'Seattle',       'Orcas',        '#002244', '#69BE28', '#A5ACAF', 'circle',  'trident',   'round',     'Sound Stadium',        'Make Some Noise',    'Rowdy',        'coastal'],
+].map(([div, abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate]) =>
+  ({ abbr, city, name, primary, secondary, accent, shape, glyph, word, stadium, slogan, fans, climate, div, conf: div.slice(0, 3) }));
+// City, plus the nickname when two teams share a city (New York, Los Angeles)
+function cityLabel(t) { return t && S && Object.values(S.teams).some(o => o !== t && o.city === t.city) ? t.city + ' ' + t.name : t ? t.city : ''; }
+const isProAbbr = abbr => PRO_TEAMS.some(d => d.abbr === abbr);
+// Identity of any team (classic, 32-team league or expansion) by its abbreviation
+function teamData(abbr) {
+  return TEAMS_DATA.find(d => d.abbr === abbr) || PRO_TEAMS.find(d => d.abbr === abbr) ||
+    (typeof EXPANSION_POOL !== 'undefined' && EXPANSION_POOL.find(d => d.abbr === abbr)) || (S && S.teams && S.teams[abbr]) || null;
+}
 const FIRST_NAMES = ('Marcus Tyrell Jalen DeShawn Caleb Ethan Mason Logan Brody Colton Hunter Wyatt Dalton Garrett Trent Cody Blake Austin Tanner Bryce ' +
   'Darius Malik Jamal Andre Terrence Kendrick Isaiah Elijah Josiah Micah Xavier Dominic Mateo Diego Rafael Luis Javier Andres Carlos Emilio ' +
   'Kai Koa Makoa Tavita Sione Mosese Kenji Hiro Daniel Samuel Joel Aaron Nathan Owen Liam Noah Lucas Henry Jack Grady ' +
@@ -253,8 +297,10 @@ function newLeague(userAbbr, seed, rename) {
     cap: CONFIG.SALARY_CAP, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
     news: [], history: { champions: [], awards: [] }, draft: null, coachMarket: [], created: Date.now(), lastPlayed: Date.now() };
   NAMESET = new Set(); S.wxSeed = seed >>> 0;
-  const targets = shuffle(TEAMS_DATA.map((_, i) => 68 + i * 10 / 7));
-  TEAMS_DATA.forEach((d, i) => {
+  const pro = isProAbbr(userAbbr), DATA = pro ? PRO_TEAMS : TEAMS_DATA;
+  if (pro) S.pro = true;
+  const targets = shuffle(DATA.map((_, i) => 68 + i * 10 / (DATA.length - 1)));
+  DATA.forEach((d, i) => {
     const t = newTeam(d);
     if (d.abbr === userAbbr && rename) { if (rename.city) t.city = rename.city; if (rename.name) t.name = rename.name; }
     S.teams[d.abbr] = t;
@@ -274,8 +320,8 @@ function newLeague(userAbbr, seed, rename) {
     for (const [slot, role] of COACH_SLOTS) { const co = genCoach(role); co.teamId = t.abbr; t[slot] = co.id; }
     autoDepth(t);
   });
-  for (let i = 0; i < CONFIG.INITIAL_FA; i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
-  addStarFAs(8, 72, 83);
+  for (let i = 0; i < CONFIG.INITIAL_FA * (pro ? 2 : 1); i++) { const pos = pick(POS); genPlayer(pos, ri(50, 72), ri(23, 33)); }
+  addStarFAs(pro ? 16 : 8, 72, 83);
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
   refreshCoachMarket(true);
   S.schedule = makeSchedule(Object.keys(S.teams));
@@ -285,6 +331,7 @@ function newLeague(userAbbr, seed, rename) {
 // Round-robin schedule for any even number of teams. Small leagues play everyone twice;
 // bigger leagues play a 17-game season (everyone once, then rematches as needed).
 function makeSchedule(abbrs) {
+  if (S && S.pro) { const pro = makeProSchedule(); if (pro) return pro; }
   const n = abbrs.length, arr = shuffle(abbrs.slice()), rounds = [];
   for (let r = 0; r < n - 1; r++) {
     const games = [];
@@ -300,6 +347,30 @@ function makeSchedule(abbrs) {
   const all = W <= n - 1 ? rounds.slice(0, W) : rounds.concat(second.slice(0, W - (n - 1)));
   const out = all.map((games, w) => games.map(g => Object.assign(g, { week: w + 1, played: false, hs: 0, as: 0 })));
   if (S) S.weeks = out.length;
+  return out;
+}
+// 32-team league, 17 games: 6 against the division (home and away), 4 against another division in the
+// conference, 4 against a division in the other conference, 3 against a third division in the conference.
+// The division pairings rotate every season. Every week each team plays exactly once.
+function makeProSchedule() {
+  const teams = Object.values(S.teams), confs = [];
+  for (const t of teams) if (t.conf && !confs.includes(t.conf)) confs.push(t.conf);
+  if (confs.length !== 2) return null;
+  const divs = confs.map(c => leagueDivs().filter(d => teams.some(t => t.div === d && t.conf === c)).map(d => teams.filter(t => t.div === d).map(t => t.abbr).sort()));
+  if (divs.some(cd => cd.length !== 4 || cd.some(d => d.length !== 4))) return null;
+  const yr = S.season || 1, weeks = [];
+  const RR = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
+  for (let rep = 0; rep < 2; rep++) for (const r of RR) {               // division home-and-away
+    const w = []; for (const cd of divs) for (const d of cd) for (const [a, b] of r) w.push(rep ? { home: d[b], away: d[a] } : { home: d[a], away: d[b] });
+    weeks.push(w);
+  }
+  const vs = (x, y, k) => x.map((a, i) => { const b = y[(i + k) % 4]; return (i + k + yr) % 2 ? { home: a, away: b } : { home: b, away: a }; });
+  const confWeeks = (pairing, ks) => { for (const k of ks) { const w = []; for (const cd of divs) for (const [a, b] of RR[pairing]) w.push(...vs(cd[a], cd[b], k)); weeks.push(w); } };
+  confWeeks(yr % 3, [0, 1, 2, 3]);
+  confWeeks((yr + 1) % 3, [0, 1, 2].map(j => (j + yr) % 4));
+  for (let k = 0; k < 4; k++) { const w = []; for (let i = 0; i < 4; i++) w.push(...vs(divs[0][i], divs[1][(i + yr) % 4], k)); weeks.push(w); }
+  const out = shuffle(weeks).map((games, w) => games.map(g => Object.assign(g, { week: w + 1, played: false, hs: 0, as: 0 })));
+  S.weeks = out.length;
   return out;
 }
 function seasonWeeks() { return (S && S.weeks) || CONFIG.WEEKS; }
@@ -400,12 +471,12 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
       p.contract.next = { salary, years };
       if (bonus) ledger(t, -bonus, 'Extension bonus: ' + playerName(p, true));
       p.morale = clamp(p.morale + 5, 0, 100);
-      addNews(`${t.city} extended ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr from next season).`);
+      addNews(`${cityLabel(t)} extended ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr from next season).`);
       return { result: 'accept', msg: `${playerName(p, true)} signed the extension!` };
     }
     if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
     else signPlayer(t, p, salary, years, bonus);
-    addNews(`${t.city} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
+    addNews(`${cityLabel(t)} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
     return { result: 'accept', msg: `${playerName(p, true)} accepted!` };
   }
   if (score >= CONFIG.OFFER_COUNTER) {
@@ -436,7 +507,7 @@ function coachOffer(t, c, salary, years) {
   c.teamId = t.abbr; c.salary = salary; c.yearsLeft = years; t[slot] = c.id;
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
   refreshCoachMarket(false);
-  addNews(`${t.city} hired ${c.role} ${c.firstName} ${c.lastName} (${c.scheme}).`);
+  addNews(`${cityLabel(t)} hired ${c.role} ${c.firstName} ${c.lastName} (${c.scheme}).`);
   return { result: 'accept', msg: `${c.firstName} ${c.lastName} is your new ${c.role}!` };
 }
 function fireCoach(t, c) {
@@ -733,7 +804,7 @@ function finishGame(g, hs, as, isPlayoff, userTDs) {
   // Diva morale
   for (const t of [home, away]) { const st = new Set(starterList(t).map(p => p.id)); for (const p of teamPlayers(t)) if (p.traits.includes('Diva') && !st.has(p.id)) p.morale = clamp(p.morale - 10, 0, 100); }
   if (winner && (winner.abbr === S.user || loser.abbr === S.user || Math.abs(hs - as) >= 24))
-    addNews(`${winner.city} ${Math.max(hs, as)}, ${loser.city} ${Math.min(hs, as)}${isPlayoff ? ' (playoffs)' : ''}.`);
+    addNews(`${cityLabel(winner)} ${Math.max(hs, as)}, ${cityLabel(loser)} ${Math.min(hs, as)}${isPlayoff ? ' (playoffs)' : ''}.`);
 }
 function starterList(t) { const st = starters(t); return POS.flatMap(pos => st[pos]); }
 // Sim everything left in the current week, then advance. If userResult provided, it's the user's played game.
@@ -747,7 +818,7 @@ function advanceWeek(userResult) {
   weekEnd();
   if (typeof tradeTick === 'function' && S.phase === 'REGULAR') tradeTick();
   if (S.phase === 'REGULAR') {
-    if (S.week >= seasonWeeks()) startPlayoffs(); else { S.week++; if (S.week % 3 === 0) { const vets = addStarFAs(ri(1, 2), 70, 80); const t = pick(Object.values(S.teams).filter(x => x.abbr !== S.user)); addNews(`${t.city} released ${vets.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(' and ')} in a cap move. ${vets.length > 1 ? 'They\'re' : 'He\'s'} a free agent.`); S.vetDrop = { week: S.week, ids: vets.map(p => p.id), team: t.abbr }; } }
+    if (S.week >= seasonWeeks()) startPlayoffs(); else { S.week++; if (S.week % 3 === 0) { const vets = addStarFAs(ri(1, 2), 70, 80); const t = pick(Object.values(S.teams).filter(x => x.abbr !== S.user)); addNews(`${cityLabel(t)} released ${vets.map(p => `${p.pos} ${playerName(p, true)} (${p.ovr})`).join(' and ')} in a cap move. ${vets.length > 1 ? 'They\'re' : 'He\'s'} a free agent.`); S.vetDrop = { week: S.week, ids: vets.map(p => p.id), team: t.abbr }; } }
   } else if (S.phase === 'PLAYOFFS') advancePlayoffs();
   S.lastPlayed = Date.now();
 }
@@ -794,7 +865,15 @@ function cmpTeams(a, b) {
 function playoffSize(n) { return n <= 10 ? 4 : n <= 16 ? 6 : n <= 24 ? 8 : 12; }
 function roundLabel(left) { return left <= 2 ? 'Continental Cup' : left <= 4 ? 'Semifinal' : left <= 8 ? 'Quarterfinal' : 'Wild Card'; }
 // Division winners are seeded first, then the best remaining records (wild cards)
+function confsOf() { const c = []; for (const t of Object.values(S.teams)) if (t.conf && !c.includes(t.conf)) c.push(t.conf); return c; }
+function proPlayoffs() { return !!(S.pro && confsOf().length === 2); }
 function seeds() {
+  if (proPlayoffs()) {          // 7 per conference: division winners first, then three wild cards
+    return confsOf().flatMap(c => {
+      const winners = leagueDivs().map(d => standings(d)[0]).filter(t => t.conf === c).sort(cmpTeams);
+      return winners.concat(standings().filter(t => t.conf === c && !winners.includes(t))).slice(0, 7);
+    });
+  }
   const P = playoffSize(nTeams());
   const winners = leagueDivs().map(d => standings(d)[0]).sort(cmpTeams).slice(0, P);
   const rest = standings().filter(t => !winners.includes(t));
@@ -802,15 +881,31 @@ function seeds() {
 }
 // Highest remaining seed plays the lowest (NFL reseeding)
 function pairRound(alive, round) {
+  if (proPlayoffs() && alive.length > 2) {   // conference brackets until the Cup final
+    const label = { 12: 'Wild Card', 8: 'Divisional round', 4: 'Conference final' }[alive.length] || roundLabel(alive.length), games = [];
+    for (const c of confsOf()) {
+      const list = alive.filter(a => S.teams[a].conf === c);
+      while (list.length > 1) { const hi = list.shift(), lo = list.pop(); games.push({ home: hi, away: lo, week: seasonWeeks() + round + 1, played: false, hs: 0, as: 0, label }); }
+    }
+    return games;
+  }
+  if (proPlayoffs()) alive = alive.slice().sort((a, b) => cmpTeams(S.teams[a], S.teams[b]));
   const games = [], list = alive.slice(), label = roundLabel(alive.length);
   while (list.length > 1) { const hi = list.shift(), lo = list.pop(); games.push({ home: hi, away: lo, week: seasonWeeks() + round + 1, played: false, hs: 0, as: 0, label }); }
   return games;
 }
 function startPlayoffs() {
   const sd = seeds().map(t => t.abbr);
+  S.phase = 'PLAYOFFS';
+  if (proPlayoffs()) {
+    const byeList = confsOf().map(c => sd.find(a => S.teams[a].conf === c));
+    S.playoffs = { seeds: sd, round: 0, byes: byeList, rounds: [pairRound(sd.filter(a => !byeList.includes(a)), 0)] };
+    for (const t of Object.values(S.teams)) t.lastPlayoff = sd.includes(t.abbr);
+    addNews(`Playoffs set. ${confsOf().map(c => c + ': ' + sd.filter(a => S.teams[a].conf === c).map((a, i) => (i + 1) + '. ' + a).join(', ')).join('. ')}. Each No. 1 seed gets a bye.`);
+    return;
+  }
   let B = 2; while (B < sd.length) B *= 2;
   const byes = B - sd.length;
-  S.phase = 'PLAYOFFS';
   S.playoffs = { seeds: sd, round: 0, byes: sd.slice(0, byes), rounds: [pairRound(sd.slice(byes), 0)] };
   for (const t of Object.values(S.teams)) t.lastPlayoff = sd.includes(t.abbr);
   addNews(`Playoffs set: ${sd.map((a, i) => (i + 1) + '. ' + a).join(', ')}${byes ? ` (top ${byes} get a bye)` : ''}.`);
@@ -822,7 +917,7 @@ function advancePlayoffs() {
   if (alive.length > 1) {
     P.round++; P.rounds.push(pairRound(alive, P.round));
     const g = P.rounds[P.round];
-    if (alive.length === 2) addNews(`The Continental Cup: ${S.teams[g[0].home].city} vs ${S.teams[g[0].away].city}!`);
+    if (alive.length === 2) addNews(`The Continental Cup: ${cityLabel(S.teams[g[0].home])} vs ${cityLabel(S.teams[g[0].away])}!`);
     return;
   }
   const g = games[0], champ = alive[0], runner = champ === g.home ? g.away : g.home;
@@ -1019,7 +1114,7 @@ function startDraft() {
   for (let r = 0; r < CONFIG.DRAFT_ROUNDS; r++) order.forEach((abbr, i) => picks.push({ no: r * N + i + 1, round: r + 1, team: (S.pickOwn && S.pickOwn[S.season + '-' + (r + 1) + '-' + abbr]) || abbr, orig: abbr, player: null }));
   S.draft = { picks, cur: 0, board: [] };
   S.phase = 'DRAFT';
-  addNews(`Season ${S.season} draft is open. ${S.teams[order[0]].city} picks first.`);
+  addNews(`Season ${S.season} draft is open. ${cityLabel(S.teams[order[0]])} picks first.`);
 }
 function rookieSalary(no) { return m05(CONFIG.ROOKIE_TOP - (CONFIG.ROOKIE_TOP - CONFIG.ROOKIE_BOTTOM) * (no - 1) / Math.max(1, CONFIG.DRAFT_ROUNDS * nTeams() - 1)); }
 function draftPick(playerId) {
@@ -1093,7 +1188,7 @@ function cpuManage(t, faDay) {
     for (const pos of POS) for (const p of st[pos]) if (!worst || p.ovr < worst.ovr) worst = p;
     if (worst) {
       const fa = Object.values(S.players).filter(p => !p.teamId && !p.prospect && p.pos === worst.pos && p.ovr > worst.ovr + 2 && marketValue(p) <= capSpace(t) - 3).sort((a, b) => b.ovr - a.ovr)[0];
-      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${t.city} signed ${fa.pos} ${playerName(fa)}.`); if (ST_POS.includes(fa.pos) && worst.contract.yearsLeft <= 1) releasePlayer(t, worst); }
+      if (fa && t.roster.length < CONFIG.ROSTER_MAX) { signPlayer(t, fa, marketValue(fa), ri(1, 4), 0); if (fa.ovr >= 72) addNews(`${cityLabel(t)} signed ${fa.pos} ${playerName(fa)}.`); if (ST_POS.includes(fa.pos) && worst.contract.yearsLeft <= 1) releasePlayer(t, worst); }
     }
   }
   // trim roster
@@ -1130,7 +1225,7 @@ function startPreseason() {
   S.phase = 'PRESEASON'; S.faDay = 0;
   for (const t of Object.values(S.teams)) if (t.abbr !== S.user) cpuManage(t, false);
   const fas = Object.values(S.players).filter(p => !p.teamId && !p.prospect).sort((a, b) => b.ovr - a.ovr);
-  for (const p of fas.slice(CONFIG.FA_POOL_MAX)) { NAMESET.delete(p.firstName + ' ' + p.lastName); delete S.players[p.id]; }
+  for (const p of fas.slice(S.pro ? 2 * CONFIG.FA_POOL_MAX : CONFIG.FA_POOL_MAX)) { NAMESET.delete(p.firstName + ' ' + p.lastName); delete S.players[p.id]; }
   for (const p of Object.values(S.players)) if (!p.teamId) { p.offers = 0; }
   addNews(`Preseason ${S.season + 1}. Set your depth chart and staff.`);
   S.season++; S.week = 1;
@@ -1171,7 +1266,7 @@ function autoFillRoster(t) {
       signPlayer(t, fa, Math.min(marketValue(fa), Math.max(CONFIG.MIN_SALARY, capSpace(t))), 1, 0); signed.push(`${pos} ${playerName(fa, true)} (${fmtM(fa.contract.salary)})`);
     }
   }
-  if (signed.length) addNews(`${t.city} filled out the roster: ${signed.join(', ')}.`);
+  if (signed.length) addNews(`${cityLabel(t)} filled out the roster: ${signed.join(', ')}.`);
   return signed;
 }
 // Raise starters' salaries just enough to reach the cap floor (no cash cost)
@@ -1306,4 +1401,4 @@ function autoSimSeason() {
     else if (S.phase === 'FA') { cpuManage(S.teams[S.user], true); advanceFADay(); if (S.phase === 'PRESEASON') return; }
   }
 }
-if (typeof module !== 'undefined') module.exports = { marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };
+if (typeof module !== 'undefined') module.exports = { PRO_TEAMS, teamData, seeds, makeSchedule, marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };

@@ -46,7 +46,7 @@ const INBOX = {
       if (!opp) continue;
       const res = us > them ? 'W' : us < them ? 'L' : 'T', t = S.teams[S.user];
       INBOX.add({ key: `game-${r.season}-${r.week}-${r.home}`, cat: 'games', level: res === 'L' ? 'warn' : 'info',
-        title: `${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}: ${res} ${us}–${them} ${home ? 'vs' : '@'} ${opp.city}`,
+        title: `${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}: ${res} ${us}–${them} ${home ? 'vs' : '@'} ${cityLabel(opp)}`,
         text: INBOX.gameText(r), act: "UI.go('league','standings')", actLabel: 'Standings',
         when: `S${r.season} · ${r.week > seasonWeeks() ? 'Playoffs' : 'Week ' + r.week}`, read: true });   // you just saw this game, so it's filed as read
     }

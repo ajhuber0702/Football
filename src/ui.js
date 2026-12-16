@@ -66,7 +66,7 @@ const UI = {
     const rows = [1, 2, 3].map(s => {
       const i = slotBest(s);
       if (!i) return `<div class="card slot empty"><b>Slot ${s}</b><span class="muted">Empty</span></div>`;
-      const t = TEAMS_DATA.find(x => x.abbr === i.abbr);
+      const t = teamData(i.abbr) || TEAMS_DATA[0];
       return `<div class="card slot" onclick="UI.loadSlot(${s})">${logoSVG(t, 44)}<div class="grow"><b>${esc(i.team)}</b><div class="muted">Season ${i.season} · ${i.rec} · ${i.phase}</div><div class="muted small">${new Date(i.last).toLocaleString()}${i.cloud ? ' · ☁ in your account' : ' · this device only'}</div></div><button class="chip" onclick="event.stopPropagation();UI.deleteSlot(${s})">Delete</button></div>`;
     }).join('');
     UI._onTitle = false;
@@ -111,7 +111,7 @@ const UI = {
       <li><b>Scout</b> players with Scout Points to reveal their real ratings. Unscouted players only show ranges.</li>
       <li><b>Weather</b> changes games a little. <b>Rain</b>: a slick ball, so more drops, fumbles and wild throws. <b>Snow</b>: slower players, worse footing, shorter kicks. <b>Wind</b>: pushes passes and kicks; the arrow under the scoreboard shows which way, and teams switch ends at halftime. Domes are always calm. Check forecasts on the League › Schedule board.</li>
       <li>Hire an <b>OC and DC</b>. Their scheme changes your playbook and how the league plays.</li>
-      <li>14-game season, top 4 make the playoffs, winner lifts the <b>Continental Cup</b>.</li>
+      <li><b>32-team league</b>: two conferences of four divisions, a 17-game season, 7 teams per conference make the playoffs. <b>Classic league</b>: 8 teams, 14 games, top 4 make the playoffs, and the league grows through expansion. The winner lifts the <b>Continental Cup</b>.</li>
       <li>If team funds fall below −$10M at season end, the owner fires you.</li></ul></div>
       <div class="card"><h3>Keyboard (desktop)</h3><p class="muted">WASD/arrows move · Space snap/juke · Q/E juke · R truck · F spin · C dead leg · X stiff arm · 1–4 throw · P pause</p></div></div>`);
   },
@@ -119,7 +119,16 @@ const UI = {
     UI._onTitle = false;
     const slot = [1, 2, 3].find(s => !slotBest(s)) || 1;
     UI.newSlot = slot;
-    const tmpRatings = UI.previewLeague();
+    const kind = UI._leagueKind || 'pro';
+    const tmpRatings = UI.previewLeague(kind);
+    const toggle = `<div class="seg league-seg"><button class="chip ${kind === 'pro' ? 'on' : ''}" onclick="UI._leagueKind='pro';UI.newFranchise()">32 teams</button><button class="chip ${kind === 'classic' ? 'on' : ''}" onclick="UI._leagueKind='classic';UI.newFranchise()">Classic 8</button></div>`;
+    if (kind === 'pro') {
+      const divs = []; for (const t of PRO_TEAMS) if (!divs.includes(t.div)) divs.push(t.div);
+      const list = divs.map(d => `<div class="card"><h3>${d}</h3>${PRO_TEAMS.filter(t => t.div === d).map(t => `<button class="lrow pro-pick" style="--tp:${t.primary}" onclick="UI.pickTeam('${t.abbr}')">${logoSVG(t, 40)}<span class="grow"><b>${esc(t.city)} ${esc(t.name)}</b><span class="muted small">${esc(t.stadium)} · ${t.fans} fans</span></span><span class="pro-ovr"><b>${tmpRatings[t.abbr].ovr}</b><span class="muted small">OVR</span></span></button>`).join('')}</div>`).join('');
+      UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
+        ${toggle}<p class="muted">32 teams, two conferences, eight divisions. Tap a team. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>${list}</div>`);
+      return;
+    }
     const cards = TEAMS_DATA.map(t => {
       const r = tmpRatings[t.abbr];
       return `<div class="team-card" style="--tp:${t.primary};--ts:${t.secondary};--ta:${t.accent}">
@@ -133,19 +142,22 @@ const UI = {
         <button class="btn primary" style="background:${t.primary};color:${contrast(t.primary, '#fff') >= 4.5 ? '#fff' : '#0F172A'}" onclick="UI.pickTeam('${t.abbr}')">Choose ${esc(t.name)}</button></div></div>`;
     }).join('');
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="UI.title()">← Back</button><h2>Choose your team</h2></div>
-      <p class="muted">Swipe to browse. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>
+      ${toggle}<p class="muted">8 teams that grow through expansion. Swipe to browse. Saving to slot ${slot}${slotBest(slot) ? ' (will overwrite)' : ''}.</p>
       <div class="carousel">${cards}</div></div>`);
   },
-  previewLeague() {
-    if (UI._preview) return UI._preview;
+  previewLeague(kind) {
+    kind = kind || 'classic';
+    UI._previews = UI._previews || {};
+    if (UI._previews[kind]) { UI._previewSeed = UI._previews[kind].seed; return UI._previews[kind].out; }
     const seed = (Date.now() ^ 0x9e3779b9) >>> 0; UI._previewSeed = seed;
-    newLeague('IVF', seed);
+    newLeague(kind === 'pro' ? PRO_TEAMS[0].abbr : 'IVF', seed);
     const out = {}; for (const t of Object.values(S.teams)) out[t.abbr] = { ovr: teamRatings(t).overall, space: capSpace(t) };
-    S = null; UI._preview = out; return out;
+    S = null; UI._previews[kind] = { seed, out }; return out;
   },
   pickTeam(abbr) {
-    const t = TEAMS_DATA.find(x => x.abbr === abbr);
-    UI.sheet(`<div class="center">${logoSVG(t, 80)}</div><h3 class="center">Name your franchise</h3>
+    const t = teamData(abbr), r = UI._previews && UI._previews.pro && UI._previews.pro.out[abbr];
+    const info = isProAbbr(abbr) && r ? `<div class="kv"><span>Division</span><b>${t.div}</b></div><div class="kv"><span>Stadium</span><b>${esc(t.stadium)}</b></div><div class="kv"><span>Team overall</span><b>${r.ovr}</b></div><div class="kv"><span>Cap space</span><b>${fmtM(r.space)}</b></div>` : '';
+    UI.sheet(`<div class="center">${logoSVG(t, 80)}</div>${info}<h3 class="center">Name your franchise</h3>
       <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
       <label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>
       <p class="muted small">Colors and logo stay the same.</p>
@@ -153,8 +165,9 @@ const UI = {
   },
   createFranchise(abbr) {
     const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName').value || '').trim().slice(0, 16);
-    newLeague(abbr, UI._previewSeed || (Date.now() >>> 0), { city, name });
-    UI._preview = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
+    const kind = isProAbbr(abbr) ? 'pro' : 'classic', pv = UI._previews && UI._previews[kind];
+    newLeague(abbr, pv ? pv.seed : (Date.now() >>> 0), { city, name });
+    UI._previews = null; UI.slot = UI.newSlot || 1; UI.closeSheet(); UI.autosave(); UI.tab = 'home'; UI.enterHub();
     UI.toast(`Welcome to ${S.teams[abbr].city}!`);
   },
   enterHub() {
@@ -621,7 +634,7 @@ const UI = {
     const sub = UI.sub.league || 'standings';
     let body = '';
     if (sub === 'standings') {
-      body = leagueDivs().map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(t.city)}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
+      body = leagueDivs().map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} ${esc(cityLabel(t))}</span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
         (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span><b>${g.played ? g.as + '–' + g.hs : ''}</b></div>`).join('')).join('')}</div>` : '');
     } else if (sub === 'schedule') {
       const mode = UI.schedMode || 'week', weeks = S.schedule.length;
@@ -859,7 +872,7 @@ const UI = {
   gameOppDrive(info) {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const t = info.team;
-    UI.html('#gOverlay', `<div class="oppcard" onclick="UI.oppContinue()"><div class="row gap">${logoSVG(t, 48)}<div><div class="small muted">${esc(t.city)} drive · ${info.live ? 'you played defense' : 'simulated against your defense'}</div><b class="big-t ${info.pts ? 'neg' : 'pos-t'}">${info.label}${info.pts ? ' +' + info.pts : ''}</b></div></div>
+    UI.html('#gOverlay', `<div class="oppcard" onclick="UI.oppContinue()"><div class="row gap">${logoSVG(t, 48)}<div><div class="small muted">${esc(cityLabel(t))} drive · ${info.live ? 'you played defense' : 'simulated against your defense'}</div><b class="big-t ${info.pts ? 'neg' : 'pos-t'}">${info.label}${info.pts ? ' +' + info.pts : ''}</b></div></div>
       <div class="small">${info.call ? 'Your call: <b>' + info.call + '</b> · ' : ''}${info.plays} plays, ${info.yds} yds${info.clockCost ? ' · ' + info.clockCost + ' s off the clock' : ''}</div><div class="small">${esc(info.line)}</div><div class="muted small mt">Tap to continue</div></div>`);
     clearInterval(UI._oppTimer); UI._oppTimer = setTimeout(UI.oppContinue, 2600);
   },

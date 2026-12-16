@@ -14,6 +14,7 @@ const WEATHER = {
   ICON: { dome: '🏟️', clear: '☀️', cloudy: '⛅', rain: '🌧️', snow: '❄️', wind: '💨' },
   LABEL: { dome: 'Indoors', clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', snow: 'Snow', wind: 'Windy' },
   climate(team) {
+    if (team.climate) return team.climate;
     const s = (team.city + ' ' + (team.stadium || '')).toLowerCase();
     if (/dome|arena/.test(s)) return 'dome';
     if (/mesa|sun|ember|cinder|copper|high noon|canyon|dust/.test(s)) return 'desert';
