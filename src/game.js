@@ -451,7 +451,7 @@ function snap() {
   G.t = 0; G.thrown = false; G.handed = false; G.optionDone = false; G.qbRunner = false; G.optionPitchOpen = true;
   G.canPass = play.type === 'pass';
   G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
-  G.catchSpot = null; G.phase = 'pre';
+  G.catchSpot = null; G.phase = 'pre'; G.fp = null;
   G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
@@ -1073,6 +1073,13 @@ function resolvePass() {
   endPlay('inc', G.drive.los);
 }
 function tackleCheck(c) {
+  // forward progress: once a free defender is on the runner, the furthest point he reached is kept,
+  // so being driven (or spun) backwards in the tackle doesn't cost yards. Retreating with nobody on you still does.
+  const onHim = G.ents.some(d => d.side === 'D' && v2.dist(d, c) < 2.4 &&
+    !((d.pos === 'DL' && d.blockLeft > 0) || (d.pos !== 'DL' && d.rblock > 0)));
+  if (!onHim) G.fp = null;
+  else if (!G.fp || G.fp.who !== c) G.fp = { who: c, y: c.y };
+  else if (c.y > G.fp.y) G.fp.y = c.y;
   for (const d of G.ents) {
     if (d.side !== 'D') continue;
     const engaged = G.ents.some(o => o.side === 'O' && o !== c && o.role !== 'QB' && v2.dist(o, d) < 1.8);
@@ -1103,7 +1110,10 @@ function tackleCheck(c) {
       // runners fall forward through contact (more for strong backs and QB sneaks)
       let fall = sack ? 0 : clamp(Math.max(0, c.vy) * 0.12 + (liveRating(c, 'STR') - 55) / 40, 0, 1.6);
       if (G.play.run && G.play.run.sneak && c === qb) fall += rf(0.2, 0.9) + (liveRating(c, 'STR') - 50) / 90;
-      const spotY = c.y + fall;
+      let spotY = c.y + fall;
+      const fp = !sack && G.fp && G.fp.who === c ? G.fp.y : null;
+      if (fp != null && fp > spotY) { spotY = fp; if (fp - c.y >= 1) floatText('FORWARD PROGRESS', c.x, c.y + 1.5, '#F8FAFC'); }
+      G.fp = null;
       if (spotY < 10) return endPlay('safety', spotY);
       return endPlay(sack ? 'sack' : 'tackle', spotY);
     }
