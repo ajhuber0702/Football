@@ -1,6 +1,6 @@
 /* Gridiron Franchise service worker: works offline, always tries for the newest game first. */
-const CACHE = 'gridiron-832e9cbff8';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=23d92142', '/icons/icon-512.png?v=5f1f27c4', '/icons/apple-touch-icon.png?v=16a840de', '/icons/favicon-32.png?v=d102dfe8', '/brand/mark.webp'].concat('ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ').map(a => '/logos/' + a + '.webp?v=34d5b0fa'));
+const CACHE = 'gridiron-7c1aed03a9';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png?v=23d92142', '/icons/icon-512.png?v=5f1f27c4', '/icons/apple-touch-icon.png?v=16a840de', '/icons/favicon-32.png?v=d102dfe8', '/brand/mark.webp'].concat('ARI ASM ATL BAL BPG BRI BUF CAR CHI CHL CIN CLE CPP CVV DAL DEN DET DMK EFP GBY GCB GHW HOU HPK IND IRR IVF JAX KAN KPM LAA LAN LCL LVG MBB MIA MIN MRS NOR NRF NWE NYA NYN OHP PCS PCT PHI PIT PRM RMO RWR SBG SEA SFO SHL SLC SMH SVS TBY TEN TML TRS WAS WWC'.split(' ').map(a => '/logos/' + a + '.webp?v=2a30b912'));
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
