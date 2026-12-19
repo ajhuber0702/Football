@@ -475,7 +475,7 @@ function snap() {
   G.canPass = play.type === 'pass';
   G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
   G.catchSpot = null; G.phase = 'pre'; G.fp = null;
-  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3', S2: 'WR4' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
+  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3', S2: 'WR4' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null; G.penNote = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
     const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
@@ -872,9 +872,12 @@ function coverageTick(dt, los) {
 function throwFlag(f) {
   if (G.def) return;
   if (G.flag) return; G.flag = f;
-  pushBanner('FLAG ON THE PLAY', '#EAB308', 0.8, true);
+  pushBanner('FLAG · ' + penName(f).toUpperCase(), '#EAB308', 1.2, true);
   floatText('FLAG', f.x != null ? f.x : G.ball.x, (f.y != null ? f.y : G.ball.y) + 1.5, '#FACC15');
 }
+// Suggestion #72: always say which penalty it was and who it was on
+function penName(f) { return (f.type === 'OPI' ? 'Offensive' : 'Defensive') + ' pass interference'; }
+function penWho(f) { const e = f.by; return e && e.p ? ` on ${e.p.lastName} (${e.pos || e.role || ''})` : ''; }
 // who accepts what: the defense takes OPI unless the play already gave them the ball; you get DPI unless you scored
 function penaltyCall(f, reason, spotY) {
   if (f.type === 'OPI') return ['int', 'fumble', 'safety'].includes(reason) ? 'decline' : 'accept';
@@ -889,12 +892,14 @@ function applyPenalty(f) {
     d.los = Math.max(d.conv ? 85 : 11, d.los - yds);
     if (!d.conv && d.firstLine < 110) d.firstLine = Math.max(d.firstLine, d.los + 1);
     pushBanner(`OFFENSIVE PASS INTERFERENCE · ${yds} YDS · REPEAT ${d.conv ? 'THE TRY' : ordinal(Math.min(d.down, 4)).toUpperCase() + ' DOWN'}`, '#EAB308', 1.6);
+    G.penNote = `${penName(f)}${penWho(f)}: ${yds}-yard penalty, ${d.conv ? 'repeat the try' : 'repeat ' + ordinal(Math.min(d.down, 4)) + ' down'}.`;
     if (G.clock <= 0 && !d.conv) { endUserDrive('CLOCK', d.los); return; }
   } else {
     const y = Math.max(d.los + 1, Math.min(f.y, 109));
     d.los = Math.round(y * 2) / 2; d.ballX = clamp(f.x, LIVE.HASH_L, LIVE.HASH_R);
     if (!d.conv) { d.down = 1; d.firstLine = Math.min(d.los + 10, 110); }
     pushBanner(`DEFENSIVE PASS INTERFERENCE · ${Math.round(d.los - los0)} YDS · ${d.conv ? 'REPLAY THE TRY' : 'FIRST DOWN'}`, '#EAB308', 1.6);
+    G.penNote = `${penName(f)}${penWho(f)}: ${Math.round(d.los - los0)}-yard penalty, spotted where the foul happened. ${d.conv ? 'Replay the try.' : 'Automatic first down.'}`;
   }
   AUDIO.whistle();
   toPlaySelect();
@@ -916,7 +921,7 @@ function penaltyChoice() {
 function acceptPenalty(yes) {
   if (G.state !== 'PEN_CHOICE') return; AUDIO.init(); AUDIO.click();
   const P = G.penChoice; G.penChoice = null; UI.html('#gOverlay', '');
-  if (yes) applyPenalty(P.flag); else { pushBanner('PENALTY DECLINED', '#EAB308', 0.8, true); G.state = 'DEAD'; evalDeadBall(); }
+  if (yes) applyPenalty(P.flag); else { pushBanner('PENALTY DECLINED', '#EAB308', 0.8, true); G.penNote = `${penName(P.flag)}${penWho(P.flag)}: you declined it and kept the play.`; G.state = 'DEAD'; evalDeadBall(); }
 }
 function handoff(r) {
   G.handed = true; G.carrier = r; if (!G.def) G.ctrl = r; G.ball.state = 'held'; G.ball.holder = r; G.phase = 'run'; G.canPass = false; r.route = null; r.blocker = false; r.burst = (G.play.run && (G.play.run.draw || G.play.type === 'jet')) ? 1.0 : 0.5;
@@ -1203,7 +1208,7 @@ function endPlay(reason, spotY) {
     const call = penaltyCall(G.flag, reason, spotY), f = G.flag; G.flag = null;
     if (call === 'accept') { G.penalty = f; reason = 'pen'; G.deadReason = 'pen'; spotY = d.los; G.deadSpot = d.los; }
     else if (call === 'ask') G.penChoice = { flag: f, spotY, reason };
-    else pushBanner('FLAG DECLINED', '#EAB308', 0.8, true);
+    else { pushBanner(penName(f).toUpperCase() + ' · DECLINED', '#EAB308', 1.1, true); G.penNote = `${penName(f)}${penWho(f)}: declined, ${f.type === 'OPI' ? 'the defense kept the result of the play' : 'you kept the touchdown'}.`; }
   }
   const gained = (reason === 'inc' || reason === 'int' || reason === 'pen') ? 0 : Math.round((spotY - d.los) * 2) / 2;
   settleBegin(reason, spotY);

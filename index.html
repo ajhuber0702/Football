@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 16:07">
-<script>window.APP_VER = "v1.15"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 16:11">
+<script>window.APP_VER = "v1.16"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -148,6 +148,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #emoBtn{position:absolute;top:calc(var(--sat) + 132px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-size:22px;line-height:1;padding:0}
 #emoBar{position:absolute;top:calc(var(--sat) + 128px);right:62px;display:flex;gap:4px;padding:6px;border-radius:14px;background:rgba(15,23,42,.92);box-shadow:0 4px 14px rgba(0,0,0,.4)}#emoBar button{width:40px;height:40px;border:0;border-radius:10px;background:#1E293B;font-size:22px;line-height:1;padding:0}
 .emofly{position:absolute;top:38%;display:flex;flex-direction:column;align-items:center;pointer-events:none;animation:emofly 2.2s ease-out forwards}.emofly span{font-size:64px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}.emofly b{font-size:12px;color:#fff;background:rgba(15,23,42,.8);border-radius:8px;padding:1px 6px;margin-top:2px}.emofly.theirs{left:16px}.emofly.mine{right:16px}.emofly.mine span{font-size:44px}@keyframes emofly{0%{transform:translateY(20px) scale(.5);opacity:0}15%{transform:translateY(0) scale(1.1);opacity:1}75%{opacity:1}100%{transform:translateY(-90px) scale(1);opacity:0}}
+.pennote{font-size:12px;line-height:1.3;color:#FDE68A;background:rgba(234,179,8,.14);border:1px solid rgba(234,179,8,.5);border-radius:10px;padding:6px 8px;margin:0 0 6px}
 .h2hlive{position:absolute;top:calc(var(--sat) + 114px);left:12px;background:#DC2626;color:#fff;font-weight:900;font-size:12px;letter-spacing:1px;padding:4px 8px;border-radius:8px;animation:pulse2 1s ease-in-out infinite alternate}@keyframes pulse2{to{opacity:.6}}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dfbook{align-items:center}.dfcards{gap:6px;padding-bottom:2px}.dfcard{flex:0 0 auto;width:92px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px;border-radius:10px;background:#0F172A;border:2px solid #334155;color:#F8FAFC;font:inherit}.dfcard svg{width:100%;height:auto;display:block;border-radius:6px}.dfcard b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.dfcard .dfcf{font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#F26A1B;text-align:left}.dfcard.on{border-color:#FACC15;background:#1E293B;box-shadow:0 0 0 2px rgba(250,204,21,.25)}.dffam{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#F26A1B;padding:0 2px 0 6px}.ngwxm{font-size:11px;color:#94A3B8;text-align:center;margin:-2px 4px 8px;line-height:1.35}.ngwxm b{color:#E2E8F0;font-weight:600}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.dfdc{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:5px 8px;border-radius:10px;border:1px solid #F26A1B;background:rgba(242,106,27,.12);color:#F8FAFC;font:inherit;font-size:12px;line-height:1.25}.dfdc b{color:#FACC15}.dfdc u{text-decoration:none;font-size:10px;color:#F26A1B}.dfdc i{font-style:normal;font-size:11px;color:#CBD5E1}.dfdc.ok{border-color:#16A34A;background:rgba(22,163,74,.12)}.dfcard.dcpick{border-color:#F26A1B}.dfcard.dcpick.on{border-color:#FACC15}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.sugkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.sugsent{font-size:12px;color:#CBD5E1;padding:4px 0;border-top:1px solid #1E293B}.sugsent b{text-transform:uppercase;font-size:10px;color:#F26A1B;margin-right:4px}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.dfgo{display:flex;gap:6px}.dfgo .defsnap{flex:1 1 auto}.simdef{flex:0 0 auto;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:14px;padding:4px 12px}.simdef span{font-size:10px;font-weight:500;opacity:.75}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
@@ -2963,7 +2964,7 @@ function snap() {
   G.canPass = play.type === 'pass';
   G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
   G.catchSpot = null; G.phase = 'pre'; G.fp = null;
-  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3', S2: 'WR4' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
+  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3', S2: 'WR4' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null; G.penNote = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
     const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
@@ -3360,9 +3361,12 @@ function coverageTick(dt, los) {
 function throwFlag(f) {
   if (G.def) return;
   if (G.flag) return; G.flag = f;
-  pushBanner('FLAG ON THE PLAY', '#EAB308', 0.8, true);
+  pushBanner('FLAG · ' + penName(f).toUpperCase(), '#EAB308', 1.2, true);
   floatText('FLAG', f.x != null ? f.x : G.ball.x, (f.y != null ? f.y : G.ball.y) + 1.5, '#FACC15');
 }
+// Suggestion #72: always say which penalty it was and who it was on
+function penName(f) { return (f.type === 'OPI' ? 'Offensive' : 'Defensive') + ' pass interference'; }
+function penWho(f) { const e = f.by; return e && e.p ? ` on ${e.p.lastName} (${e.pos || e.role || ''})` : ''; }
 // who accepts what: the defense takes OPI unless the play already gave them the ball; you get DPI unless you scored
 function penaltyCall(f, reason, spotY) {
   if (f.type === 'OPI') return ['int', 'fumble', 'safety'].includes(reason) ? 'decline' : 'accept';
@@ -3377,12 +3381,14 @@ function applyPenalty(f) {
     d.los = Math.max(d.conv ? 85 : 11, d.los - yds);
     if (!d.conv && d.firstLine < 110) d.firstLine = Math.max(d.firstLine, d.los + 1);
     pushBanner(`OFFENSIVE PASS INTERFERENCE · ${yds} YDS · REPEAT ${d.conv ? 'THE TRY' : ordinal(Math.min(d.down, 4)).toUpperCase() + ' DOWN'}`, '#EAB308', 1.6);
+    G.penNote = `${penName(f)}${penWho(f)}: ${yds}-yard penalty, ${d.conv ? 'repeat the try' : 'repeat ' + ordinal(Math.min(d.down, 4)) + ' down'}.`;
     if (G.clock <= 0 && !d.conv) { endUserDrive('CLOCK', d.los); return; }
   } else {
     const y = Math.max(d.los + 1, Math.min(f.y, 109));
     d.los = Math.round(y * 2) / 2; d.ballX = clamp(f.x, LIVE.HASH_L, LIVE.HASH_R);
     if (!d.conv) { d.down = 1; d.firstLine = Math.min(d.los + 10, 110); }
     pushBanner(`DEFENSIVE PASS INTERFERENCE · ${Math.round(d.los - los0)} YDS · ${d.conv ? 'REPLAY THE TRY' : 'FIRST DOWN'}`, '#EAB308', 1.6);
+    G.penNote = `${penName(f)}${penWho(f)}: ${Math.round(d.los - los0)}-yard penalty, spotted where the foul happened. ${d.conv ? 'Replay the try.' : 'Automatic first down.'}`;
   }
   AUDIO.whistle();
   toPlaySelect();
@@ -3404,7 +3410,7 @@ function penaltyChoice() {
 function acceptPenalty(yes) {
   if (G.state !== 'PEN_CHOICE') return; AUDIO.init(); AUDIO.click();
   const P = G.penChoice; G.penChoice = null; UI.html('#gOverlay', '');
-  if (yes) applyPenalty(P.flag); else { pushBanner('PENALTY DECLINED', '#EAB308', 0.8, true); G.state = 'DEAD'; evalDeadBall(); }
+  if (yes) applyPenalty(P.flag); else { pushBanner('PENALTY DECLINED', '#EAB308', 0.8, true); G.penNote = `${penName(P.flag)}${penWho(P.flag)}: you declined it and kept the play.`; G.state = 'DEAD'; evalDeadBall(); }
 }
 function handoff(r) {
   G.handed = true; G.carrier = r; if (!G.def) G.ctrl = r; G.ball.state = 'held'; G.ball.holder = r; G.phase = 'run'; G.canPass = false; r.route = null; r.blocker = false; r.burst = (G.play.run && (G.play.run.draw || G.play.type === 'jet')) ? 1.0 : 0.5;
@@ -3691,7 +3697,7 @@ function endPlay(reason, spotY) {
     const call = penaltyCall(G.flag, reason, spotY), f = G.flag; G.flag = null;
     if (call === 'accept') { G.penalty = f; reason = 'pen'; G.deadReason = 'pen'; spotY = d.los; G.deadSpot = d.los; }
     else if (call === 'ask') G.penChoice = { flag: f, spotY, reason };
-    else pushBanner('FLAG DECLINED', '#EAB308', 0.8, true);
+    else { pushBanner(penName(f).toUpperCase() + ' · DECLINED', '#EAB308', 1.1, true); G.penNote = `${penName(f)}${penWho(f)}: declined, ${f.type === 'OPI' ? 'the defense kept the result of the play' : 'you kept the touchdown'}.`; }
   }
   const gained = (reason === 'inc' || reason === 'int' || reason === 'pen') ? 0 : Math.round((spotY - d.los) * 2) / 2;
   settleBegin(reason, spotY);
@@ -6476,6 +6482,7 @@ const UI = {
     const togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     UI.html('#gOverlay', `<div class="playbook">
       <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
+      ${G.penNote ? `<div class="pennote">🚩 ${esc(G.penNote)}</div>` : ''}
       <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
       ${d.down === 4 && !d.conv ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
       <div class="pbtabs">${[['COACH', '★ Coach'], ['FAV', '♥ Favorites'], ...PLAY_CATS, ['MINE', '✎ Mine']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
