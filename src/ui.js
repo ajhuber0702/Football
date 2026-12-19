@@ -49,12 +49,37 @@ const UI = {
   autosave() { if (!S || S.exhibition) return; S.slot = UI.slot; UI._savedAt = Date.now(); const tag = document.getElementById('saveTag'); if (tag) { tag.textContent = '✓ Saved'; tag.classList.remove('flash'); void tag.offsetWidth; tag.classList.add('flash'); } if (!saveGame(UI.slot)) UI.toast('Could not save on this device (storage full?)', 'bad'); cloudQueue(UI.slot); },
   cloudLabel() { const st = CLOUD.status; if (st === 'unavailable') return UI.standalone() ? (PWA.installed() ? 'Saves are kept in this app on your phone. Use Download save file in the ☰ menu for a backup.' : 'Saves are kept in this browser. Use Download save file in the ☰ menu for a backup.') : 'Cloud save is unavailable here, so saves stay on this device only. Use Export save for a backup.'; if (st === 'connecting') return 'Connecting to cloud save…'; if (st === 'saving') return 'Saving to your Claude account…'; if (st === 'error') return CLOUD.lastErr; if (CLOUD.lastOk) return 'Saved to your Claude account at ' + new Date(CLOUD.lastOk).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'; return 'Cloud save is on. Your saves are stored privately in your Claude account.'; },
   cloudChanged() { const el = document.getElementById('cloudStatus'); if (el) { el.textContent = UI.cloudLabel(); el.className = 'cloudline ' + CLOUD.status; } if (UI._onTitle && !document.querySelector('#modal.open')) UI.title(); },
-  sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; },
+  sheet(h) { const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="sheet">${h}</div>`; m.className = 'open'; UI.sheetDrag(m.querySelector('.sheet')); },
+  // iOS sheets: pull down from the top to close
+  sheetDrag(sh) {
+    if (!sh) return; let y0 = null, dy = 0, pid = null, cap = false;
+    const skip = t => t.closest('input,textarea,select,.sw,.pd-field,.posgrid,.pbgrid');
+    const move = d => { dy = d; sh.classList.add('drag'); sh.style.transform = `translateY(${Math.max(0, d)}px)`; };
+    const finish = () => { y0 = null; cap = false; sh.classList.remove('drag');
+      if (dy > Math.min(140, sh.offsetHeight * 0.25)) { sh.style.transform = 'translateY(100%)'; setTimeout(() => { if (sh.isConnected) UI.closeSheet(); }, 200); }
+      else sh.style.transform = ''; dy = 0; };
+    // touch (phones): only when the sheet is scrolled to the top and the finger moves down; otherwise it scrolls as usual
+    sh.addEventListener('touchstart', e => { if (e.touches.length !== 1 || skip(e.target)) { y0 = null; return; } y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    sh.addEventListener('touchmove', e => { if (y0 == null) return; const d = e.touches[0].clientY - y0;
+      if (sh.scrollTop <= 0 && (d > 0 || sh.classList.contains('drag'))) { if (e.cancelable) e.preventDefault(); move(d); } else if (!sh.classList.contains('drag')) y0 = null; }, { passive: false });
+    sh.addEventListener('touchend', () => { if (y0 != null || sh.classList.contains('drag')) finish(); });
+    sh.addEventListener('touchcancel', () => { if (sh.classList.contains('drag')) { dy = 0; finish(); } });
+    // mouse (desktop testing)
+    sh.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || sh.scrollTop > 0 || skip(e.target)) return; y0 = e.clientY; dy = 0; pid = e.pointerId; });
+    sh.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || y0 == null || e.pointerId !== pid) return; const d = e.clientY - y0;
+      if (d > 6) { if (!cap) { cap = true; try { sh.setPointerCapture(pid); } catch (_) {} } move(d); } else if (d < -4) { y0 = null; sh.style.transform = ''; } });
+    const end = e => { if (e.pointerType !== 'mouse' || y0 == null || e.pointerId !== pid) return; finish(); };
+    sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+  },
   closeSheet() {
     $('#modal').className = ''; $('#modal').innerHTML = '';
     if (UI._sugResume) { UI._sugResume = false; if (typeof G !== 'undefined' && G && G.paused) { G.paused = false; UI.togglePause(); } }   // back to the pause menu
   },
-  confirm(title, body, okLabel, fn) { UI._confirmFn = fn; UI.sheet(`<h3>${title}</h3><p class="muted">${body}</p><div class="row gap"><button class="btn ghost" onclick="UI.closeSheet()">Cancel</button><button class="btn primary" onclick="UI.closeSheet();UI._confirmFn()">${okLabel}</button></div>`); },
+  // iOS alert: title, message, Cancel | action (red for destructive actions)
+  confirm(title, body, okLabel, fn) {
+    UI._confirmFn = fn; const destr = /release|delete|cut|quit|fire|reset|remove|discard|overwrite/i.test(okLabel);
+    const m = $('#modal'); m.innerHTML = `<div class="sheet-bg" onclick="UI.closeSheet()"></div><div class="ios-alert" role="alertdialog"><div class="ia-body"><h3>${title}</h3><p>${body}</p></div><div class="ia-btns"><button onclick="UI.closeSheet()">Cancel</button><button class="${destr ? 'destr' : ''}" onclick="UI.closeSheet();UI._confirmFn()">${okLabel}</button></div></div>`; m.className = 'open';
+  },
 
   /* ---------- title & setup ---------- */
   title() {
