@@ -21,10 +21,16 @@ const UI = {
     const r = document.documentElement.style;
     r.setProperty('--team-primary', t.primary); r.setProperty('--team-secondary', t.secondary); r.setProperty('--team-accent', t.accent);
     r.setProperty('--on-primary', contrast(t.primary, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A');
-    const dark = contrast(t.primary, '#111827') < 1.8, bb = dark ? t.accent : t.primary;
+    const bb = [t.primary, t.accent].find(c => c && c[0] === '#' && contrast(c, '#111827') >= 1.8) || UI.brighten(t.primary, '#111827', 2.2);
     r.setProperty('--btn-bg', bb); r.setProperty('--btn-fg', contrast(bb, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A');
     r.setProperty('--accent-safe', contrast(t.accent, '#111827') >= 3 ? t.accent : '#FACC15');
+    // one selection color across the app: the team's button color, and a text-safe version of it for outlines and icons
+    r.setProperty('--sel', bb); r.setProperty('--on-sel', contrast(bb, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A');
+    r.setProperty('--sel-text', UI.brighten(bb, '#0F172A', 3));
   },
+  // mix a color toward white until it reads on the given background
+  brighten(c, bg, min) { const [r, g, b] = hexRgb(c); for (let k = 0; k <= 10; k++) { const m = v => Math.round(v + (255 - v) * k / 10).toString(16).padStart(2, '0'), h = '#' + m(r) + m(g) + m(b); if (contrast(h, bg) >= min) return h; } return '#F8FAFC'; },
+  themeReset() { const r = document.documentElement.style; ['--team-primary', '--team-secondary', '--team-accent', '--on-primary', '--btn-bg', '--btn-fg', '--accent-safe', '--sel', '--on-sel', '--sel-text'].forEach(k => r.removeProperty(k)); },
   money(x) { return `<span class="num ${x < 0 ? 'neg' : ''}">${fmtM(x)}</span>`; },
   ovrBadge(v, range) {
     const cls = v >= 85 ? 'gold' : v >= 75 ? 'green' : v >= 65 ? 'gray' : 'red';
@@ -43,7 +49,7 @@ const UI = {
 
   /* ---------- title & setup ---------- */
   title() {
-    UI.stopGame(); document.body.classList.add('dark-title'); UI._onTitle = true;
+    UI.stopGame(); UI.themeReset(); document.body.classList.add('dark-title'); UI._onTitle = true;
     const hasAny = [1, 2, 3].some(s => slotBest(s));
     UI.html('#app', `<div class="title-screen"><div class="stripes"></div>
       <div class="title-inner">
@@ -859,11 +865,9 @@ const UI = {
     else if (cat === 'MINE') list = Object.keys(PLAYS).filter(n => PLAYS[n].custom);
     else if (cat === 'FAV') list = UI.favs().filter(n => PLAYS[n]);
     else list = Object.keys(PLAYS).filter(n => PLAYS[n].cat === cat && !PLAYS[n].custom).sort((a, b) => avail.includes(b) - avail.includes(a));
-    const togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     UI.html('#gOverlay', `<div class="playbook">
-      <div class="pb-head">${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'Own ' + Math.round(d.los - 10) : 'Opp ' + Math.round(110 - d.los)}</div>
       ${G.penNote ? `<div class="pennote">🚩 ${esc(G.penNote)}</div>` : ''}
-      <div class="coachbox">${logoSVG(G.user, 34)}<div class="grow"><div class="small muted">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'} suggests</div><b>${sug.name}</b><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
+      <div class="coachbox"><div class="grow"><div class="cb-l">${oc ? 'OC ' + esc(oc.lastName) : 'Your staff'}: <b>${sug.name}</b></div><div class="small">${esc(sug.reason)}</div></div><button class="btn primary sm" onclick="UI.runSuggestion()">${sug.special ? 'Do it' : 'Run it'}</button></div>
       ${d.down === 4 && !d.conv ? (() => { const fg = fgInfo(); return `<div class="stbar"><span class="small">4th down:</span><button class="chip" onclick="specialTeams('PUNT')">Punt</button>${fg.p > 0 ? `<button class="chip" onclick="specialTeams('FIELD GOAL')">Field goal · ${fg.dist} yds · ${Math.round(fg.p * 100)}%</button>` : '<span class="small muted">Out of field goal range</span>'}<span class="small muted">or pick a play to go for it</span></div>`; })() : ''}
       <div class="pbtabs">${[['COACH', '★ Coach'], ['FAV', '♥ Favorites'], ...PLAY_CATS, ['MINE', '✎ Mine']].map(([k, l]) => `<button class="${cat === k ? 'on' : ''}" onclick="UI.pbCat='${k}';UI.gamePlaySelect()">${l}</button>`).join('')}</div>
       <div class="pbgrid">${list.map(card).join('')}${cat === 'MINE' ? `<button class="playcard pd-new" onclick="PD.open(null,'game')" ${MYPLAYS.list.length >= MYPLAYS.MAX ? 'disabled' : ''}><b>+ Draw a play</b><span class="small">Design your own routes</span></button>${list.length ? `<button class="playcard pd-new" onclick="UI.pickEditPlay()"><b>✎ Edit a play</b><span class="small">Change or delete one of yours</span></button>` : ''}` : (list.length ? '' : cat === 'FAV' ? '<p class="small muted fav-empty">No favorites yet. Tap the ♡ on the top left of any play to add it here.</p>' : '<p class="small muted">Or pick a play from the tabs to go for it.</p>')}</div></div>`);
