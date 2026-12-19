@@ -153,7 +153,9 @@ const PRO_TEAMS = [
 // Alex (Dec 16): the 32-team league shows nicknames and crests again, so no team is location-only now.
 function plainTeam(t, st = S) { return false; }
 // 32-team league teams (and teams in a 32-team save) use the plain half-and-half circle logo (#28), with nicknames shown
-function splitLogoTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
+// 32-team league teams whose NFL-style crest is finished show it; the rest keep the plain half-and-half circle (#28)
+const PRO_CRESTS_READY = 'BUF MIA NWE NYA BAL CIN CLE PIT HOU IND JAX TEN DEN KAN LVG LAA DAL NYN PHI CHI SFO'.split(' ');
+function splitLogoTeam(t, st = S) { return !!t && !PRO_CRESTS_READY.includes(t.abbr) && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
 function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
 // Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
 function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }

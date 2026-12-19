@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 18:29">
-<script>window.APP_VER = "v2.8"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 12:35">
+<script>window.APP_VER = "v2.9"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "9af5697e";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -555,7 +555,9 @@ const PRO_TEAMS = [
 // Alex (Dec 16): the 32-team league shows nicknames and crests again, so no team is location-only now.
 function plainTeam(t, st = S) { return false; }
 // 32-team league teams (and teams in a 32-team save) use the plain half-and-half circle logo (#28), with nicknames shown
-function splitLogoTeam(t, st = S) { return !!t && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
+// 32-team league teams whose NFL-style crest is finished show it; the rest keep the plain half-and-half circle (#28)
+const PRO_CRESTS_READY = 'BUF MIA NWE NYA BAL CIN CLE PIT HOU IND JAX TEN DEN KAN LVG LAA DAL NYN PHI CHI SFO'.split(' ');
+function splitLogoTeam(t, st = S) { return !!t && !PRO_CRESTS_READY.includes(t.abbr) && (isProAbbr(t.abbr) || !!(st && st.pro && !TEAMS_DATA.some(d => d.abbr === t.abbr))); }
 function sharesCity(t, st = S) { const pool = st && st.teams ? Object.values(st.teams) : PRO_TEAMS; return pool.some(o => o.abbr !== t.abbr && o.city === t.city); }
 // Full display name: "Buffalo", "New York AFC" / "New York NFC"; classic teams keep "Ironvale Forgers"
 function teamLabel(t, st = S) { if (!t) return ''; if (!plainTeam(t, st)) return t.city + ' ' + t.name; return sharesCity(t, st) ? t.city + ' ' + (t.conf || t.abbr) : t.city; }
