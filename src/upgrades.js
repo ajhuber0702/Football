@@ -22,7 +22,10 @@ const CC = {
     p.ovr = ovrOf(p.ratings, p.pos); if (p.ovr > p.potential) p.potential = p.ovr;
     AUDIO.init(); AUDIO.click(); vibrate(8);
     const pill = document.getElementById('ccPill'); if (pill) pill.textContent = S.cc;
-    UI.autosave(); UI.playerCard(id);
+    UI.autosave();
+    // refresh the screen behind the card (roster OVRs, depth chart) so it is current when the card closes
+    if (document.querySelector('.hub')) { const c = document.getElementById('content'), y = c ? c.scrollTop : 0; UI.render(); const c2 = document.getElementById('content'); if (c2) c2.scrollTop = y; }
+    UI.playerCard(id);
     if (p.ovr > before) UI.toast(`${playerName(p, true)} is now ${p.ovr} OVR`);
   },
   // after each of your games (played or simmed)

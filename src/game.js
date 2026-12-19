@@ -260,9 +260,16 @@ function liveRating(e, k) {
     if (mine < theirs) v += 5;
   }
   if (e.p.morale > 85) v += 2; else if (e.p.morale < 30) v -= 3;
+  if (!G.h2h && ((e.side === 'D') !== !!G.def)) v += diffCfg().cpu;   // Suggestion #48: difficulty shifts the computer's players
   return clamp(v, 1, 110);
 }
 const GAME_LENGTHS = { short: 120, normal: 180, long: 240 };
+// Suggestion #48: difficulty levels for live games (a setting on this phone, like game length).
+//   cpu: rating points added to the computer's players on the field; react: extra time before the defense reacts
+//   when you have the ball; sim: change in the opponent's touchdown chance on drives that are simmed.
+const DIFFS = { easy: { label: 'Easy', cpu: -7, react: 0.06, sim: -0.03 }, normal: { label: 'Normal', cpu: 0, react: 0, sim: 0 }, hard: { label: 'Hard', cpu: 5, react: -0.04, sim: 0.025 } };
+function diffKey() { try { const k = localStorage.getItem('cgl_diff'); return DIFFS[k] ? k : 'normal'; } catch (e) { return 'normal'; } }
+function diffCfg() { return DIFFS[(typeof G !== 'undefined' && G && G.diff) || diffKey()] || DIFFS.normal; }
 function gameLengthKey() { try { return localStorage.getItem('cgl_len') || 'normal'; } catch (e) { return 'normal'; } }
 function gameHalfLen() { return GAME_LENGTHS[gameLengthKey()] || CONFIG.HALF_SECONDS; }
 function startLiveGame(opts) {
@@ -284,6 +291,7 @@ function startLiveGame(opts) {
   };
   // home field: the home crowd makes life a little easier for the home side (2-phone games stay neutral)
   G.homeEdge = opts.h2h ? 0 : g.home === S.user ? 1 : -1;
+  G.diff = opts.h2h ? 'normal' : diffKey();
   G.oppR.defense += G.homeEdge > 0 ? -1.0 : G.homeEdge < 0 ? 1.5 : 0;
   G.wx = WEATHER.forGame(g); G.wxFx = WEATHER.fx(G.wx);
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
@@ -339,7 +347,8 @@ function setupFormation(playName) {
   G.motion = null;
   const u = G.uSt, o = G.oSt;
   const fx = x => clamp(bx + x, 2, LIVE.FIELD_W - 2);
-  const F = LIVE.FORMATION;
+  // Suggestion #49: a play from your designer can set where the receivers and the RB line up
+  const P = playName && PLAYS[playName], F = Object.assign({}, LIVE.FORMATION, P && P.spots ? P.spots : {});
   ents.push(mkEnt(u.QB[0], 'O', 'QB', fx(F.QB[0]), los + F.QB[1]));
   ents.push(mkEnt(u.RB[0], 'O', 'RB', fx(F.RB[0]), los + F.RB[1]));
   ents.push(mkEnt(u.OL[0], 'O', 'OL1', fx(F.OL1[0]), los + F.OL1[1]));
@@ -434,6 +443,7 @@ function snap() {
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
   G.diffSpeed = 1 + 0.08 * diff;
+  if (!G.h2h && !G.def) G.react = Math.max(0.06, G.react + diffCfg().react);
   let blitz = 0.10 + 0.25 * diff + (G.stacked ? 0.12 : 0) + (G.oppDc && G.oppDc.scheme === 'Blitz Heavy' ? 0.20 * schemeMult(G.oppDc) : 0);
   G.blitzers = new Set(); for (const r of ['LB1', 'LB2']) if (chance(blitz * 0.6)) G.blitzers.add(r);
   const passLike = play.type === 'pass' || (play.run && (play.run.draw || play.run.qbdraw));
@@ -1226,6 +1236,7 @@ function evalDeadBall() {
   }
   if (r === 'safety') { G.score.opp += 2; pushBanner(`${G.opp.abbr} GETS THE FREE KICK`, '#475569', 0.9, true); G.state = 'TURNOVER'; G.stateT = 0; G.toSpot = spot; G.toKind = 'SAFETY'; return; }
   const gained = G.lastGain;
+  clockRunoff(r);
   if (r === 'inc') AUDIO.incomplete();
   const newLos = r === 'inc' ? d.los : spot;
   let x = d.nextX != null ? d.nextX : d.ballX; if (x < LIVE.HASH_L) x = LIVE.HASH_L; if (x > LIVE.HASH_R) x = LIVE.HASH_R; d.ballX = x; d.nextX = null;
@@ -1239,6 +1250,15 @@ function evalDeadBall() {
   }
   if (G.clock <= 0) { endUserDrive('CLOCK', d.los); return; }
   toPlaySelect();
+}
+// Suggestion #56: real clock rules, the same for both sides. After a tackle in bounds or a sack the clock keeps running
+// through the huddle (about 6 game-seconds on a 3:00 half); an incompletion, going out of bounds, a score, a turnover
+// or a penalty stops it until the next snap.
+const CLOCK_RUNOFF = 6;
+function clockRunoff(reason) {
+  if (reason !== 'tackle' && reason !== 'sack') return;
+  if (G.drive && G.drive.conv) return;
+  G.clock = Math.max(0, G.clock - Math.round(CLOCK_RUNOFF * G.halfLen / 180));
 }
 function fgInfo() { const d = G.drive, dist = Math.round(110 - d.los + 17); let p = dist > 62 ? 0 : clamp(0.99 - Math.max(0, dist - 25) * 0.014, 0.05, 0.99); if (p > 0 && G.wx) { const w = WEATHER.wind(); p = clamp(p - Math.abs(w.x) * 0.004 * dist / 30 + w.y * 0.002 - (G.wx.type === 'snow' ? 0.05 : G.wx.type === 'rain' ? 0.02 : 0), 0.03, 0.99); } return { dist, p }; }
 function specialTeams(kind) {
@@ -1289,7 +1309,7 @@ function runOppDrive(short) {
 function resolveOppDrive(call) {
   if (G.state !== 'DEF_CALL') return;
   const short = G.pendingShort;
-  const mods = defMods(call); { const wm = WEATHER.simMods(G.wx); mods.td += wm.td; mods.fg += wm.fg; mods.to += wm.to; } if (G.homeEdge) { mods.td -= 0.015 * G.homeEdge; mods.to += 0.01 * G.homeEdge; } if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false;
+  const mods = defMods(call); { const wm = WEATHER.simMods(G.wx); mods.td += wm.td; mods.fg += wm.fg; mods.to += wm.to; } if (G.homeEdge) { mods.td -= 0.015 * G.homeEdge; mods.to += 0.01 * G.homeEdge; } if (G.pinned) { mods.td -= 0.05; mods.fg -= 0.02; } G.pinned = false; if (!G.h2h) mods.td += diffCfg().sim;
   const r = simDrive(G.opp, G.user, short, true, mods); G.lastOppResult = r.result;
   r.call = call;
   G.score.opp += r.pts;
@@ -1348,10 +1368,13 @@ function doMove(type, dir) {
   if (G.state !== 'LIVE' && G.state !== 'RETURN') return false;
   const c = G.carrier;
   if (!c || c !== G.ctrl || G.jukeCd > 0 || G.jukesUsed >= G.jukesMax) return false;
-  const agi = liveRating(c, 'AGI') / 99, sp = Math.hypot(c.vx, c.vy), fx = sp > 0.5 ? c.vx / sp : c.fx, fy = sp > 0.5 ? c.vy / sp : c.fy;
+  const agi = liveRating(c, 'AGI') / 99, sp = Math.hypot(c.vx, c.vy); let fx = sp > 0.5 ? c.vx / sp : c.fx, fy = sp > 0.5 ? c.vy / sp : c.fy;
   c.move = { type, t: 0, dur: MOVE_INFO[type][1], used: false };
-  if (type === 'juke') {   // hard sideways cut relative to the way he's running
-    dir = dir || 1; const px = fy * dir, py = -fx * dir, v = entSpeed(c);
+  if (type === 'juke') {   // hard sideways cut
+    // Suggestion #58/#53: left/right is relative to the screen (camera), not to the way he faces, and a juke never
+    // sends him backwards: the sideways burst is straight across the screen and keeps a little upfield drive.
+    dir = dir || 1; const v = entSpeed(c), px = dir, py = 0;
+    fx = 0; fy = Math.max(0.35, fy);
     // Suggestion #35: a real sideways jump. The cut is held for its first part even while you push the stick upfield,
     // so the juke carries him about 2.5-3.5 yards to the side instead of being straightened out at once.
     const lat = v * (1.05 + 0.3 * agi);
@@ -1541,6 +1564,11 @@ function tick(dt) {
   // look downfield while the QB holds the ball so routes stay on screen
   const qbHolding = G.ball && G.ball.state === 'held' && G.ball.holder && G.ball.holder.role === 'QB' && !G.thrown;
   if (G.state === 'PRE_SNAP' || (G.state === 'LIVE' && qbHolding && G.drive && G.ball.y <= G.drive.los + 0.5)) target += LIVE.LOOK_AHEAD;
+  // before the snap keep the line and the backfield above the bottom panel (the defensive playbook strip is tall)
+  if (G.state === 'PRE_SNAP' && G.drive && VIEW.ppy) {
+    const botPad0 = VIEW.botPad || 110, maxCam = G.drive.los - (G.def ? 7.5 : 5) + (VIEW.H - botPad0 - 8 - VIEW.H * LIVE.CAM_FRAC) / VIEW.ppy;
+    if (target > maxCam) target = maxCam;
+  }
   G.camY += (target - G.camY) * LIVE.CAM_LERP;
   // keep both end zones fully visible between the scoreboard and the play buttons
   const topPad = (VIEW.safeTop || 0) + LIVE.HUD_PX, botPad = VIEW.botPad || 110, F = VIEW.H * LIVE.CAM_FRAC;
@@ -1587,14 +1615,23 @@ function render() {
   G.badges = [];
   for (const e of G.ents) {
     const x = sx(e.x), gy = sy(e.y), y = gy - (e.hop || 0) * ppy * 0.55;
-    if (G.state === 'LIVE' && G.canPass && !G.thrown && e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && G.play.type === 'pass' && !e.blocker) {
+    // Suggestion #50: the receiver numbers also show before the snap (your pass plays), and on defense on the
+    // offense's receivers (every play, so they don't give away run or pass) until the ball is thrown or handed off
+    const isRec = e.side === 'O' && (/^WR\d$/.test(e.role) || e.role === 'RB');
+    const offBadge = !G.def && !G.watching && G.play && G.play.type === 'pass' && !e.blocker && ((G.state === 'LIVE' && G.canPass && !G.thrown) || G.state === 'PRE_SNAP');
+    const defBadge = !!G.def && (G.state === 'PRE_SNAP' || (G.state === 'LIVE' && !G.thrown && !G.handed));
+    if (isRec && (offBadge || defBadge)) {
       const n = e.role === 'RB' ? 4 : +e.role[2];
-      const covered = G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2);
-      const bx = clamp(x, 18, W - 18), by = clamp(y - 1.9 * ppy, VIEW.safeTop + 96, H - 18), off = bx !== x || by !== y - 1.9 * ppy;
-      G.badges.push({ e, x: bx, y: by, n, covered, off });
+      const covered = defBadge ? false : G.state === 'LIVE' && G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2);
+      const dy = defBadge ? 1.7 * ppy : -1.9 * ppy;   // on defense the number sits behind him, clear of the corner in his face
+      const bx = clamp(x, 18, W - 18), by = clamp(y + dy, VIEW.safeTop + 96, H - 18), off = bx !== x || by !== y + dy;
+      G.badges.push({ e, x: bx, y: by, n, covered, off, def: defBadge, pre: G.state === 'PRE_SNAP' });
     }
     if (y < -40 || y > H + 40 || x < -40 || x > W + 40) continue;
-    const u = (e.side === 'O') !== !!(G.watching || G.def) ? G.uni.user : G.uni.opp;
+    // Suggestion #52: a player keeps the jersey he had when he took the field; the defense/offense flags flip a moment
+    // before the players leave at a change of possession, which used to repaint everyone in the other team's colors
+    if (e.uniU == null || e.replay) e.uniU = (e.side === 'O') !== !!(G.watching || G.def);
+    const u = e.uniU ? G.uni.user : G.uni.opp;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2 * ppy, gy + 0.3 * ppy, r, r * 0.8, 0, 0, 7); ctx.fill();
     if (e === G.ctrl && (G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN')) {
       ctx.strokeStyle = '#FACC15'; ctx.globalAlpha = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 4)); ctx.lineWidth = 3;
@@ -1612,14 +1649,6 @@ function render() {
     ctx.fillStyle = u.helmet; ctx.beginPath(); ctx.arc(hx, hy, 0.55 * ppy, 0, 7); ctx.fill();
     if (u.rim) { ctx.strokeStyle = u.rim; ctx.lineWidth = Math.max(1, 0.08 * ppy); ctx.stroke(); }
     ctx.strokeStyle = u.stripe; ctx.lineWidth = Math.max(1.5, 0.12 * ppy); ctx.beginPath(); ctx.moveTo(hx - e.fx * 0.5 * ppy, hy + e.fy * 0.5 * ppy); ctx.lineTo(hx + e.fx * 0.5 * ppy, hy - e.fy * 0.5 * ppy); ctx.stroke();
-    // receiver badges
-    if (G.state === 'LIVE' && G.canPass && !G.thrown && e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && G.play.type === 'pass' && !e.blocker) {
-      const n = e.role === 'RB' ? 4 : +e.role[2];
-      const covered = G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2);
-      ctx.globalAlpha = covered ? 0.4 : 1;
-      ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(x, y - 1.9 * ppy, 0.65 * ppy, 0, 7); ctx.fill();
-      ctx.fillStyle = '#0F172A'; ctx.font = `900 ${Math.max(9, 0.8 * ppy)}px system-ui`; ctx.fillText(n, x, y - 1.85 * ppy); ctx.globalAlpha = 1;
-    }
     if (G.state === 'LIVE' && G.play && ((G.play.type === 'option' && !G.optionDone) || (G.play.type === 'pitchOption' && G.optionPitchOpen)) && !G.handed && e.role === 'RB') {
       ctx.fillStyle = '#FACC15'; ctx.font = `900 ${Math.max(9, 0.7 * ppy)}px system-ui`; ctx.fillText(G.play.type === 'option' ? 'HAND OFF' : 'PITCH', x, y - 1.9 * ppy);
     }
@@ -1643,7 +1672,8 @@ function render() {
   for (const b of G.badges) {
     const rad = Math.max(13, 0.75 * ppy);
     ctx.globalAlpha = b.covered ? 0.45 : 1;
-    ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 7); ctx.fill();
+    if (b.pre || b.def) ctx.globalAlpha = 0.8;
+    ctx.fillStyle = b.def ? '#F8FAFC' : '#FACC15'; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 7); ctx.fill();
     if (b.off) { ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2; ctx.stroke(); }
     ctx.fillStyle = '#0F172A'; ctx.font = `900 ${rad * 1.2}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.off ? (b.x < 30 ? '◂' : b.x > W - 30 ? '▸' : '') + b.n : b.n, b.x, b.y + 1); ctx.globalAlpha = 1;
   }
@@ -1772,7 +1802,12 @@ function drawHUD(ctx, W) {
   ctx.textAlign = 'center'; ctx.font = '900 22px system-ui'; ctx.fillStyle = low ? '#EF4444' : '#F8FAFC';
   if (low) ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(performance.now() / 300));
   ctx.fillText(fmtClock(G.clock), W / 2, top + 22); ctx.globalAlpha = 1;
-  ctx.font = '700 12px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.fillText((G.ot ? 'OT' : (G.half === 1 ? '1st' : '2nd')), W / 2, top + 40);
+  const half = G.ot ? 'OT' : (G.half === 1 ? '1st' : '2nd');
+  if (G.isPlayoff && G.g && G.g.label) {   // Suggestion #57: playoff games wear gold
+    ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2; roundRect(ctx, m, top, W - 2 * m, h, 12); ctx.stroke();
+    const lbl = G.g.label.replace('Divisional round', 'Divisional').replace('Conference final', 'Conf. final').replace('Continental Cup', 'Cup final').toUpperCase();
+    ctx.font = '800 10px system-ui'; ctx.fillStyle = '#FACC15'; ctx.fillText(lbl + ' · ' + half, W / 2, top + 40);
+  } else { ctx.font = '700 12px system-ui'; ctx.fillStyle = '#94A3B8'; ctx.fillText(half, W / 2, top + 40); }
   if (G.drive) {
     const d = G.drive, togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     const yl = d.los <= 60 ? 'OWN ' + Math.round(d.los - 10) : 'OPP ' + Math.round(110 - d.los);

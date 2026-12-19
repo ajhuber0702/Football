@@ -41,16 +41,27 @@ const MYPLAYS = {
     for (const c of MYPLAYS.list) PLAYS[c.name] = MYPLAYS.toPlay(c);
   },
   depth(c) { let m = 0; for (const r of MYPLAYS.ROLES) { const rt = c.routes[r]; if (Array.isArray(rt)) for (const [, y] of rt) m = Math.max(m, y); } return m; },
+  // Suggestion #49: custom starting spots for WR1/WR2/WR3/RB ([x, y] from the ball; y < 0 = behind the line)
+  spotsOf(c) {
+    if (!c.spots || typeof c.spots !== 'object') return null;
+    const out = {}; for (const r of MYPLAYS.ROLES) { const v = c.spots[r]; if (Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1])) out[r] = MYPLAYS.clampSpot(r, v[0], v[1]); }
+    return Object.keys(out).length ? out : null;
+  },
+  clampSpot(r, x, y) { const minY = r === 'RB' ? -9 : -6, maxY = r === 'RB' ? -2.5 : -0.5; return [Math.round(clamp(x, -24, 24) * 10) / 10, Math.round(clamp(y, minY, maxY) * 10) / 10]; },
   toPlay(c) {
-    const routes = {};
+    const routes = {}, spots = MYPLAYS.spotsOf(c);
     for (const r of MYPLAYS.ROLES) { const rt = c.routes[r]; if (rt === 'block') routes[r] = 'block'; else if (Array.isArray(rt) && rt.length) routes[r] = rt.map(([x, y]) => [x, y]); }
     if (c.type === 'run') {
       const h = MYPLAYS.HOLES.find(h => h[1] === c.hole) || MYPLAYS.HOLES[2];
       delete routes.RB;
-      return { custom: true, abs: true, cat: 'RUN', type: 'run', run: { absHole: h[1], handT: h[2] ? 0.25 : 0.38, pitch: h[2] }, routes, tags: [], desc: MYPLAYS.describe(c) };
+      const rp = { custom: true, abs: true, cat: 'RUN', type: 'run', run: { absHole: h[1], handT: h[2] ? 0.25 : 0.38, pitch: h[2] }, routes, tags: [], desc: MYPLAYS.describe(c) };
+      if (spots) { delete spots.RB; if (Object.keys(spots).length) rp.spots = spots; }   // the RB stays in the backfield to take the handoff
+      return rp;
     }
     const deep = MYPLAYS.depth(c) > 14;
-    return { custom: true, abs: true, cat: deep ? 'DEEP' : 'SHORT', type: 'pass', mode: deep ? 'deep' : 'short', pa: !!c.pa, boot: !!c.boot, routes, tags: [], desc: MYPLAYS.describe(c) };
+    const pp = { custom: true, abs: true, cat: deep ? 'DEEP' : 'SHORT', type: 'pass', mode: deep ? 'deep' : 'short', pa: !!c.pa, boot: !!c.boot, routes, tags: [], desc: MYPLAYS.describe(c) };
+    if (spots) pp.spots = spots;
+    return pp;
   },
   describe(c) {
     if (c.type === 'run') {
@@ -96,7 +107,7 @@ const PD = {
     const ex = name ? MYPLAYS.list.find(p => p.name === name) : null;
     PD.oldName = ex ? ex.name : null;
     PD.c = ex ? JSON.parse(JSON.stringify(ex)) : { name: '', type: 'pass', pa: false, boot: false, hole: 3, routes: { WR1: 'block', WR2: 'block', WR3: 'block', RB: 'block' } };
-    PD.sel = 'WR1';
+    PD.sel = 'WR1'; PD.move = false;
     let el = document.getElementById('designer');
     if (!el) { el = document.createElement('div'); el.id = 'designer'; document.body.appendChild(el); }
     el.hidden = false; PD.render();
@@ -106,7 +117,9 @@ const PD = {
     if (PD.from === 'game' && typeof G !== 'undefined' && G && G.state === 'PLAY_SELECT') { UI.pbCat = 'MINE'; UI.gamePlaySelect(); }
     else if (PD.from === 'manager') PD.manager();
   },
-  start: () => ({ QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] }),
+  move: false,
+  base: () => ({ QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] }),
+  start: () => { const F = PD.base(), sp = PD.c && PD.c.spots; if (sp) for (const r of MYPLAYS.ROLES) if (Array.isArray(sp[r]) && !(r === 'RB' && PD.c.type === 'run')) F[r] = MYPLAYS.clampSpot(r, sp[r][0], sp[r][1]); return F; },
   field() {
     const c = PD.c, F = PD.start(), CX = 26.67, X = x => (CX + x).toFixed(2), Y = y => (-y).toFixed(2);
     let s = `<svg id="pdField" viewBox="0 -40 53.33 52" preserveAspectRatio="xMidYMid meet">`;
@@ -153,10 +166,11 @@ const PD = {
       <div class="seg pd-type"><button class="chip ${c.type === 'pass' ? 'on' : ''}" onclick="PD.setType('pass')">Pass play</button><button class="chip ${c.type === 'run' ? 'on' : ''}" onclick="PD.setType('run')">Run play</button>
         ${c.type === 'pass' ? `<button class="chip ${c.pa ? 'on' : ''}" onclick="PD.c.pa=!PD.c.pa;PD.render()">Play-action</button><button class="chip ${c.boot ? 'on' : ''}" onclick="PD.c.boot=!PD.c.boot;PD.render()">QB rollout</button>` : ''}</div>
       ${c.type === 'run' ? `<div class="pd-row"><span class="small muted">RB runs to</span>${MYPLAYS.HOLES.map(h => `<button class="chip ${c.hole === h[1] ? 'on' : ''}" onclick="PD.c.hole=${h[1]};PD.render()">${h[0]}</button>`).join('')}</div>` : ''}
-      <div class="pd-fieldwrap">${PD.field()}</div>
+      <div class="pd-row pd-moverow"><button class="chip ${PD.move ? 'on' : ''}" onclick="PD.move=!PD.move;PD.render()">${PD.move ? '✓ Moving players' : '✥ Move players'}</button>${c.spots && Object.keys(c.spots).length ? `<button class="chip" onclick="delete PD.c.spots;PD.render()">Reset spots</button>` : ''}</div>
+      <div class="pd-fieldwrap${PD.move ? ' moving' : ''}">${PD.field()}</div>
       <div class="pd-who">${MYPLAYS.ROLES.map(r => `<button class="pd-player ${r === sel ? 'on' : ''}" style="--pc:${MYPLAYS.COLORS[r]}" onclick="PD.sel='${r}';PD.render()"><i></i>${MYPLAYS.LABEL[r]}<span>${r === 'RB' && c.type === 'run' ? 'ball carrier' : c.routes[r] === 'block' ? 'blocks' : Array.isArray(c.routes[r]) ? 'route' : '—'}</span></button>`).join('')}</div>
       ${runRB ? '<p class="small muted pd-help">On a run play the RB carries the ball. Pick where he runs above.</p>' : `
-      <p class="small muted pd-help">Drag on the field to draw the <b style="color:${MYPLAYS.COLORS[sel]}">${MYPLAYS.LABEL[sel]}</b> route, or pick one:</p>
+      ${PD.move ? '<p class="small muted pd-help">Drag a receiver or the RB to where he lines up (behind the line). His route moves with him. Tap ✓ Moving players when you are done.</p>' : ''}${PD.move ? '' : `<p class="small muted pd-help">Drag on the field to draw the <b style="color:${MYPLAYS.COLORS[sel]}">${MYPLAYS.LABEL[sel]}</b> route, or pick one:</p>`}
       <div class="pd-presets">${PD.PRESETS.filter(([k]) => sel === 'RB' ? ['flat', 'wheel', 'go', 'slant', 'drag', 'out', 'curl'].includes(k) : true).map(([k, l]) => `<button class="chip" onclick="PD.preset('${k}')">${l}</button>`).join('')}
         <button class="chip ${rt === 'block' ? 'on' : ''}" onclick="PD.c.routes[PD.sel]='block';PD.render()">Block</button></div>`}
       <div class="pd-foot"><span class="small muted">${esc(MYPLAYS.describe(c))}</span>${PD.oldName ? `<button class="chip pd-del" onclick="PD.remove()">Delete play</button>` : ''}</div>`;
@@ -176,14 +190,28 @@ const PD = {
       ev.preventDefault();
       const [x, y] = PD.toField(ev);
       const near = MYPLAYS.ROLES.filter(r => !(r === 'RB' && PD.c.type === 'run')).map(r => [r, Math.hypot(F[r][0] - x, F[r][1] - y)]).filter(a => a[1] < 4).sort((a, b) => a[1] - b[1])[0];
+      if (PD.move) {   // Suggestion #49: drag a player to set where he lines up (his route moves with him)
+        if (!near) return;
+        PD.sel = near[0]; PD.dragging = near[0];
+        try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+        return;
+      }
       if (near && near[0] !== PD.sel) { PD.sel = near[0]; PD.render(); return; }
       if (PD.sel === 'RB' && PD.c.type === 'run') return;
       PD.drawing = { role: PD.sel, pts: [] };
       try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
       PD.addPt(x, y);
     });
-    svg.addEventListener('pointermove', ev => { if (!PD.drawing) return; ev.preventDefault(); const [x, y] = PD.toField(ev); PD.addPt(x, y); });
+    svg.addEventListener('pointermove', ev => {
+      if (PD.dragging) {
+        ev.preventDefault(); const [x, y] = PD.toField(ev), r = PD.dragging;
+        PD.c.spots = PD.c.spots || {}; PD.c.spots[r] = MYPLAYS.clampSpot(r, x, y);
+        const g = document.getElementById('pdField'); if (g) g.innerHTML = PD.field().replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+        return;
+      }
+      if (!PD.drawing) return; ev.preventDefault(); const [x, y] = PD.toField(ev); PD.addPt(x, y); });
     const end = () => {
+      if (PD.dragging) { PD.dragging = null; PD.render(); return; }
       const d = PD.drawing; if (!d) return; PD.drawing = null;
       const live = document.getElementById('pdLive'); if (live) live.remove();
       let pts = rdp(d.pts, 0.9).slice(1);

@@ -14,7 +14,7 @@ const CONFIG = Object.freeze({
   ROSTER_MAX: 26,
   STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1, K: 1, P: 1 },
   WEEKS: 14, DRAFT_ROUNDS: 3, PROSPECTS: 48, FA_DAYS: 5, INITIAL_FA: 30,
-  INJURY_CHANCE: 0.02, INJURY_WEEKS: [[1, 50], [2, 30], [3, 15], [4, 5]],
+  INJURY_CHANCE: 0.011, INJURY_WEEKS: [[1, 55], [2, 28], [3, 12], [4, 5]],
   FACILITIES: {
     train:   { name: 'Training Center', cost: [6, 12, 20], desc: ['+1', '+2', '+3'].map(s => s + ' progression for every player each offseason') },
     med:     { name: 'Medical Wing',    cost: [4, 8, 14],  desc: ['Injuries −20%', 'Injuries −35%, 1 wk faster recovery', 'Injuries −50%, 1 wk faster recovery'] },
@@ -890,6 +890,46 @@ function seeds() {
   const rest = standings().filter(t => !winners.includes(t));
   return winners.concat(rest).slice(0, P);
 }
+// Suggestion #59: clinch / elimination marks for the standings.
+//   z = clinched the No. 1 seed (top of the conference, or of the league), y = clinched the division,
+//   x = clinched a playoff spot, e = eliminated. Worked out conservatively from the games left (a mark is only
+//   shown when no result can undo it; ties on record don't count as clinched since tiebreakers could go either way).
+function clinchMarks() {
+  const out = {}, teams = Object.values(S.teams);
+  if (S.playoffs && S.playoffs.seeds) {            // the field is set: read it off the seeds
+    const sd = S.playoffs.seeds, pro = proPlayoffs();
+    const divWin = new Set(leagueDivs().map(d => (standings(d)[0] || {}).abbr));
+    for (const t of teams) {
+      const i = sd.indexOf(t.abbr);
+      if (i < 0) { out[t.abbr] = 'e'; continue; }
+      const top = pro ? sd.filter(a => S.teams[a].conf === t.conf)[0] === t.abbr : i === 0;
+      out[t.abbr] = top ? 'z' : divWin.has(t.abbr) ? 'y' : 'x';
+    }
+    return out;
+  }
+  if (S.phase !== 'REGULAR') return out;
+  const left = {}; for (const t of teams) left[t.abbr] = 0;
+  for (const wk of S.schedule) for (const g of wk) if (!g.played) { left[g.home]++; left[g.away]++; }
+  const pctAt = (t, extraW) => { const g = t.rec.w + t.rec.l + t.rec.t + left[t.abbr]; return g ? (t.rec.w + 0.5 * t.rec.t + extraW) / g : 0; };
+  const lo = t => pctAt(t, 0), hi = t => pctAt(t, left[t.abbr]);
+  const pro = proPlayoffs(), P = pro ? 7 : playoffSize(teams.length);
+  const pool = t => pro ? teams.filter(o => o.conf === t.conf) : teams;
+  for (const t of teams) {
+    const others = pool(t).filter(o => o !== t), rivals = teams.filter(o => o !== t && o.div === t.div);
+    const nDivs = new Set(pool(t).map(o => o.div)).size;
+    const divClinched = rivals.every(o => hi(o) < lo(t));
+    const canWinDiv = !rivals.some(o => lo(o) > hi(t));
+    const atOrAbove = others.filter(o => hi(o) >= lo(t)).length;          // teams that could still finish level or ahead
+    const surelyAbove = others.filter(o => lo(o) > hi(t)).length;         // teams sure to finish ahead
+    let m = '';
+    if (divClinched && others.every(o => hi(o) < lo(t))) m = 'z';
+    else if (divClinched && nDivs <= P) m = 'y';
+    else if (atOrAbove + (nDivs - 1) < P) m = 'x';
+    else if (!canWinDiv && surelyAbove >= P) m = 'e';
+    out[t.abbr] = m;
+  }
+  return out;
+}
 // Highest remaining seed plays the lowest (NFL reseeding)
 function pairRound(alive, round) {
   if (proPlayoffs() && alive.length > 2) {   // conference brackets until the Cup final
@@ -1431,4 +1471,4 @@ function autoSimSeason() {
     else if (S.phase === 'FA') { cpuManage(S.teams[S.user], true); advanceFADay(); if (S.phase === 'PRESEASON') return; }
   }
 }
-if (typeof module !== 'undefined') module.exports = { PRO_TEAMS, teamData, seeds, makeSchedule, marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };
+if (typeof module !== 'undefined') module.exports = { PRO_TEAMS, teamData, seeds, makeSchedule, marketValueEst, autoFillRoster, depthWarnings, restructureToFloor, CONFIG, newLeague, get S() { return S; }, autoSimSeason, clinchMarks, teamPlayers, capSpace, capHit, rosterIssues, standings, POS, FIRST_NAMES, LAST_NAMES, scoutView, exportSave, importSave, makeOffer, marketValue, NAMESETref: () => NAMESET };

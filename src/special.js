@@ -516,7 +516,25 @@ function stepReturn(dt) {
       // each coverage man can only be blocked twice: after that he has shed his blockers
       const threats = G.ents.filter(d => d.side === 'D' && !(d.blkT > 0) && (d.blkN || 0) < 2);
       const near = threats.filter(d => d.y > ret.y - 2).sort((a, b) => v2.dist(a, e) - v2.dist(b, e))[0];
-      if (R.phase === 'set' || (R.kind === 'PUNT' && R.t < 1.4)) { accelTo(e, 0, 0, dt); continue; }
+      if (R.phase === 'set') { accelTo(e, 0, 0, dt); continue; }
+      // Suggestion #51: on punts the return team blocks while the ball is in the air. Each blocker picks up a
+      // coverage man at the snap (the outside pair take the gunners), rides him downfield between him and the
+      // ball and jams him when he gets close, then peels back to the wall once the catch is made.
+      if (R.kind === 'PUNT' && R.phase === 'air') {
+        if (!e.man || !G.ents.includes(e.man)) {
+          const taken = new Set(G.ents.filter(o => o.side === 'O' && o.man).map(o => o.man));
+          e.man = G.ents.filter(d => d.side === 'D' && d.lane !== 'kicker' && !taken.has(d)).sort((a, b) => v2.dist(a, e) - v2.dist(b, e))[0] || null;
+        }
+        const m = e.man;
+        if (R.t < 0.95 || !m) { accelTo(e, 0, 0, dt); continue; }   // the snap and the punt
+        const bx = m.x + (target.x - m.x) * 0.12, by = m.y + (target.y - m.y) * 0.12 - 0.4;   // shade between him and the ball
+        steer(e, bx, by, mul * 1.02, dt);
+        if (v2.dist(m, e) < LIVE.R * 2.4 && !(e.blkCd > 0) && !(m.blkT > 0) && (m.jamN || 0) < 2) {
+          const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(m, 'TAK') + liveRating(m, 'STR')) / 2;
+          m.blkT = clamp(0.45 + pow / 60 + rf(-0.15, 0.2), 0.25, 0.9); m.jamN = (m.jamN || 0) + 1; e.blkCd = 0.9; AUDIO.pads(0, 0.25);
+        }
+        continue;
+      }
       if (near && (v2.dist(near, e) < 9 || R.phase === 'run')) {
         const tx = near.x + (ret.x - near.x) * 0.25, ty = near.y + (ret.y - near.y) * 0.25; steer(e, tx, ty, mul, dt);
         if (v2.dist(near, e) < LIVE.R * 2.4 && !(e.blkCd > 0)) { const pow = (liveRating(e, 'BLK') + liveRating(e, 'STR')) / 2 + (G.retMods ? G.retMods.blk : 0) - (liveRating(near, 'TAK') + liveRating(near, 'STR')) / 2; near.blkT = clamp(0.75 + pow / 45 + rf(-0.25, 0.3), 0.3, 1.4) * (R.phase === 'run' ? 1 : 0.6); near.blkN = (near.blkN || 0) + 1; e.blk = near; AUDIO.pads(0, 0.35); }

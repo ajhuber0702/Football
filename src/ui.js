@@ -52,6 +52,7 @@ const UI = {
         </div>
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
+        <div class="lenrow"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.title()">${DIFFS[k].label}</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
         <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
         <div class="app-ver">${esc(UI.appVersion())}</div>
@@ -182,7 +183,7 @@ const UI = {
     const rec = `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`;
     const phaseLabel = { PRESEASON: 'Preseason', REGULAR: 'Week ' + S.week, PLAYOFFS: S.playoffs ? ((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'Playoffs' : 'Playoffs', AWARDS: 'Awards', RESIGN: 'Re-signing', DRAFT: 'Draft', FA: `Free Agency · Day ${S.faDay}/5` }[S.phase] || S.phase;
     const body = UI['tab_' + UI.tab]();
-    UI.html('#app', `<div class="hub">
+    UI.html('#app', `<div class="hub${S.phase === 'PLAYOFFS' ? ' post' : ''}">
       <header class="topbar"><div class="tb-row">
         <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(teamLabel(t))}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
@@ -204,6 +205,7 @@ const UI = {
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
       <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}</div>
       <button class="btn" onclick="UI.toggleMute();UI.closeSheet()">${AUDIO.muted ? 'Turn sound on' : 'Turn sound off'}</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);
@@ -244,7 +246,7 @@ const UI = {
       const g = userGame();
       if (g && !g.played) {
         const opp = S.teams[g.home === S.user ? g.away : g.home], ur = teamRatings(t), or = teamRatings(opp);
-        main = `<div class="card nextgame"><div class="ng-label">${g.label || 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
+        main = `<div class="card nextgame${g.label ? ' playoff' : ''}"><div class="ng-label">${g.label ? '🏆 PLAYOFFS · ' + esc(g.label) : 'Week ' + S.week} · ${g.home === S.user ? 'HOME' : 'AWAY'} · ${esc(S.teams[g.home].stadium)}</div>
           <div class="ng-teams"><div>${logoSVG(t, 64)}<b>${t.abbr}</b><span class="muted">${t.rec.w}-${t.rec.l}</span></div><div class="vscol"><div class="vs">VS</div>${(w => `<div class="ngwx" title="${esc(WEATHER.text(w))}"><span class="ngwx-i">${WEATHER.ICON[w.type]}</span><b>${w.type === 'dome' ? 'Dome' : w.temp + '°'}</b><span>${w.type === 'dome' ? 'Indoors' : WEATHER.LABEL[w.type]}${w.type !== 'dome' && w.mph >= 6 ? ` · ${w.mph} mph` : ''}</span></div>`)(WEATHER.forGame(g))}</div><div>${logoSVG(opp, 64)}<b>${opp.abbr}</b><span class="muted">${opp.rec.w}-${opp.rec.l}</span></div></div>
           ${[['Offense', ur.offense, or.offense], ['Defense', ur.defense, or.defense], ['Overall', ur.overall, or.overall]].map(([l, a, b]) => `<div class="cmp"><span class="num">${Math.round(a)}</span><div class="cmpbars"><span class="half l"><i style="width:${clamp(a, 0, 99) / 99 * 100}%;background:${t.primary}"></i></span><span class="half r"><i style="width:${clamp(b, 0, 99) / 99 * 100}%;background:${opp.primary}"></i></span></div><span class="num">${Math.round(b)}</span><div class="cmpl">${l}</div></div>`).join('')}
           ${(() => { const L = UI.liveFor(g); if (!L) return ''; const us = L.score.user, them = L.score.opp; return `<div class="resume">Game in progress · ${L.ot ? 'OT' : L.half === 1 ? '1st half' : '2nd half'} ${Math.floor(L.clock / 60)}:${String(Math.floor(L.clock % 60)).padStart(2, '0')} · ${t.abbr} ${us}, ${opp.abbr} ${them}</div>`; })()}
@@ -252,6 +254,7 @@ const UI = {
       } else if (S.phase === 'PLAYOFFS' && !g) {
         main = `<div class="card"><h3>${((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'Playoffs'}</h3><p class="muted">Your season is over. Watch the rest of the playoffs.</p><button class="btn primary big" onclick="UI.simWeekOnly()">Sim the ${(((S.playoffs.rounds[S.playoffs.round] || [])[0] || {}).label || 'next round').toLowerCase().replace('continental cup', 'Cup final')}</button></div>`;
       }
+      if (S.phase === 'PLAYOFFS') main += UI.bracket();
     } else if (S.phase === 'PRESEASON') {
       const iss = rosterIssues(t);
       main = `<div class="card"><h3>Preseason · Season ${S.season}</h3><p class="muted">Set your depth chart, sign free agents and hire your coordinators. When you're ready, kick off Week 1.</p>
@@ -632,12 +635,35 @@ const UI = {
   buyFac(k) { const r = buyFacility(S.teams[S.user], k); UI.toast(r.msg, r.result === 'accept' ? '' : 'bad'); UI.autosave(); UI.render(); },
 
   /* ---------- LEAGUE ---------- */
+  // Suggestion #57: the postseason bracket, seeds and all, in playoff gold
+  bracket() {
+    const P = S.playoffs; if (!P) return '';
+    const pro = proPlayoffs(), seedOf = a => pro ? P.seeds.filter(x => S.teams[x].conf === S.teams[a].conf).indexOf(a) + 1 : P.seeds.indexOf(a) + 1;
+    const side = (a, pts, won, played) => { const t = S.teams[a]; return `<div class="bk-t ${won ? 'won' : played ? 'lost' : ''} ${a === S.user ? 'me' : ''}"><span class="bk-s">${seedOf(a)}</span>${logoSVG(t, 18)}<b>${t.abbr}</b><span class="grow"></span><b class="num">${played ? pts : ''}</b></div>`; };
+    const champ = S.history.champions.find(c => c.season === S.season);
+    const rounds = P.rounds.map((r, i) => `<div class="bk-round"><div class="bk-lbl">${esc((r[0] || {}).label || 'Round ' + (i + 1))}</div>${r.map(g => `<div class="bk-g">${side(g.away, g.as, g.played && g.as > g.hs, g.played)}${side(g.home, g.hs, g.played && g.hs > g.as, g.played)}</div>`).join('')}${i === 0 && P.byes && P.byes.length ? `<div class="bk-bye">Bye: ${P.byes.map(a => `(${seedOf(a)}) ${a}`).join(', ')}</div>` : ''}</div>`).join('');
+    return `<div class="card bracket"><h3>🏆 Postseason${champ ? ` · <span>${esc(S.teams[champ.champ].city)} won the Cup</span>` : ''}</h3>${rounds}</div>`;
+  },
   tab_league() {
     const sub = UI.sub.league || 'standings';
     let body = '';
     if (sub === 'standings') {
-      body = leagueDivs().map(div => `<div class="card"><h3>${div}</h3><div class="stand hdr"><span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${standings(div).map(t => `<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')"><span class="grow">${logoSVG(t, 22)} <span class="stname"><b>${esc(t.city)}</b><small>${esc(t.name)}</small></span></span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–'}</span></div>`).join('')}</div>`).join('') +
-        (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span><b>${g.played ? g.as + '–' + g.hs : ''}</b></div>`).join('')).join('')}</div>` : '');
+      // Suggestion #59: division / conference / league tables with clinch marks and a key
+      const marks = clinchMarks(), confs = confsOf(), divs = leagueDivs(), hasConf = confs.length > 1 && confs.length < divs.length;
+      let mode = UI.standMode || 'div'; if (mode === 'conf' && !hasConf) mode = 'div';
+      const strk = t => t.rec.streak > 0 ? 'W' + t.rec.streak : t.rec.streak < 0 ? 'L' + -t.rec.streak : '–';
+      const mk = t => marks[t.abbr] ? `<i class="cmark m-${marks[t.abbr]}">${marks[t.abbr]}</i>` : '';
+      const table = (title, list, ranked, cut) => `<div class="card"><h3>${title}</h3><div class="stand hdr">${ranked ? '<span class="rk">#</span>' : ''}<span class="grow">Team</span><span>W</span><span>L</span><span>T</span><span>PF</span><span>PA</span><span>Strk</span></div>${list.map((t, i) => `${cut && i === cut ? '<div class="standcut">playoff line</div>' : ''}<div class="stand ${t.abbr === S.user ? 'me' : ''}" onclick="UI.teamPage('${t.abbr}')">${ranked ? `<span class="rk">${i + 1}</span>` : ''}<span class="grow">${logoSVG(t, 22)} <span class="stname"><b>${esc(t.city)}${mk(t)}</b><small>${esc(t.name)}</small></span></span><span>${t.rec.w}</span><span>${t.rec.l}</span><span>${t.rec.t}</span><span>${t.rec.pf}</span><span>${t.rec.pa}</span><span>${strk(t)}</span></div>`).join('')}</div>`;
+      // playoff order for a pool: division winners first, then the rest by record (the same rule as the real seeding)
+      const pro = proPlayoffs(), P = pro ? 7 : playoffSize(nTeams());
+      const order = list => { const w = divs.map(d => list.filter(t => t.div === d).sort(cmpTeams)[0]).filter(Boolean).sort(cmpTeams).slice(0, P); return w.concat(list.filter(t => !w.includes(t)).sort(cmpTeams)); };
+      const seg = `<div class="seg schedseg"><button class="chip ${mode === 'div' ? 'on' : ''}" onclick="UI.standMode='div';UI.render()">Division</button>${hasConf ? `<button class="chip ${mode === 'conf' ? 'on' : ''}" onclick="UI.standMode='conf';UI.render()">Conference</button>` : ''}<button class="chip ${mode === 'league' ? 'on' : ''}" onclick="UI.standMode='league';UI.render()">League</button></div>`;
+      let tables;
+      if (mode === 'conf') tables = confs.map(c => table(c + ' conference', order(Object.values(S.teams).filter(t => t.conf === c)), true, P)).join('');
+      else if (mode === 'league') tables = pro ? table('League', standings(), true, 0) : table('League', order(Object.values(S.teams)), true, P);
+      else tables = divs.map(div => table(div, standings(div), false, 0)).join('');
+      const key = `<div class="card standkey"><b>Key</b><span><i class="cmark m-z">z</i> clinched the No. 1 seed${pro ? ' in its conference' : ''}${S.playoffs && S.playoffs.byes && S.playoffs.byes.length || pro ? ' (first-round bye)' : ''}</span><span><i class="cmark m-y">y</i> clinched the division</span><span><i class="cmark m-x">x</i> clinched a playoff spot</span><span><i class="cmark m-e">e</i> eliminated from the playoffs</span>${mode !== 'div' ? `<span class="muted small">${mode === 'league' && pro ? 'Seeding is by conference: see the Conference tab.' : `Ranked in playoff order: division winners first, then the best records. The top ${P} ${pro ? 'in each conference ' : ''}make it.`}</span>` : ''}</div>`;
+      body = (S.playoffs ? UI.bracket() : '') + seg + tables + key;
     } else if (sub === 'schedule') {
       const mode = UI.schedMode || 'week', weeks = S.schedule.length;
       const wkNow = S.phase === 'REGULAR' ? Math.min(S.week, weeks) : S.phase === 'PRESEASON' ? 1 : weeks;
@@ -656,7 +682,7 @@ const UI = {
         body = seg + `<div class="card"><div class="row gap weeknav"><button class="chip" ${wk <= 1 ? 'disabled' : ''} onclick="UI.schedWeek=${wk - 1};UI.render()">‹</button><h3 class="grow center">Week ${wk}${wk === wkNow && S.phase === 'REGULAR' ? ' · this week' : ''}</h3><button class="chip" ${wk >= weeks ? 'disabled' : ''} onclick="UI.schedWeek=${wk + 1};UI.render()">›</button></div>
           ${games.slice().sort((x, y) => (y.home === S.user || y.away === S.user) - (x.home === S.user || x.away === S.user)).map(row).join('')}
           <p class="small muted mt">Weather is a forecast until kickoff. Rain, snow and wind change the game a little: see How to Play.</p></div>` +
-          (S.playoffs ? `<div class="card"><h3>Playoffs</h3>${S.playoffs.rounds.map(r => r.map(g => `<div class="lrow"><span class="grow">${g.label}: ${g.away} @ ${g.home}</span>${g.played ? `<b>${g.as}–${g.hs}</b>` : wxTag(g)}</div>`).join('')).join('')}</div>` : '');
+          (S.playoffs ? UI.bracket() : '');
       }
     } else if (sub === 'leaders') {
       const all = Object.values(S.players).filter(p => p.teamId);
@@ -796,9 +822,10 @@ const UI = {
   setDpad(v) { UI.dpadOn = v; try { localStorage.setItem('cgl_dpad', v ? '1' : '0'); } catch (e) {} if (UI.syncDpad) UI.syncDpad(); },
   setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); else if (v && G && G.def && G.state === 'PRE_SNAP') DEF.simRest(); },
   setLength(k) { try { localStorage.setItem('cgl_len', k); } catch (e) {} },
+  setDiff(k) { try { localStorage.setItem('cgl_diff', k); } catch (e) {} if (typeof G !== 'undefined' && G && !G.h2h && G.diff) G.diff = k; },
   playDiagram(name) {
     if (!PLAYS[name]) return '';
-    const P = PLAYS[name], F = LIVE.FORMATION, X = x => 50 + x * 2.2, Y = y => clamp(46 - y * 0.95, 4, 58);
+    const P = PLAYS[name], F = Object.assign({}, LIVE.FORMATION, P.spots || {}), X = x => 50 + x * 2.2, Y = y => clamp(46 - y * 0.95, 4, 58);
     const side = { WR1: -1, WR2: 1, WR3: 1, RB: 1 };
     let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="46" y2="46" stroke="#3B82F6" stroke-width="1"/>`;
     const R = P.run || {};
