@@ -199,6 +199,7 @@ const UI = {
     UI.sheet(`<h3>Menu</h3><div class="col gap">
       <p id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</p>
       <button class="btn" onclick="UI.closeSheet();UI.autosave();clearTimeout(CLOUD.timer);cloudFlush();UI.toast('Saved to slot '+UI.slot)">Save now (slot ${UI.slot})</button>
+      ${typeof GM !== 'undefined' && GM.live() ? `<button class="btn" onclick="UI.closeSheet();setTimeout(()=>GM.open(),30)">👔 GM profile${GM.offersOpen() ? ' (' + S.gm.offers.length + ' job offer' + (S.gm.offers.length > 1 ? 's' : '') + ')' : ''}</button>` : ''}
       <button class="btn" onclick="UI.closeSheet();setTimeout(()=>INBOX.open(),30)">Inbox${INBOX.unread() ? ' (' + INBOX.unread() + ' new)' : ''}</button>
       <button class="btn" onclick="UI.closeSheet();setTimeout(()=>SUGGEST.open(),30)">💡 Suggestions</button>
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
@@ -286,7 +287,7 @@ const UI = {
     const ur = teamRatings(t), warns = depthWarnings(t);
     const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
-    return `${main}${tools}${INBOX.card()}
+    return `${main}${typeof GM !== 'undefined' ? GM.homeCard() : ''}${tools}${INBOX.card()}
       <div class="grid2">
         <div class="card stat"><span class="muted small">Fan hype</span>${UI.bar((t.fanHype - 0.5) * 100, 100, t.accent)}<b>${Math.round((t.fanHype - 0.5) * 100)}/100</b><span class="muted small">${t.fans} fans · gate ×${t.fanHype.toFixed(2)}</span></div>
         <div class="card stat"><span class="muted small">Owner confidence</span>${UI.bar(t.owner, 100, t.owner < 35 ? '#EF4444' : '#16A34A')}<b>${t.owner}/100</b><span class="muted small">${t.owner < 35 ? 'On the hot seat' : t.owner > 70 ? 'Very happy' : 'Watching closely'}</span></div>
@@ -400,14 +401,19 @@ const UI = {
   toOffseason() {
     runOffseasonProcessing();
     if (S.fired) { UI.fired(); return; }
+    if (typeof GM !== 'undefined') GM.inbox();
     { const r = S.offseasonReport; if (r && r.rec) INBOX.add({ key: 'review-' + r.season, cat: 'league', title: `Season ${r.season} in review: ${r.rec.w}-${r.rec.l}${r.rec.t ? '-' + r.rec.t : ''}`, text: `${r.finish}. Player development, retirements and contracts.`, act: 'OFF.review()', actLabel: 'Open review', read: true }); }
     UI.autosave(); UI.render(); OFF.review(() => UI.checkAlerts());
   },
   fired() {
+    const g = typeof GM !== 'undefined' ? GM.get() : null;
+    if (g && !(g.offerSeason === S.season && g.offers.length)) GM.makeOffers();
+    const why = g && g.firedWhy === 'contract' ? `your contract ran out and the owner chose not to renew it (owner confidence ${S.teams[S.user].owner}/100)` : `team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}`;
     const worst = standings().reverse().find(t => t.abbr !== S.user) || Object.values(S.teams)[0];
-    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of ${esc(teamLabel(S.teams[S.user]))} has let you go: team funds ended the season below ${fmtM(CONFIG.FIRED_CASH)}.</p>
-      <p class="muted">${esc(teamLabel(worst))} ${plainTeam(worst) ? 'is' : 'are'} offering you a job.</p>
-      <div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(teamNick(worst))} job</button><button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
+    UI.html('#app', `<div class="page center"><div class="card"><h2 class="banner-text">FIRED</h2><p>The owner of ${esc(teamLabel(S.teams[S.user]))} has let you go: ${why}.</p>
+      ${g ? `<p class="muted">${g.offers.length > 1 ? 'These teams want to talk to you:' : 'This team wants to talk to you:'}</p><div class="gmoffers" style="text-align:left">${GM.offerCards()}</div>`
+        : `<p class="muted">${esc(teamLabel(worst))} ${plainTeam(worst) ? 'is' : 'are'} offering you a job.</p><div class="center">${logoSVG(worst, 80)}</div><button class="btn primary big" onclick="UI.takeJob('${worst.abbr}')">Take the ${esc(teamNick(worst))} job</button>`}
+      <button class="btn ghost big" onclick="UI.title()">Quit to title</button></div></div>`);
   },
   takeJob(abbr) { S.user = abbr; S.fired = false; for (const p of Object.values(S.players)) { p.scout = 0; } const t = S.teams[abbr]; t.userDepth = false; t.cash = Math.max(t.cash, 5); for (const p of teamPlayers(t)) p.expiring = p.contract.yearsLeft <= 0; UI.autosave(); UI.enterHub(); },
   finishResign() {

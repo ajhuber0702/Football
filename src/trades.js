@@ -258,6 +258,7 @@ function executeTrade(offer, A = S.user) {
   refreshDepth(ta); refreshDepth(tb);
   for (const t of [ta, tb]) if (t.abbr !== S.user) cpuManage(t, false);
   const rec = { season: S.season, phase: S.phase, week: S.week, a: A, b: B, aGets: offer.recv.map(assetLabel), bGets: offer.send.map(assetLabel) };
+  if ((A === S.user || B === S.user) && typeof GM !== 'undefined') GM.note('trade');
   S.trades = S.trades || []; S.trades.unshift(rec); if (S.trades.length > 60) S.trades.length = 60;
   S.tradeOffers = (S.tradeOffers || []).filter(o => !o.send.concat(o.recv).some(a => offer.send.concat(offer.recv).some(b => sameAsset(a, b))));
   addNews(`TRADE: ${ta.abbr} gets ${rec.aGets.join(', ')}; ${tb.abbr} gets ${rec.bGets.join(', ')}.`);

@@ -419,6 +419,7 @@ function signPlayer(t, p, salary, years, bonus, initial) {
   if (!initial) refreshDepth(t);
 }
 function releasePlayer(t, p) {
+  if (t.abbr === S.user && typeof GM !== 'undefined') GM.note('release');
   const dead = deadCapFor(p);
   for (let i = 0; i < dead.length; i++) t.deadCap[i] = m2(t.deadCap[i] + dead[i]);
   t.roster = t.roster.filter(x => x !== p.id);
@@ -482,11 +483,13 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
       p.contract.next = { salary, years };
       if (bonus) ledger(t, -bonus, 'Extension bonus: ' + playerName(p, true));
       p.morale = clamp(p.morale + 5, 0, 100);
+      if (t.abbr === S.user && typeof GM !== 'undefined') GM.note('extend', { asking, salary });
       addNews(`${cityLabel(t)} extended ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr from next season).`);
       return { result: 'accept', msg: `${playerName(p, true)} signed the extension!` };
     }
     if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
     else signPlayer(t, p, salary, years, bonus);
+    if (t.abbr === S.user && typeof GM !== 'undefined') GM.note(isResign ? 'resign' : 'sign', { asking, salary });
     addNews(`${cityLabel(t)} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
     return { result: 'accept', msg: `${playerName(p, true)} accepted!` };
   }
@@ -516,6 +519,7 @@ function coachOffer(t, c, salary, years) {
   const slot = c.role.toLowerCase();
   if (t[slot]) fireCoach(t, S.coaches[t[slot]]);
   c.teamId = t.abbr; c.salary = salary; c.yearsLeft = years; t[slot] = c.id;
+  if (t.abbr === S.user && typeof GM !== 'undefined') GM.note('hire');
   S.coachMarket = S.coachMarket.filter(x => x !== c.id);
   refreshCoachMarket(false);
   addNews(`${cityLabel(t)} hired ${c.role} ${c.firstName} ${c.lastName} (${c.scheme}).`);
@@ -1106,6 +1110,7 @@ function runOffseasonProcessing() {
   // free agents' asking prices refresh
   for (const p of Object.values(S.players)) if (!p.teamId) p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
   report.capNew = S.cap;
+  if (typeof GM !== 'undefined') GM.seasonEnd(report);   // GM career: season record, contract, job offers
   S.offseasonReport = report;
   S.phase = 'RESIGN';
   return report;
@@ -1177,6 +1182,7 @@ function draftPick(playerId) {
   const p = S.players[playerId]; const t = S.teams[pk.team];
   signPlayer(t, p, rookieSalary(pk.no), 3, 0, false);
   p.yearsPro = 0; p.prospect = false; p.drafted = { season: S.season, no: pk.no, team: t.abbr };
+  if (t.abbr === S.user && typeof GM !== 'undefined' && !S.exhibition) { p.gmPick = true; GM.note('draft'); }
   pk.player = playerId;
   if (chance(0.10)) p.potential = Math.max(p.ovr, p.potential - ri(10, 15));     // silent bust
   D.cur++;

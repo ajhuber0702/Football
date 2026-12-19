@@ -84,6 +84,7 @@ const OFF = {
       rows.push(exp.length ? OFF.row('todo', `Decide on ${exp.length} expiring contract${exp.length > 1 ? 's' : ''}`, top.map(p => `${p.pos} ${playerName(p, true)} ${p.ovr} (asks ${fmtM(p.resignAsk || p.contract.salary)})`).join(' · ') + (exp.length > 3 ? ' …' : ''), `<button class="btn sm" onclick="UI.go('market','resign')">Re-sign</button>`) : OFF.row('done', 'No expiring contracts', ''));
       rows.push(OFF.row('info', `Salary cap: ${fmtM(S.cap)}${rep.capOld ? ` (up from ${fmtM(rep.capOld)})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
       rows.push(OFF.coachRows(t));
+      if (typeof GM !== 'undefined' && GM.offersOpen()) rows.unshift(OFF.row('warn', `${S.gm.offers.length} team${S.gm.offers.length > 1 ? 's want' : ' wants'} you as their GM`, S.gm.offers.map(o => esc(teamLabel(S.teams[o.abbr]))).join(' · ') + '. Decide before you go to the draft.', `<button class="btn sm" onclick="GM.open()">Offers</button>`));
       if (S.expansion && S.expansion.joinAfter === S.season) rows.push(OFF.row('warn', 'Expansion draft', `${S.expansion.teams.join(' and ')} join next season and can take one of your unprotected players.`, `<button class="btn sm" onclick="UI.protectSheet()">Protect</button>`));
       rows.push(OFF.row('info', 'Your draft picks', OFF.myPicks().join(' · ') || 'None this year (traded away).'));
       go = `<button class="btn primary big" onclick="UI.finishResign()">Go to the draft →</button>`;
