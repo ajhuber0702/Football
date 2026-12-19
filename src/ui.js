@@ -485,7 +485,7 @@ const UI = {
   },
   coachCard(c, actions) {
     const schemes = COACH_SCHEMES[c.role];
-    return `<div class="card coach"><div class="row between"><div><span class="pos">${c.role}</span> <b>${esc(c.firstName + ' ' + c.lastName)}</b><div class="muted small">Age ${c.age} · Career ${c.record.w}-${c.record.l}</div></div>${UI.ovrBadge(c.rating)}</div>
+    return `<div class="card coach"><div class="row between"><div><span class="pos">${c.role}</span> <b>${esc(c.firstName + ' ' + c.lastName)}</b> <button class="iconbtn sm rnbtn" aria-label="Edit name" onclick="event.stopPropagation();UI.renameSheet('c','${c.id}')">✏️</button><div class="muted small">Age ${c.age} · Career ${c.record.w}-${c.record.l}</div></div>${UI.ovrBadge(c.rating)}</div>
       <div class="kv"><span>Scheme</span><b>${c.scheme}</b></div><p class="muted small">${schemes[c.scheme].d}</p>
       ${c.trait ? `<div class="kv"><span>Trait</span><b>${c.trait}</b></div><p class="muted small">${COACH_TRAITS[c.trait]}</p>` : ''}
       <div class="kv"><span>${c.teamId ? 'Salary' : 'Asking'}</span><b>${fmtM(c.teamId ? c.salary : c.asking)}/yr${c.teamId ? ' · ' + c.yearsLeft + ' yr left' : ''}</b></div>${actions || ''}</div>`;
@@ -508,7 +508,7 @@ const UI = {
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
-    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(teamLabel(t)) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))}</h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
+    UI.sheet(`<div class="pc-head" style="--tp:${t ? t.primary : '#334155'}">${t ? logoSVG(t, 46) : ''}<div class="grow"><div class="small">${p.pos} · #${p.jersey ?? '–'} · ${t ? esc(teamLabel(t)) : p.prospect ? 'Draft prospect' : 'Free agent'}</div><h3>${esc(playerName(p))} <button class="iconbtn sm rnbtn" aria-label="Edit name" onclick="UI.renameSheet('p','${p.id}')">✏️</button></h3><div class="small">Age ${p.age} · ${Math.floor(p.heightIn / 12)}'${p.heightIn % 12}" · ${p.weightLb} lb · ${p.yearsPro} yr pro</div><div class="small">${esc(p.college)}</div></div>
       <div class="center">${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}<div class="small">POT ${v.exact ? p.potential : v.potGrade}</div></div></div>
       ${!v.exact ? `<div class="scoutlvl">Scouting level ${p.scout}/3 ${'●'.repeat(p.scout)}${'○'.repeat(3 - p.scout)}</div>` : ''}
       <div class="chips">${v.traits.map(tr => `<span class="chip trait" title="${esc(TRAITS[tr].d)}">${tr}</span>`).join('')}${!v.exact && v.traits.length < p.traits.length ? '<span class="chip muted">? hidden traits</span>' : ''}</div>
@@ -519,6 +519,28 @@ const UI = {
       ${mine ? `<div class="kv"><span>Morale</span><b>${p.morale}</b></div>` : ''}
       ${!p.prospect ? `<div class="kv stack"><span>This season</span><b class="small">${statLine(st)}</b></div><div class="kv stack"><span>Career</span><b class="small">${statLine(cr)}</b></div>` : ''}
       <div class="col gap mt">${actions}</div>`);
+  },
+  /* ---------- edit a player's or coach's name (suggestion #62) ---------- */
+  renameSheet(kind, id) {
+    const x = kind === 'p' ? S.players[id] : S.coaches[id]; if (!x) return;
+    UI.sheet(`<h3>Edit name</h3><p class="muted small">${kind === 'p' ? x.pos + ' · ' + (x.teamId || (x.prospect ? 'Draft prospect' : 'Free agent')) : COACH_TITLE[x.role] || x.role}</p>
+      <label class="muted">First name <input id="rnFirst" class="input" maxlength="16" value="${esc(x.firstName)}" autocomplete="off"></label>
+      <label class="muted">Last name <input id="rnLast" class="input" maxlength="20" value="${esc(x.lastName)}" autocomplete="off"></label>
+      ${kind === 'p' ? `<label class="muted">Nickname (optional) <input id="rnNick" class="input" maxlength="16" value="${esc(x.nickname || '')}" autocomplete="off"></label>` : ''}
+      <div id="rnMsg" class="muted small center"></div>
+      <div class="row gap mt"><button class="btn ghost grow" onclick="UI.closeSheet();${kind === 'p' ? `UI.playerCard('${id}')` : 'UI.render()'}">Cancel</button><button class="btn primary grow" onclick="UI.saveRename('${kind}','${id}')">Save</button></div>`);
+  },
+  saveRename(kind, id) {
+    const x = kind === 'p' ? S.players[id] : S.coaches[id]; if (!x) return;
+    const clean = (v, n) => (v || '').replace(/[\u0000-\u001f<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const f = clean($('#rnFirst').value, 16), l = clean($('#rnLast').value, 20), nick = $('#rnNick') ? clean($('#rnNick').value, 16) : null;
+    if (!f || !l) { $('#rnMsg').textContent = 'First and last name are both needed.'; return; }
+    const oldFull = x.firstName + ' ' + x.lastName, full = f + ' ' + l;
+    if (full !== oldFull && NAMESET.has(full)) { $('#rnMsg').textContent = 'Someone in the league already has that name.'; return; }
+    NAMESET.delete(oldFull); NAMESET.add(full);
+    x.firstName = f; x.lastName = l; if (kind === 'p') x.nickname = nick || null;
+    UI.autosave(); UI.closeSheet(); UI.render(); UI.toast('Name saved: ' + (kind === 'p' ? playerName(x) : full));
+    if (kind === 'p') UI.playerCard(id);
   },
   releaseUI(id) {
     const p = S.players[id], t = S.teams[S.user], dc = deadCapFor(p);
