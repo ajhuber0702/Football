@@ -35,13 +35,14 @@ const WEATHER = {
     const r = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; };
     const weeks = typeof seasonWeeks === 'function' ? seasonWeeks() : 14;
     const f = g.week ? clamp(g.week / weeks, 0, 1.2) : 0.5;       // 0 early season → 1 late (playoffs a bit colder still)
-    const base = { desert: 90 - 24 * f, coastal: 66 - 20 * f, plains: 72 - 38 * f, cold: 62 - 42 * f, temperate: 70 - 32 * f }[cl];
+    const base = { desert: 90 - 24 * f, coastal: 66 - 26 * f, plains: 72 - 38 * f, cold: 62 - 42 * f, temperate: 70 - 32 * f }[cl];   // Suggestion #64: coastal winters a bit colder
     const temp = Math.round(base + (r() - 0.5) * 14);
     let mph = Math.round(r() * 12 + (cl === 'plains' || cl === 'coastal' ? 6 : 0) + (r() < 0.15 ? 8 : 0));
     const pRain = { desert: 0.05, coastal: 0.3, plains: 0.15, cold: 0.16, temperate: 0.22 }[cl];
-    const pSnow = temp <= 33 ? (cl === 'cold' ? 0.45 : 0.25) : 0;
+    const pSnow = temp <= 33 ? (cl === 'cold' ? 0.36 : 0.22) : 0;
     let type = 'clear'; const x = r();
-    if (x < pSnow) type = 'snow'; else if (x < pSnow + pRain && temp > 33) type = 'rain';
+    // Suggestion #64: when it's cold enough the rain falls as snow instead (wet snow up to 36°F)
+    if (x < pSnow) type = 'snow'; else if (x < pSnow + pRain) type = temp <= 36 ? 'snow' : 'rain';
     else if (mph >= 16) type = 'wind'; else if (r() < 0.3) type = 'cloudy';
     const ang = r() * Math.PI * 2;
     return { type, temp, mph, wx: Math.cos(ang), wy: Math.sin(ang), climate: cl };
@@ -51,6 +52,28 @@ const WEATHER = {
     return `${WEATHER.LABEL[w.type]} · ${w.temp}°F${w.mph >= 6 ? ' · wind ' + w.mph + ' mph' : ''}`;
   },
   short(w) { return w.type === 'dome' ? '🏟️' : `${WEATHER.ICON[w.type]} ${w.temp}°`; },
+  // Suggestion #64: the conditions change players' ratings for the game (on top of the slick ball and footing below).
+  // Players whose home stadium has this weather (the home team outdoors) are used to it and lose only half.
+  RATING_MODS: {
+    snow: { SPD: -3, ACC: -4, AGI: -5, CTH: -4, THA: -3, CAR: -3 },
+    rain: { CTH: -4, CAR: -4, THA: -3, AGI: -2 },
+    frigid: { THA: -2, CTH: -2, CAR: -1 },   // 20°F or colder: cold hands
+    heat: { SPD: -1, ACC: -2 },              // 90°F or hotter: heavy legs late in drives
+  },
+  RNAME: { SPD: 'Speed', ACC: 'Accel', AGI: 'Agility', CTH: 'Catching', THA: 'Throw acc', CAR: 'Ball security' },
+  ratingMods(w) {
+    const m = {}; if (!w || w.type === 'dome') return m;
+    const add = o => { for (const k in o) m[k] = (m[k] || 0) + o[k]; };
+    if (WEATHER.RATING_MODS[w.type]) add(WEATHER.RATING_MODS[w.type]);
+    if (w.temp <= 20) add(WEATHER.RATING_MODS.frigid);
+    if (w.temp >= 90) add(WEATHER.RATING_MODS.heat);
+    return m;
+  },
+  ratingAdj(w, k, homeTeam) { const v = WEATHER.ratingMods(w)[k]; return v ? (homeTeam ? Math.round(v / 2) : v) : 0; },
+  modsText(w) {
+    const m = WEATHER.ratingMods(w), ks = Object.keys(m); if (!ks.length) return '';
+    return ks.map(k => `${WEATHER.RNAME[k] || k} ${m[k]}`).join(' · ');
+  },
   // live-game multipliers
   fx(w) {
     const t = w ? w.type : 'clear';

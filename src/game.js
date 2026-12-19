@@ -261,6 +261,7 @@ function liveRating(e, k) {
   }
   if (e.p.morale > 85) v += 2; else if (e.p.morale < 30) v -= 3;
   if (!G.h2h && ((e.side === 'D') !== !!G.def)) v += diffCfg().cpu;   // Suggestion #48: difficulty shifts the computer's players
+  if (G.wxMods && G.wxMods[k]) { const mine = (e.side === 'O') !== !!G.def; v += WEATHER.ratingAdj(G.wx, k, (mine ? G.user : G.opp) === G.home); }   // Suggestion #64
   return clamp(v, 1, 110);
 }
 const GAME_LENGTHS = { short: 120, normal: 180, long: 240 };
@@ -293,11 +294,12 @@ function startLiveGame(opts) {
   G.homeEdge = opts.h2h ? 0 : g.home === S.user ? 1 : -1;
   G.diff = opts.h2h ? 'normal' : diffKey();
   G.oppR.defense += G.homeEdge > 0 ? -1.0 : G.homeEdge < 0 ? 1.5 : 0;
-  G.wx = WEATHER.forGame(g); G.wxFx = WEATHER.fx(G.wx);
+  G.wx = WEATHER.forGame(g); G.wxFx = WEATHER.fx(G.wx); G.wxMods = WEATHER.ratingMods(G.wx);
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
   if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
+  if (WEATHER.modsText(G.wx)) setTimeout(() => G && UI.toast && UI.toast(`${WEATHER.ICON[G.wx.type] || ''} ${WEATHER.LABEL[G.wx.type]} ${G.wx.temp}°: ratings drop this game (${G.home.abbr} half)`), 900);
   if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' ? 2200 : 400);
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
