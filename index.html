@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 20:05">
-<script>window.APP_VER = "v2.16"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "9af5697e";</script>
+<meta name="cgl-build" content="2026-12-19 20:14">
+<script>window.APP_VER = "v2.17"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "9af5697e";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -500,6 +500,13 @@ h3{font-size:19px;font-weight:700;letter-spacing:-.02em}
 /* title screen: its controls blur the striped background so the stripes don't show through the glass */
 .title-screen .btn,.title-screen .seg,.title-screen .row>.chip,.title-screen .swrow{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
 .title-screen .seg .chip{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* capsule buttons everywhere (like an iOS 26 tab bar and its selection): pills for buttons, segmented pickers and small controls;
+   tall multi-line choices get generous round corners instead */
+.btn,.btn.sm,.btn.big,.iconbtn.sm,.ccup,.rcv,.simdef,.seg,.seg .chip,#snapBtn{border-radius:999px}
+.defbtn{border-radius:22px}
+.playcard,.pbgrid .playcard{border-radius:20px}
+.dfcard{border-radius:16px}
+.menuopt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}.menuopt .seg .chip{padding:4px 10px;min-height:30px}
 @media (prefers-reduced-transparency:reduce){:root{--g-tint:rgba(28,28,30,.96)}}
 </style>
 </head>
@@ -6224,8 +6231,8 @@ const UI = {
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
-      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}${diffKey() === 'dynamic' ? `<span class="small muted" style="flex-basis:100%">${UI.dynLine()}</span>` : ''}</div>
+      <div class="menuopt"><span class="small muted">Game length</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
+      <div class="menuopt"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}</div>${diffKey() === 'dynamic' ? `<span class="small muted" style="flex-basis:100%;text-align:center">${UI.dynLine()}</span>` : ''}</div>
       ${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}
       <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);

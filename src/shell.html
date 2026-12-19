@@ -481,6 +481,13 @@ h3{font-size:19px;font-weight:700;letter-spacing:-.02em}
 /* title screen: its controls blur the striped background so the stripes don't show through the glass */
 .title-screen .btn,.title-screen .seg,.title-screen .row>.chip,.title-screen .swrow{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
 .title-screen .seg .chip{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* capsule buttons everywhere (like an iOS 26 tab bar and its selection): pills for buttons, segmented pickers and small controls;
+   tall multi-line choices get generous round corners instead */
+.btn,.btn.sm,.btn.big,.iconbtn.sm,.ccup,.rcv,.simdef,.seg,.seg .chip,#snapBtn{border-radius:999px}
+.defbtn{border-radius:22px}
+.playcard,.pbgrid .playcard{border-radius:20px}
+.dfcard{border-radius:16px}
+.menuopt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}.menuopt .seg .chip{padding:4px 10px;min-height:30px}
 @media (prefers-reduced-transparency:reduce){:root{--g-tint:rgba(28,28,30,.96)}}
 </style>
 </head>

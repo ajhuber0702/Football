@@ -277,8 +277,8 @@ const UI = {
       <button class="btn" onclick="UI.closeSheet();PD.manager()">My playbook (draw plays)</button>
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
-      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}${diffKey() === 'dynamic' ? `<span class="small muted" style="flex-basis:100%">${UI.dynLine()}</span>` : ''}</div>
+      <div class="menuopt"><span class="small muted">Game length</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
+      <div class="menuopt"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}</div>${diffKey() === 'dynamic' ? `<span class="small muted" style="flex-basis:100%;text-align:center">${UI.dynLine()}</span>` : ''}</div>
       ${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}
       <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);
