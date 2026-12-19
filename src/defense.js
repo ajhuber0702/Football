@@ -175,7 +175,7 @@ const DEF = {
     const read = actual && rnd() < acc;
     const guess = read ? actual : tend;
     const late = G.half === 2 && G.clock < G.halfLen * 0.2, lead = G.score.user - G.score.opp;
-    const dn = ['', '1st', '2nd', '3rd', '4th'][d.down] + ' & ' + (los + togo >= 110 ? 'goal' : togo);
+    const dn = ['', '1st', '2nd', '3rd', '4th'][d.down] + ' & ' + (d.firstLine >= 110 ? 'goal' : Math.max(1, Math.round(togo)));
     let play, why;
     if (late && lead > 0 && lead <= 16 && (guess === 'deep' || togo >= 12)) { play = 'Prevent'; why = `we're ahead late — keep everything in front`; }
     else if (guess === 'run') {

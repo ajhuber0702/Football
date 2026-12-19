@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 14:15">
-<script>window.APP_VER = "v1.11"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 14:16">
+<script>window.APP_VER = "v1.12"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -8159,7 +8159,7 @@ const DEF = {
     const read = actual && rnd() < acc;
     const guess = read ? actual : tend;
     const late = G.half === 2 && G.clock < G.halfLen * 0.2, lead = G.score.user - G.score.opp;
-    const dn = ['', '1st', '2nd', '3rd', '4th'][d.down] + ' & ' + (los + togo >= 110 ? 'goal' : togo);
+    const dn = ['', '1st', '2nd', '3rd', '4th'][d.down] + ' & ' + (d.firstLine >= 110 ? 'goal' : Math.max(1, Math.round(togo)));
     let play, why;
     if (late && lead > 0 && lead <= 16 && (guess === 'deep' || togo >= 12)) { play = 'Prevent'; why = `we're ahead late — keep everything in front`; }
     else if (guess === 'run') {
