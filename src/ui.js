@@ -239,6 +239,7 @@ const UI = {
   // Liquid Glass tab bar: the lens slides from the last tab to this one; the bar shrinks while you scroll down
   glassBar() {
     const nav = document.querySelector('.tabbar'), lens = nav && nav.querySelector('.tb-lens'), c = $('#content'); if (!nav) return;
+    const tb = document.querySelector('.hub .topbar'), hub = document.querySelector('.hub'); if (tb && hub) hub.style.setProperty('--tb-h', tb.offsetHeight + 'px');
     const i = UI.TABS.indexOf(UI.tab);
     if (lens) requestAnimationFrame(() => requestAnimationFrame(() => lens.style.setProperty('--i', i)));
     UI._tabPrev = i;
