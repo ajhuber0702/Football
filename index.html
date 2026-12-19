@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 14:06">
-<script>window.APP_VER = "v1.9"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 14:11">
+<script>window.APP_VER = "v1.10"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -4108,7 +4108,10 @@ function render() {
     }
     // Suggestion #65: a special move shows as a colored ring around the runner (red = truck, blue = stiff arm,
     // green = juke, purple = spin, cyan = dead leg) instead of a line sticking out of him
-    const mv = e.move && e.move.t < e.move.dur ? e.move : e.jukeT > 0 ? { type: 'juke', t: 0, dur: 1 } : null;
+    // Suggestion #66: only while the ball is live; move timers stop ticking once the play is dead (TD, tackle, PAT),
+    // so a move made on the last snap would otherwise leave its ring stuck on the player
+    const ballLive = G.state === 'LIVE' || G.state === 'RETURN' || G.state === 'PUNT_RET';
+    const mv = !ballLive ? null : e.move && e.move.t < e.move.dur ? e.move : e.jukeT > 0 ? { type: 'juke', t: 0, dur: 1 } : null;
     if (mv && MOVE_INFO[mv.type]) {
       const col = MOVE_INFO[mv.type][2], k = clamp(mv.t / mv.dur, 0, 1), rr = r * (1.45 + 0.25 * k);
       ctx.globalAlpha = 0.28 * (1 - k * 0.6); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill();

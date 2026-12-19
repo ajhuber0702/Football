@@ -1641,7 +1641,10 @@ function render() {
     }
     // Suggestion #65: a special move shows as a colored ring around the runner (red = truck, blue = stiff arm,
     // green = juke, purple = spin, cyan = dead leg) instead of a line sticking out of him
-    const mv = e.move && e.move.t < e.move.dur ? e.move : e.jukeT > 0 ? { type: 'juke', t: 0, dur: 1 } : null;
+    // Suggestion #66: only while the ball is live; move timers stop ticking once the play is dead (TD, tackle, PAT),
+    // so a move made on the last snap would otherwise leave its ring stuck on the player
+    const ballLive = G.state === 'LIVE' || G.state === 'RETURN' || G.state === 'PUNT_RET';
+    const mv = !ballLive ? null : e.move && e.move.t < e.move.dur ? e.move : e.jukeT > 0 ? { type: 'juke', t: 0, dur: 1 } : null;
     if (mv && MOVE_INFO[mv.type]) {
       const col = MOVE_INFO[mv.type][2], k = clamp(mv.t / mv.dur, 0, 1), rr = r * (1.45 + 0.25 * k);
       ctx.globalAlpha = 0.28 * (1 - k * 0.6); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill();
