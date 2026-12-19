@@ -22,13 +22,13 @@ const DEF = {
   // Suggestion #54: every call lines the defense up its own way before the snap (x from the ball, y yards off the line;
   // ax = absolute field x for the deep halves; cb = how far off the receiver the corners stand).
   ALIGN: {
-    'LB Blitz':   { LB1: [-2.5, 2.6], LB2: [2.5, 2.6], S1: [0, 13], cb: 5 },
-    'Zero Blitz': { LB1: [-2.5, 2.4], LB2: [2.5, 2.4], S1: [0.5, 4.5], cb: 1.5 },
-    'Fire Zone':  { LB1: [-1.8, 2.6], LB2: [null, 11, 39], S1: [null, 13, 14], cb: 6 },
-    'Cover 2':    { LB1: [0, 5], LB2: [null, 11, 39], S1: [null, 13, 14], cb: 5.5 },
-    'Prevent':    { LB1: [-3, 7.5], LB2: [3, 7.5], S1: [0, 20], cb: 8 },
-    'Man Press':  { LB1: [-4, 5], LB2: [4, 5], S1: [0, 14], cb: 1.2 },
-    'Man Blitz':  { LB1: [-1.5, 2.6], LB2: [4, 5], S1: [0, 14], cb: 1.2 },
+    'LB Blitz':   { LB1: [-2.5, 2.6], LB2: [2.5, 2.6], S1: [0, 13], S2: [-6, 9], cb: 5 },
+    'Zero Blitz': { LB1: [-2.5, 2.4], LB2: [2.5, 2.4], S1: [0.5, 4.5], S2: [-4.5, 5], cb: 1.5 },
+    'Fire Zone':  { LB1: [-1.8, 2.6], LB2: [null, 11, 39], S1: [null, 13, 14], S2: [-6, 9], cb: 6 },
+    'Cover 2':    { LB1: [0, 5], LB2: [null, 11, 39], S1: [null, 13, 14], S2: [-6, 8.5], cb: 5.5 },
+    'Prevent':    { LB1: [-3, 7.5], LB2: [3, 7.5], S1: [0, 20], S2: [-6, 12], cb: 8 },
+    'Man Press':  { LB1: [-4, 5], LB2: [4, 5], S1: [0, 14], S2: [-4.5, 5], cb: 1.2 },
+    'Man Blitz':  { LB1: [-1.5, 2.6], LB2: [4, 5], S1: [0, 14], S2: [-4.5, 5.5], cb: 1.2 },
   },
   spotFor(play, role, bx, los, ent) {
     const A = DEF.ALIGN[play]; if (!A) return null;
@@ -55,24 +55,24 @@ const DEF = {
     const A = DEF.ALIGN[play], P = DEF.PLAYS[play]; if (!A || !P) return '';
     const X = x => 50 + x * 2.2, Y = y => 40 - y * 1.6;
     let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="40" y2="40" stroke="#3B82F6" stroke-width="1"/>`;
-    for (const [x, y] of [[-18, -1], [18, -1], [10, -2], [0, -4.5], [0, -7], [-1.5, -0.6], [1.5, -0.6]]) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="rgba(255,255,255,.35)"/>`;
+    for (const [x, y] of [[-18, -1], [18, -1], [10, -2], [-4.5, -0.6], [0, -4.5], [0, -7], [-1.5, -0.6], [1.5, -0.6]]) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="rgba(255,255,255,.35)"/>`;
     const spot = r => { if (r === 'CB1') return [-18, A.cb]; if (r === 'CB2') return [18, A.cb]; if (r === 'DL1') return [-1.5, 1]; if (r === 'DL2') return [1.5, 1]; const v = A[r]; return [v[2] != null ? (v[2] - 26.67) : v[0], v[1]]; };
     const rush = P.rush === 'maybe' ? [] : P.rush;
     if (P.fam === 'Zone' || play === 'Fire Zone') {
       const deep = play === 'Prevent' ? [[-12, 22], [0, 24], [12, 22]] : [[-12, 15], [12, 15]];
       for (const [x, y] of deep) s += `<ellipse cx="${X(x)}" cy="${clamp(Y(y), 6, 54)}" rx="10" ry="4.5" fill="rgba(56,189,248,.25)" stroke="#38BDF8" stroke-width=".8"/>`;
     }
-    for (const r of ['DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S1']) {
+    for (const r of DEF.ROLES) {
       const [x, y] = spot(r), cx = X(x), cy = clamp(Y(y), 4, 56);
       if (rush.includes(r)) s += `<line x1="${cx}" y1="${cy}" x2="${X(0)}" y2="${Y(-3)}" stroke="#F87171" stroke-width="1.6" marker-end="url(#dfa)"/>`;
-      if (P.fam === 'Man' && (r === 'CB1' || r === 'CB2')) s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${Y(-1)}" stroke="#FACC15" stroke-width="1" stroke-dasharray="2 1.5"/>`;
+      if (P.fam === 'Man' && (r === 'CB1' || r === 'CB2' || r === 'S2')) s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${Y(-1)}" stroke="#FACC15" stroke-width="1" stroke-dasharray="2 1.5"/>`;
       s += `<text x="${cx}" y="${cy + 2.4}" font-size="7" text-anchor="middle" font-weight="900" fill="${rush.includes(r) ? '#FCA5A5' : '#F8FAFC'}">×</text>`;
     }
     return s + '<defs><marker id="dfa" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F87171"/></marker></defs></svg>';
   },
   playOf(D) { return DEF.PLAYS[D && D.play] ? D.play : DEF.FIRST[(D && D.call) || 'Man'] || 'Man Press'; },
-  ROLES: ['DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S1'],
-  ROLE_NAME: { DL1: 'DE', DL2: 'DT', LB1: 'MLB', LB2: 'OLB', CB1: 'CB', CB2: 'CB', S1: 'S' },
+  ROLES: ['DL1', 'DL2', 'LB1', 'LB2', 'CB1', 'CB2', 'S1', 'S2'],
+  ROLE_NAME: { DL1: 'DE', DL2: 'DT', LB1: 'MLB', LB2: 'OLB', CB1: 'CB', CB2: 'CB', S1: 'FS', S2: 'SS' },
   pref() { try { return localStorage.getItem('cgl_defrole') || 'LB1'; } catch (e) { return 'LB1'; } },
   setPref(r) { try { localStorage.setItem('cgl_defrole', r); } catch (e) {} },
 

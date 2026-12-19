@@ -184,8 +184,8 @@ const LIVE = Object.freeze({
   PASS_SPEED: { short: 22, deep: 28 },
   HANDOFF_T: 0.35, OPTION_T: 0.6, AUTO_SNAP: 5, DEAD_T: 2.4, SCORE_T: 2.5, TURNOVER_T: 2.0,
   CAM_LERP: 0.12, CAM_FRAC: 0.62, ZOOM: 1.45, LOOK_AHEAD: 8, HUD_PX: 100,
-  FORMATION: { QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] },
-  DFORM: { DL1: [-1.5, 1], DL2: [1.5, 1], LB1: [-4, 5], LB2: [4, 5], CB1: null, CB2: null, S1: [0, 14] },
+  FORMATION: { QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5], WR4: [-4.5, -0.5] },
+  DFORM: { DL1: [-1.5, 1], DL2: [1.5, 1], LB1: [-4, 5], LB2: [4, 5], CB1: null, CB2: null, S1: [0, 14], S2: [-5, 7] },
 });
 /* ---------- Route library ----------
    Each route is a list of [dx, dy] waypoints relative to the receiver's start.
@@ -205,40 +205,40 @@ const PLAY_CATS = [['RUN', 'Run'], ['SHORT', 'Short'], ['DEEP', 'Deep'], ['OPTIO
 const BK = 'block';
 const PLAYS = {
   // ---- RUN ----
-  'HB DIVE':      { cat: 'RUN', type: 'run', desc: 'Quick handoff straight up the middle.', run: { hole: 0, handT: 0.35 }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['short', 'goal'] },
-  'INSIDE ZONE':  { cat: 'RUN', type: 'run', desc: 'RB reads the line and cuts to daylight.', run: { hole: 2, handT: 0.4 }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['short', 'base'] },
-  'OFF TACKLE':   { cat: 'RUN', type: 'run', desc: 'Hit the edge of the line on the wide side.', run: { hole: 5, handT: 0.4 }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['base', 'edge'] },
-  'TOSS':         { cat: 'RUN', type: 'run', desc: 'Pitch it out and race for the sideline.', run: { hole: 8, handT: 0.25, pitch: true }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['edge'] },
-  'COUNTER':      { cat: 'RUN', type: 'run', desc: 'Step one way, cut back the other. Freezes linebackers.', run: { hole: 4, handT: 0.55, counter: true }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['aggressive'] },
-  'HB DRAW':      { cat: 'RUN', type: 'run', desc: 'Looks like a pass, then a late handoff. Beats the blitz.', run: { hole: 0, handT: 0.75, draw: true }, routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam }, tags: ['long', 'blitz'] },
-  'QB SNEAK':     { cat: 'RUN', type: 'qbrun', desc: 'QB lunges forward behind the center. For inches.', run: { hole: 0, sneak: true }, routes: { WR1: BK, WR2: BK, WR3: BK, RB: BK }, tags: ['inches', 'goal'] },
-  'POWER SWEEP':  { cat: 'RUN', type: 'run', scheme: 'Ground & Pound', desc: 'Linemen pull and lead the RB around the edge.', run: { hole: 7, handT: 0.3, pitch: true, pull: true }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['edge', 'short'] },
-  'COUNTER TREY': { cat: 'RUN', type: 'run', scheme: 'Ground & Pound', desc: 'Both linemen pull for a big cutback lane.', run: { hole: 5, handT: 0.55, counter: true, pull: true }, routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['aggressive', 'base'] },
+  'HB DIVE':      { cat: 'RUN', type: 'run', desc: 'Quick handoff straight up the middle.', run: { hole: 0, handT: 0.35 }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['short', 'goal'] },
+  'INSIDE ZONE':  { cat: 'RUN', type: 'run', desc: 'RB reads the line and cuts to daylight.', run: { hole: 2, handT: 0.4 }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['short', 'base'] },
+  'OFF TACKLE':   { cat: 'RUN', type: 'run', desc: 'Hit the edge of the line on the wide side.', run: { hole: 5, handT: 0.4 }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['base', 'edge'] },
+  'TOSS':         { cat: 'RUN', type: 'run', desc: 'Pitch it out and race for the sideline.', run: { hole: 8, handT: 0.25, pitch: true }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['edge'] },
+  'COUNTER':      { cat: 'RUN', type: 'run', desc: 'Step one way, cut back the other. Freezes linebackers.', run: { hole: 4, handT: 0.55, counter: true }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['aggressive'] },
+  'HB DRAW':      { cat: 'RUN', type: 'run', desc: 'Looks like a pass, then a late handoff. Beats the blitz.', run: { hole: 0, handT: 0.75, draw: true }, routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam, WR4: BK }, tags: ['long', 'blitz'] },
+  'QB SNEAK':     { cat: 'RUN', type: 'qbrun', desc: 'QB lunges forward behind the center. For inches.', run: { hole: 0, sneak: true }, routes: { WR1: BK, WR2: BK, WR3: BK, RB: BK, WR4: BK }, tags: ['inches', 'goal'] },
+  'POWER SWEEP':  { cat: 'RUN', type: 'run', scheme: 'Ground & Pound', desc: 'Linemen pull and lead the RB around the edge.', run: { hole: 7, handT: 0.3, pitch: true, pull: true }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['edge', 'short'] },
+  'COUNTER TREY': { cat: 'RUN', type: 'run', scheme: 'Ground & Pound', desc: 'Both linemen pull for a big cutback lane.', run: { hole: 5, handT: 0.55, counter: true, pull: true }, routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['aggressive', 'base'] },
   // ---- SHORT PASS ----
-  'QUICK SLANTS': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Two slants and a quick out. Get it out fast.', routes: { WR1: RT.slant, WR2: RT.quickOut, WR3: RT.slant, RB: BK }, tags: ['quick', 'man', 'blitz'] },
-  'CURLS':        { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Receivers sit down in the soft spots of the zone.', routes: { WR1: RT.curl, WR2: RT.curl, WR3: RT.out, RB: RT.swing }, tags: ['zone', 'base'] },
-  'STICK':        { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Slot sits at 6 yards with a flat beside him. Safe chains-mover.', routes: { WR1: RT.slant, WR2: RT.go, WR3: RT.stick, RB: RT.flat }, tags: ['zone', 'short'] },
-  'HB SCREEN':    { cat: 'SHORT', type: 'pass', mode: 'short', screen: true, desc: 'Let the rush in, dump it to the RB with blockers in front.', routes: { WR1: RT.go, WR2: RT.go, WR3: RT.go, RB: RT.screen }, tags: ['blitz', 'long'] },
-  'BUBBLE SCREEN': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Instant throw to the slot behind a block.', routes: { WR1: RT.go, WR2: BK, WR3: RT.bubble, RB: BK }, tags: ['quick', 'blitz'] },
-  'SHALLOW CROSS': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'A drag underneath and a dig over the top.', routes: { WR1: RT.shallow, WR2: RT.go, WR3: RT.dig, RB: BK }, tags: ['man', 'base'] },
-  'MESH':         { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'Air Raid', desc: 'Two crossers rub past each other. Man coverage killer.', routes: { WR1: RT.shallow, WR2: RT.seam, WR3: RT.drag, RB: RT.wheel }, tags: ['man', 'quick'] },
-  'SPACING':      { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'West Coast', desc: 'Three hitches and an RB flat. High-percentage.', routes: { WR1: RT.hitch, WR2: RT.hitch, WR3: RT.hitch, RB: RT.flat }, tags: ['zone', 'quick', 'short'] },
-  'DRIVE':        { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'West Coast', desc: 'Shallow cross under a dig: a high-low on the linebacker.', routes: { WR1: RT.shallow, WR2: RT.go, WR3: RT.dig, RB: RT.flat }, tags: ['zone', 'man'] },
+  'QUICK SLANTS': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Two slants and a quick out. Get it out fast.', routes: { WR1: RT.slant, WR2: RT.quickOut, WR3: RT.slant, RB: BK, WR4: RT.hitch }, tags: ['quick', 'man', 'blitz'] },
+  'CURLS':        { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Receivers sit down in the soft spots of the zone.', routes: { WR1: RT.curl, WR2: RT.curl, WR3: RT.out, RB: RT.swing, WR4: RT.stick }, tags: ['zone', 'base'] },
+  'STICK':        { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Slot sits at 6 yards with a flat beside him. Safe chains-mover.', routes: { WR1: RT.slant, WR2: RT.go, WR3: RT.stick, RB: RT.flat, WR4: RT.drag }, tags: ['zone', 'short'] },
+  'HB SCREEN':    { cat: 'SHORT', type: 'pass', mode: 'short', screen: true, desc: 'Let the rush in, dump it to the RB with blockers in front.', routes: { WR1: RT.go, WR2: RT.go, WR3: RT.go, RB: RT.screen, WR4: BK }, tags: ['blitz', 'long'] },
+  'BUBBLE SCREEN': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'Instant throw to the slot behind a block.', routes: { WR1: RT.go, WR2: BK, WR3: RT.bubble, RB: BK, WR4: BK }, tags: ['quick', 'blitz'] },
+  'SHALLOW CROSS': { cat: 'SHORT', type: 'pass', mode: 'short', desc: 'A drag underneath and a dig over the top.', routes: { WR1: RT.shallow, WR2: RT.go, WR3: RT.dig, RB: BK, WR4: RT.curl }, tags: ['man', 'base'] },
+  'MESH':         { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'Air Raid', desc: 'Two crossers rub past each other. Man coverage killer.', routes: { WR1: RT.shallow, WR2: RT.seam, WR3: RT.drag, RB: RT.wheel, WR4: RT.stick }, tags: ['man', 'quick'] },
+  'SPACING':      { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'West Coast', desc: 'Three hitches and an RB flat. High-percentage.', routes: { WR1: RT.hitch, WR2: RT.hitch, WR3: RT.hitch, RB: RT.flat, WR4: RT.hitch }, tags: ['zone', 'quick', 'short'] },
+  'DRIVE':        { cat: 'SHORT', type: 'pass', mode: 'short', scheme: 'West Coast', desc: 'Shallow cross under a dig: a high-low on the linebacker.', routes: { WR1: RT.shallow, WR2: RT.go, WR3: RT.dig, RB: RT.flat, WR4: RT.curl }, tags: ['zone', 'man'] },
   // ---- DEEP PASS ----
-  'FOUR VERTS':   { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Everybody goes deep. Stretch the safeties.', routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam, RB: RT.wheel }, tags: ['long', 'outside'] },
-  'DAGGER':       { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Slot clears the middle, outside receiver digs in behind him.', routes: { WR1: RT.dig, WR2: RT.go, WR3: RT.seam, RB: BK }, tags: ['middle', 'long'] },
-  'SMASH':        { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Hitch underneath, corner over the top. Beats Cover 2.', routes: { WR1: RT.post, WR2: RT.hitch, WR3: RT.corner, RB: BK }, tags: ['cover2', 'zone'] },
-  'POST CORNER':  { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Sell the post, break to the corner.', routes: { WR1: RT.postCorner, WR2: RT.postCorner, WR3: RT.curl, RB: BK }, tags: ['man', 'long'] },
-  'PA POST':      { cat: 'DEEP', type: 'pass', mode: 'deep', pa: true, desc: 'Fake the handoff to pull the linebackers up, then go deep.', routes: { WR1: RT.post, WR2: RT.comeback, WR3: RT.drag, RB: RT.flat }, tags: ['pa', 'middle'] },
-  'DOUBLE MOVE':  { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Stutter, fake the slant, then go. Punishes jumpy corners.', routes: { WR1: RT.sluggo, WR2: RT.sluggo, WR3: RT.hitch, RB: BK }, tags: ['man', 'press'] },
-  'HAIL MARY':    { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Everyone to the end zone. Last resort.', routes: { WR1: RT.hailIn, WR2: RT.hailIn, WR3: RT.hailOut, RB: RT.wheel }, tags: ['hail'] },
-  'Y-CROSS':      { cat: 'DEEP', type: 'pass', mode: 'deep', scheme: 'Air Raid', desc: 'Slot crosses the whole field under a post.', routes: { WR1: RT.post, WR2: RT.comeback, WR3: RT.cross, RB: RT.flat }, tags: ['zone', 'middle'] },
+  'FOUR VERTS':   { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Everybody goes deep. Stretch the safeties.', routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam, RB: RT.wheel, WR4: RT.seam }, tags: ['long', 'outside'] },
+  'DAGGER':       { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Slot clears the middle, outside receiver digs in behind him.', routes: { WR1: RT.dig, WR2: RT.go, WR3: RT.seam, RB: BK, WR4: RT.flat }, tags: ['middle', 'long'] },
+  'SMASH':        { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Hitch underneath, corner over the top. Beats Cover 2.', routes: { WR1: RT.post, WR2: RT.hitch, WR3: RT.corner, RB: BK, WR4: RT.flat }, tags: ['cover2', 'zone'] },
+  'POST CORNER':  { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Sell the post, break to the corner.', routes: { WR1: RT.postCorner, WR2: RT.postCorner, WR3: RT.curl, RB: BK, WR4: RT.drag }, tags: ['man', 'long'] },
+  'PA POST':      { cat: 'DEEP', type: 'pass', mode: 'deep', pa: true, desc: 'Fake the handoff to pull the linebackers up, then go deep.', routes: { WR1: RT.post, WR2: RT.comeback, WR3: RT.drag, RB: RT.flat, WR4: BK }, tags: ['pa', 'middle'] },
+  'DOUBLE MOVE':  { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Stutter, fake the slant, then go. Punishes jumpy corners.', routes: { WR1: RT.sluggo, WR2: RT.sluggo, WR3: RT.hitch, RB: BK, WR4: BK }, tags: ['man', 'press'] },
+  'HAIL MARY':    { cat: 'DEEP', type: 'pass', mode: 'deep', desc: 'Everyone to the end zone. Last resort.', routes: { WR1: RT.hailIn, WR2: RT.hailIn, WR3: RT.hailOut, RB: RT.wheel, WR4: RT.hailIn }, tags: ['hail'] },
+  'Y-CROSS':      { cat: 'DEEP', type: 'pass', mode: 'deep', scheme: 'Air Raid', desc: 'Slot crosses the whole field under a post.', routes: { WR1: RT.post, WR2: RT.comeback, WR3: RT.cross, RB: RT.flat, WR4: RT.seam }, tags: ['zone', 'middle'] },
   // ---- OPTION & TRICK ----
-  'QB DRAW':      { cat: 'OPTION', type: 'qbrun', desc: 'QB drops like a pass, then takes off up the middle.', run: { hole: 0, qbdraw: true }, routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam, RB: BK }, tags: ['blitz', 'long'] },
-  'BOOTLEG':      { cat: 'OPTION', type: 'pass', mode: 'short', pa: true, boot: true, desc: 'Fake the run, QB rolls right with receivers flooding that side.', routes: { WR1: RT.cross, WR2: RT.corner, WR3: [[0, 4], [-8, 8]], RB: BK }, tags: ['pa', 'zone'] },
-  'JET SWEEP':    { cat: 'OPTION', type: 'jet', desc: 'Slot receiver in motion takes the handoff at full speed.', run: { handT: 0.4 }, routes: { WR1: BK, WR2: BK, RB: BK }, tags: ['edge', 'aggressive'] },
-  'ZONE READ':    { cat: 'OPTION', type: 'option', scheme: 'Spread Option', desc: 'Hand off, or keep it with the QB. You choose in a split second.', routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['base', 'edge'] },
-  'SPEED OPTION': { cat: 'OPTION', type: 'pitchOption', scheme: 'Spread Option', desc: 'QB sprints to the edge with the RB trailing. Pitch when the defender commits.', routes: { WR1: BK, WR2: BK, WR3: BK }, tags: ['edge', 'aggressive'] },
+  'QB DRAW':      { cat: 'OPTION', type: 'qbrun', desc: 'QB drops like a pass, then takes off up the middle.', run: { hole: 0, qbdraw: true }, routes: { WR1: RT.go, WR2: RT.go, WR3: RT.seam, RB: BK, WR4: BK }, tags: ['blitz', 'long'] },
+  'BOOTLEG':      { cat: 'OPTION', type: 'pass', mode: 'short', pa: true, boot: true, desc: 'Fake the run, QB rolls right with receivers flooding that side.', routes: { WR1: RT.cross, WR2: RT.corner, WR3: [[0, 4], [-8, 8]], RB: BK, WR4: RT.drag }, tags: ['pa', 'zone'] },
+  'JET SWEEP':    { cat: 'OPTION', type: 'jet', desc: 'Slot receiver in motion takes the handoff at full speed.', run: { handT: 0.4 }, routes: { WR1: BK, WR2: BK, RB: BK, WR4: BK }, tags: ['edge', 'aggressive'] },
+  'ZONE READ':    { cat: 'OPTION', type: 'option', scheme: 'Spread Option', desc: 'Hand off, or keep it with the QB. You choose in a split second.', routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['base', 'edge'] },
+  'SPEED OPTION': { cat: 'OPTION', type: 'pitchOption', scheme: 'Spread Option', desc: 'QB sprints to the edge with the RB trailing. Pitch when the defender commits.', routes: { WR1: BK, WR2: BK, WR3: BK, WR4: BK }, tags: ['edge', 'aggressive'] },
 };
 const SCHEME_PLAYS = {}; for (const [n, p] of Object.entries(PLAYS)) if (p.scheme) (SCHEME_PLAYS[p.scheme] = SCHEME_PLAYS[p.scheme] || []).push(n);
 
@@ -343,7 +343,7 @@ function entSpeed(e) {
   return s;
 }
 function entAccel(e) { const b = LIVE.BASE[e.pos] || LIVE.BASE.WR; return b[1] * (0.75 + 0.40 * liveRating(e, 'ACC') / 99) * (G.wxFx ? G.wxFx.acc : 1); }
-const SIDE = { WR1: -1, WR2: 1, WR3: 1 };
+const SIDE = { WR1: -1, WR2: 1, WR3: 1, WR4: -1 };   // WR4 = the tight end (Suggestion #70), inline on the left
 function setupFormation(playName) {
   const d = G.drive, bx = d.ballX, los = d.los, ents = [];
   G.motion = null;
@@ -358,6 +358,7 @@ function setupFormation(playName) {
   ents.push(mkEnt(u.WR[0], 'O', 'WR1', fx(F.WR1[0]), los + F.WR1[1]));
   ents.push(mkEnt(u.WR[1] || u.WR[0], 'O', 'WR2', fx(F.WR2[0]), los + F.WR2[1]));
   ents.push(mkEnt(u.WR[2] || u.WR[0], 'O', 'WR3', fx(F.WR3[0]), los + F.WR3[1]));
+  ents.push(mkEnt(u.WR[3] || u.WR[2] || u.WR[0], 'O', 'WR4', fx(F.WR4[0]), los + F.WR4[1]));
   const wr1 = ents[4], wr2 = ents[5];
   const cush = cbCushion();
   ents.push(mkEnt(o.DL[0], 'D', 'DL1', fx(-1.5), los + 1));
@@ -368,6 +369,7 @@ function setupFormation(playName) {
   ents.push(mkEnt(o.CB[0], 'D', 'CB1', wr1.x, los + 6 - (1.5 - cush) * 2));
   ents.push(mkEnt(o.CB[1] || o.CB[0], 'D', 'CB2', wr2.x, los + 6 - (1.5 - cush) * 2));
   ents.push(mkEnt(o.S[0], 'D', 'S1', fx(0), los + (G.stacked ? 9 : 14)));
+  ents.push(mkEnt(o.S[1] || o.S[0], 'D', 'S2', fx(-6), los + (G.stacked ? 5 : 9)));   // Suggestion #70: strong safety over the tight end
   for (const e of ents) e.id = e.role;
   G.ents = ents;
   G.ball = { state: 'held', holder: ents[0], x: bx, y: los, h: 0 };
@@ -383,7 +385,8 @@ function setupFormation(playName) {
   if (play.type === 'pitchOption') G.hole = clamp(bx + G.wide * 10, 4, LIVE.FIELD_W - 4);
   for (const e of ents) {
     if (e.side !== 'O' || e.role === 'QB' || e.pos === 'OL') continue;
-    const spec = play.routes[e.role];
+    let spec = play.routes[e.role];
+    if (spec === undefined && e.role === 'WR4') spec = 'block';   // plays drawn before the tight end existed: he blocks
     const side = e.role === 'RB' ? G.wide : SIDE[e.role];
     if (spec === 'block') { e.blocker = true; continue; }
     if (spec) e.route = fitRoute(spec.map(([dx, dy]) => ({ x: clamp(play.abs ? e.x + dx : e.x - side * dx, 1, LIVE.FIELD_W - 1), y: e.y + dy })), e);
@@ -472,7 +475,7 @@ function snap() {
   G.canPass = play.type === 'pass';
   G.jukesMax = 3; G.jukesUsed = 0; G.jukeCd = 0;
   G.catchSpot = null; G.phase = 'pre'; G.fp = null;
-  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
+  G.cov = { CB1: 'WR1', CB2: 'WR2', LB2: 'WR3', S2: 'WR4' }; G.swapT = -9; G.picks = []; G.pickT = {}; G.flag = null; G.penalty = null; G.penChoice = null;
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
     const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
@@ -667,7 +670,7 @@ function nearestD(p, filter) { let best = null, bd = 1e9; for (const d of G.ents
 function offenseAI(e, dt, mul, qb, los) {
   const play = G.play, c = G.carrier, R = play.run || {};
   // linemen (and the RB when he's a pass blocker)
-  if (e.pos === 'OL' || (e.role === 'RB' && e.blocker && G.phase === 'pre' && play.type === 'pass')) {
+  if (e.pos === 'OL' || ((e.role === 'RB' || e.role === 'WR4') && e.blocker && G.phase === 'pre' && play.type === 'pass')) {
     if (play.screen && G.t > 0.9 && e.pos === 'OL') {
       const rb = ent('RB'), lead = c && c.side === 'O' ? c : rb, d = nearestD(lead);
       if (d) { steer(e, d.x + (lead.x - d.x) * 0.3, d.y + (lead.y - d.y) * 0.3, mul, dt); return; }
@@ -732,11 +735,11 @@ function offenseAI(e, dt, mul, qb, los) {
   steer(e, e.x, e.y, mul, dt);
 }
 function defenseAI(e, dt, mul, qb, los) {
-  if (G.t < G.react) { e.vx *= 0.9; e.vy *= 0.9; return; }
+  if (G.t < G.react + (e.role === 'S2' ? 0.6 : 0)) { e.vx *= 0.9; e.vy *= 0.9; return; }   // the strong safety reads before he moves (keeps 8-on-8 scoring level with 7-on-7)
   const c = G.carrier, Bl = G.ball, play = G.play;
   // blocked?
   if (e.pos === 'DL' && e.blockLeft > 0 && (G.phase === 'pre' || isRunBlock())) {
-    const blocker = G.ents.find(o => o.side === 'O' && (o.pos === 'OL' || (o.role === 'RB' && o.blocker)) && v2.dist(o, e) < 1.8);
+    const blocker = G.ents.find(o => o.side === 'O' && (o.pos === 'OL' || ((o.role === 'RB' || o.role === 'WR4') && o.blocker)) && v2.dist(o, e) < 1.8);
     if (blocker) { e.blockLeft -= dt; mul *= e.p.traits.includes('Edge Demon') ? 0.6 : isRunBlock() ? 0.35 : 0.25; }
   }
   if (e.pos === 'DL' && G.phase === 'run' && play.type === 'pass') e.blockLeft = Math.min(e.blockLeft, 0.4);
@@ -750,7 +753,7 @@ function defenseAI(e, dt, mul, qb, los) {
   if (play.pa && G.t < G.react + 0.6 && (e.pos === 'LB' || e.pos === 'S')) { steer(e, e.x, e.pos === 'S' ? los + 9 : los + 2, mul, dt); return; }
   if (e.pos === 'LB' && isRunBlock() && !G.keyed && !G.stacked && G.t < G.react + ((play.run && play.run.pitch) || play.type === 'jet' || play.type === 'pitchOption' ? 0.3 : 0.08)) { e.vx *= 0.9; e.vy *= 0.9; return; }
   if (G.blitzers.has(e.role) && G.phase === 'pre') {
-    const blocker = G.ents.find(o => o.role === 'RB' && o.blocker && v2.dist(o, e) < 1.8);
+    const blocker = G.ents.find(o => (o.role === 'RB' || o.role === 'WR4') && o.blocker && v2.dist(o, e) < 1.8);
     if (blocker) mul *= 0.4;
   }
   // ball in the air: break on it
@@ -797,13 +800,19 @@ function defenseAI(e, dt, mul, qb, los) {
     steerAround(e, wr.x + wr.vx * 0.35, wr.y + cush + wr.vy * 0.25, mul * 1.03, dt, wr); return;
   }
   if (role === 'S1') {
-    const threat = G.ents.filter(o => o.side === 'O' && o.route && (o.role === 'WR3' || o.role === 'RB') && o.route[o.route.length - 1].y > los + 10).sort((a, b) => b.route[b.route.length - 1].y - a.route[a.route.length - 1].y)[0];
+    const threat = G.ents.filter(o => o.side === 'O' && o.route && (o.role === 'WR3' || o.role === 'WR4' || o.role === 'RB') && o.route[o.route.length - 1].y > los + 10).sort((a, b) => b.route[b.route.length - 1].y - a.route[a.route.length - 1].y)[0];
     if (threat && !cover2) { steerAround(e, threat.x * 0.75 + 26.67 * 0.25 + threat.vx * 0.3, Math.max(threat.y + 5, los + 11), mul * 1.05, dt, threat); return; }
     const deep = G.ents.filter(o => o.side === 'O' && o.route).sort((a, b) => b.y - a.y)[0];
     let tx = 26.67, ty = los + 14;
     if (cover2) tx = deep && deep.x < 26.67 ? 14 : 39;
     if (deep) { tx = tx + (deep.x - tx) * 0.4; if (deep.y > e.y - 3) ty = deep.y + 4; }
     steer(e, tx, Math.max(ty, los + 10), mul, dt); return;
+  }
+  // Suggestion #70: the strong safety carries the tight end; when the TE stays in to block he reads the play from the middle
+  if (role === 'S2') {
+    const te = ent((G.cov && G.cov.S2) || 'WR4');
+    if (te && te.route && !te.blocker && te.y > los - 1) { steerAround(e, te.x + te.vx * 0.2, te.y + 3 + te.vy * 0.1, mul * 0.95, dt, te); return; }
+    if (G.phase === 'pre') { steer(e, G.drive.ballX - 6, los + 10, mul, dt); return; }   // TE stays in: sit back as a deep robber
   }
   if (role === 'LB2' && cover2) {
     const deep = G.ents.filter(o => o.side === 'O' && o.route && o.x > 26.67).sort((a, b) => b.y - a.y)[0];
@@ -817,7 +826,7 @@ function defenseAI(e, dt, mul, qb, los) {
   if (inZone) { steerAround(e, inZone.x + inZone.vx * 0.3, inZone.y + 1 + inZone.vy * 0.3, mul, dt, inZone); return; }
   const fooled = play.run && (play.run.draw || play.run.qbdraw) && G.phase === 'pre';
   const depth = los + (fooled ? 10 : 7) + (bend ? 2 * schemeMult(G.oppDc) : 0);
-  const homeX = role === 'LB1' ? G.drive.ballX - 5 : G.drive.ballX + 5;
+  const homeX = role === 'LB1' ? G.drive.ballX - 5 : role === 'S2' ? G.drive.ballX - 2 : G.drive.ballX + 5;
   const rb = ent('RB');
   if (rb.route && rb.y > los - 2 && v2.dist(rb, e) < 7) { steerAround(e, rb.x, rb.y + 1.5, mul, dt, rb); return; }
   steer(e, homeX * 0.5 + qb.x * 0.5, depth, mul, dt);
@@ -826,7 +835,7 @@ function defenseAI(e, dt, mul, qb, los) {
 function coverageTick(dt, los) {
   const Bl = G.ball;
   if (G.phase === 'pre' && G.cov && G.t - G.swapT > 0.8) {
-    const men = ['CB1', 'CB2', 'LB2'].map(ent).filter(d => d && !G.blitzers.has(d.role));
+    const men = ['CB1', 'CB2', 'LB2', 'S2'].map(ent).filter(d => d && !G.blitzers.has(d.role));
     for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
       const a = men[i], b = men[j], ma = ent(G.cov[a.role]), mb = ent(G.cov[b.role]);
       if (!ma || !mb || ma.blocker || mb.blocker || ma.y < los + 1 || mb.y < los + 1) continue;
@@ -1623,7 +1632,7 @@ function render() {
     const offBadge = !G.def && !G.watching && G.play && G.play.type === 'pass' && !e.blocker && ((G.state === 'LIVE' && G.canPass && !G.thrown) || G.state === 'PRE_SNAP');
     const defBadge = !!G.def && (G.state === 'PRE_SNAP' || (G.state === 'LIVE' && !G.thrown && !G.handed));
     if (isRec && (offBadge || defBadge)) {
-      const n = e.role === 'RB' ? 4 : +e.role[2];
+      const n = e.role === 'RB' ? 4 : e.role === 'WR4' ? 5 : +e.role[2];
       const covered = defBadge ? false : G.state === 'LIVE' && G.ents.some(d => d.side === 'D' && v2.dist(d, e) < 2);
       const dy = defBadge ? 1.7 * ppy : -1.9 * ppy;   // on defense the number sits behind him, clear of the corner in his face
       const bx = clamp(x, 18, W - 18), by = clamp(y + dy, VIEW.safeTop + 96, H - 18), off = bx !== x || by !== y + dy;
@@ -1880,7 +1889,7 @@ function setupGameInput(cv) {
     if (k === ' ') { ev.preventDefault(); if (G.state === 'PRE_SNAP' || G.state === 'KICK_AIM') snap(); else if (G.ball && G.ball.state === 'air' && G.ball.timing) catchPress(); else if (G.def && !swatPress()) DEF.pad('stiff'); else doJuke(); }
     if (k === 'z' && G.def) DEF.switchBtn();
     const mk = { q: ['juke', -1], e: ['juke', 1], r: ['truck'], f: ['spin'], c: ['deadleg'], x: ['stiff'] }[k]; if (mk && (G.state === 'LIVE' || G.state === 'RETURN')) { if (G.def) DEF.pad(mk[0], mk[1]); else doMove(mk[0], mk[1]); }
-    if (['1', '2', '3', '4'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : 'WR' + k); if (e) throwTo(e); }
+    if (['1', '2', '3', '4', '5'].includes(k) && G.state === 'LIVE' && !G.def) { const e = ent(k === '4' ? 'RB' : k === '5' ? 'WR4' : 'WR' + k); if (e) throwTo(e); }
     if (k === 'p' || k === 'escape') UI.togglePause();
   });
   window.addEventListener('keyup', ev => { if (typing(ev)) return; INPUT.keys[ev.key.toLowerCase()] = false; updateKeys(); });

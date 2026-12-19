@@ -10,9 +10,9 @@ const CONFIG = Object.freeze({
   START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
   PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
   SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
-  ROSTER_REQ: { QB: 2, RB: 2, WR: 4, OL: 3, DL: 3, LB: 3, CB: 3, S: 2, K: 1, P: 1 },
-  ROSTER_MAX: 26,
-  STARTERS: { QB: 1, RB: 1, WR: 3, OL: 2, DL: 2, LB: 2, CB: 2, S: 1, K: 1, P: 1 },
+  ROSTER_REQ: { QB: 2, RB: 2, WR: 5, OL: 3, DL: 3, LB: 3, CB: 3, S: 3, K: 1, P: 1 },
+  ROSTER_MAX: 28,
+  STARTERS: { QB: 1, RB: 1, WR: 4, OL: 2, DL: 2, LB: 2, CB: 2, S: 2, K: 1, P: 1 },   // 8 on 8 (Suggestion #70): 4th WR plays tight end, 2 safeties
   WEEKS: 14, DRAFT_ROUNDS: 3, PROSPECTS: 48, FA_DAYS: 5, INITIAL_FA: 30,
   INJURY_CHANCE: 0.011, INJURY_WEEKS: [[1, 55], [2, 28], [3, 12], [4, 5]],
   FACILITIES: {
@@ -486,7 +486,7 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
   if (capAfter < 0) return { result: 'blocked', msg: `Over the cap by ${fmtM(-capAfter)}.` };
   if (bonus > 0 && t.cash - bonus < 0) return { result: 'blocked', msg: 'Not enough cash for that bonus.' };
   if (t.cash < 0 && !isResign) return { result: 'blocked', msg: 'Team funds are negative — no signings until cash is positive.' };
-  if (!isResign && !isExtend && t.roster.length >= CONFIG.ROSTER_MAX) return { result: 'blocked', msg: 'Roster is full (24). Release someone first.' };
+  if (!isResign && !isExtend && t.roster.length >= CONFIG.ROSTER_MAX) return { result: 'blocked', msg: `Roster is full (${CONFIG.ROSTER_MAX}). Release someone first.` };
   if ((p.offers || 0) >= CONFIG.MAX_OFFERS) return { result: 'blocked', msg: `${playerName(p, true)} won't take any more offers right now.` };
   if (p.spurnedBy === t.abbr && p.spurnedUntil && p.spurnedUntil > timeKey()) return { result: 'blocked', msg: `${playerName(p, true)} isn't returning your calls yet.` };
   p.offers = (p.offers || 0) + 1;
@@ -683,7 +683,7 @@ function teamRatings(t) {
   const st = starters(t);
   const wavg = list => { let s = 0, w = 0; for (const [p, k] of list) if (p) { s += p.ovr * k; w += k; } return w ? s / w : 40; };
   const off = wavg([[st.QB[0], 2], [st.RB[0], 1], ...st.WR.map(p => [p, 1]), ...st.OL.map(p => [p, 0.8])]);
-  const def = wavg([...st.DL.map(p => [p, 1]), ...st.LB.map(p => [p, 1]), ...st.CB.map(p => [p, 1.1]), [st.S[0], 1.2]]);
+  const def = wavg([...st.DL.map(p => [p, 1]), ...st.LB.map(p => [p, 1]), ...st.CB.map(p => [p, 1.1]), ...st.S.map(p => [p, 1.1])]);
   const offense = off + coachBonus(S.coaches[t.oc]) + (sideMorale(t, 'O') - 70) / 10;
   const defense = def + coachBonus(S.coaches[t.dc]) + (sideMorale(t, 'D') - 70) / 10;
   return { offense, defense, overall: Math.round((off + def) / 2), st };
@@ -1276,7 +1276,9 @@ function cpuManage(t, faDay) {
   let guard = 0;
   while (capSpace(t) < (faDay ? 0 : 0) && guard++ < 10) {
     const st = new Set(starterList(t).map(p => p.id));
-    const cut = teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort((a, b) => b.contract.salary - a.contract.salary)[0];
+    const bySal = (a, b) => b.contract.salary - a.contract.salary;
+    const cut = teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.ROSTER_REQ[p.pos]).sort(bySal)[0]
+      || teamPlayers(t).filter(p => !st.has(p.id) && (c[p.pos] || 0) > CONFIG.STARTERS[p.pos] && p.contract.salary > CONFIG.MIN_SALARY * 1.5).sort(bySal)[0];   // bigger 8-on-8 rosters: an expensive backup goes too
     if (!cut) break; releasePlayer(t, cut); c = counts();
   }
   for (const slot of ['oc', 'dc', 'stc']) if (!t[slot]) cpuHireCoach(t, slot.toUpperCase());

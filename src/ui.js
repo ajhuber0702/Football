@@ -879,7 +879,7 @@ const UI = {
   playDiagram(name) {
     if (!PLAYS[name]) return '';
     const P = PLAYS[name], F = Object.assign({}, LIVE.FORMATION, P.spots || {}), X = x => 50 + x * 2.2, Y = y => clamp(46 - y * 0.95, 4, 58);
-    const side = { WR1: -1, WR2: 1, WR3: 1, RB: 1 };
+    const side = { WR1: -1, WR2: 1, WR3: 1, WR4: -1, RB: 1 };
     let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="46" y2="46" stroke="#3B82F6" stroke-width="1"/>`;
     const R = P.run || {};
     for (const [role, [x, y]] of Object.entries(F)) {
@@ -911,8 +911,8 @@ const UI = {
     let h = '';
     if (p.type === 'pass' && G.canPass && !G.thrown) {
       h = G.ents.filter(e => e.side === 'O' && (e.role.startsWith('WR') || e.role === 'RB') && !e.blocker).map(e => {
-        const n = e.role === 'RB' ? 4 : +e.role[2];
-        return `<button class="rcv" data-role="${e.role}" onpointerdown="event.preventDefault();throwTo(ent('${e.role}'))"><b>${n}</b><span>${e.pos} ${esc(e.p.lastName)}</span><i>—</i></button>`;
+        const n = e.role === 'RB' ? 4 : e.role === 'WR4' ? 5 : +e.role[2];
+        return `<button class="rcv" data-role="${e.role}" onpointerdown="event.preventDefault();throwTo(ent('${e.role}'))"><b>${n}</b><span>${e.role === 'WR4' ? 'TE' : e.pos} ${esc(e.p.lastName)}</span><i>—</i></button>`;
       }).join('');
       UI.hint(UI.tipFor('pass'));
     } else if (p.type === 'option' && !G.optionDone && !G.handed) {

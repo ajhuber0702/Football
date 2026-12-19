@@ -8,9 +8,9 @@
 const MYPLAYS = {
   MAX: 24,
   KEY: 'cgl_myplays',
-  ROLES: ['WR1', 'WR2', 'WR3', 'RB'],
-  COLORS: { WR1: '#38BDF8', WR2: '#FACC15', WR3: '#F472B6', RB: '#A3E635' },
-  LABEL: { WR1: 'WR left', WR2: 'WR right', WR3: 'Slot', RB: 'RB' },
+  ROLES: ['WR1', 'WR2', 'WR3', 'WR4', 'RB'],
+  COLORS: { WR1: '#38BDF8', WR2: '#FACC15', WR3: '#F472B6', WR4: '#FB923C', RB: '#A3E635' },
+  LABEL: { WR1: 'WR left', WR2: 'WR right', WR3: 'Slot', WR4: 'TE', RB: 'RB' },
   HOLES: [['Left edge', -8, true], ['Left', -3, false], ['Middle', 0, false], ['Right', 3, false], ['Right edge', 8, true]],
   list: [],
   load() {
@@ -106,7 +106,7 @@ const PD = {
     PD.from = from || null;
     const ex = name ? MYPLAYS.list.find(p => p.name === name) : null;
     PD.oldName = ex ? ex.name : null;
-    PD.c = ex ? JSON.parse(JSON.stringify(ex)) : { name: '', type: 'pass', pa: false, boot: false, hole: 3, routes: { WR1: 'block', WR2: 'block', WR3: 'block', RB: 'block' } };
+    PD.c = ex ? JSON.parse(JSON.stringify(ex)) : { name: '', type: 'pass', pa: false, boot: false, hole: 3, routes: { WR1: 'block', WR2: 'block', WR3: 'block', WR4: 'block', RB: 'block' } };
     PD.sel = 'WR1'; PD.move = false;
     let el = document.getElementById('designer');
     if (!el) { el = document.createElement('div'); el.id = 'designer'; document.body.appendChild(el); }
@@ -118,7 +118,7 @@ const PD = {
     else if (PD.from === 'manager') PD.manager();
   },
   move: false,
-  base: () => ({ QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5] }),
+  base: () => ({ QB: [0, -4.5], RB: [0, -7], OL1: [-1.5, -0.5], OL2: [1.5, -0.5], WR1: [-18, -0.5], WR2: [18, -0.5], WR3: [10, -1.5], WR4: [-4.5, -0.5] }),
   start: () => { const F = PD.base(), sp = PD.c && PD.c.spots; if (sp) for (const r of MYPLAYS.ROLES) if (Array.isArray(sp[r]) && !(r === 'RB' && PD.c.type === 'run')) F[r] = MYPLAYS.clampSpot(r, sp[r][0], sp[r][1]); return F; },
   field() {
     const c = PD.c, F = PD.start(), CX = 26.67, X = x => (CX + x).toFixed(2), Y = y => (-y).toFixed(2);
@@ -151,7 +151,7 @@ const PD = {
       const isR = MYPLAYS.ROLES.includes(role), col = isR ? MYPLAYS.COLORS[role] : (role === 'QB' ? '#F8FAFC' : '#94A3B8');
       if (isR && role === PD.sel) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="2.3" fill="none" stroke="#fff" stroke-width=".35"/>`;
       s += `<circle cx="${X(x)}" cy="${Y(y)}" r="${isR ? 1.5 : 1.15}" fill="${col}" stroke="#0F172A" stroke-width=".3"/>`;
-      s += `<text x="${X(x)}" y="${+Y(y) + .55}" font-size="1.35" text-anchor="middle" font-weight="900" fill="#0F172A">${role === 'QB' ? 'QB' : role === 'RB' ? 'RB' : role.startsWith('OL') ? '' : role === 'WR3' ? 'S' : role === 'WR1' ? 'L' : 'R'}</text>`;
+      s += `<text x="${X(x)}" y="${+Y(y) + .55}" font-size="1.35" text-anchor="middle" font-weight="900" fill="#0F172A">${role === 'QB' ? 'QB' : role === 'RB' ? 'RB' : role.startsWith('OL') ? '' : role === 'WR3' ? 'S' : role === 'WR4' ? 'TE' : role === 'WR1' ? 'L' : 'R'}</text>`;
     }
     return s + '</svg>';
   },
