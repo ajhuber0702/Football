@@ -149,10 +149,55 @@ const DEF = {
     setupFormation(name);
     DEF.align(false);
     G.lastAiPlay = name;
+    D.dcTip = DEF.dcRead();
     G.ctrl = ent(D.role) || ent('LB1');
     G.state = 'PRE_SNAP'; G.stateT = 0;
     setTimeout(() => { if (G && G.state === 'PRE_SNAP') AUDIO.setCall(); }, 450);
     DEF.preSnapUI();
+  },
+  // Suggestion #63: before every snap your DC reads the offense — down & distance, field position, score and clock,
+  // their OC's tendencies and the look they show — and suggests one of the defensive plays. Better DCs read the
+  // actual play more often; weaker ones guess from tendencies and are sometimes wrong.
+  dcRead() {
+    const d = G.drive, D = G.def; if (!d || !D) return null;
+    const dc = S.coaches[G.user.dc], oc = G.oc, togo = d.firstLine - d.los, los = d.los;
+    const P = G.play || {}, tags = P.tags || [];
+    const actual = P.type === 'pass' ? (P.screen || tags.includes('blitz') ? 'screen' : P.mode === 'deep' ? 'deep' : 'short')
+      : (P.type === 'run' && P.run && P.run.draw) ? 'screen' : P.type ? 'run' : null;
+    // what the tendencies say (same odds the AI offense uses to call its plays)
+    let pPass = d.down === 1 ? 0.5 : d.down === 2 ? (togo > 7 ? 0.62 : 0.45) : (togo > 4 ? 0.85 : togo > 2 ? 0.6 : 0.3);
+    if (oc && oc.scheme === 'Air Raid') pPass += 0.15;
+    if (oc && oc.scheme === 'West Coast') pPass += 0.07;
+    if (oc && oc.scheme === 'Ground & Pound') pPass -= 0.15;
+    const trailing = G.score.opp < G.score.user - 8 && G.half === 2; if (trailing) pPass += 0.2;
+    const tend = pPass >= 0.55 ? (togo >= 8 ? 'deep' : 'short') : 'run';
+    const acc = dc ? clamp(0.35 + (dc.rating - 50) / 80, 0.3, 0.85) : 0.25;
+    const read = actual && rnd() < acc;
+    const guess = read ? actual : tend;
+    const late = G.half === 2 && G.clock < G.halfLen * 0.2, lead = G.score.user - G.score.opp;
+    const dn = ['', '1st', '2nd', '3rd', '4th'][d.down] + ' & ' + (los + togo >= 110 ? 'goal' : togo);
+    let play, why;
+    if (late && lead > 0 && lead <= 16 && (guess === 'deep' || togo >= 12)) { play = 'Prevent'; why = `we're ahead late — keep everything in front`; }
+    else if (guess === 'run') {
+      if (togo <= 1 || los >= 105) { play = 'Zero Blitz'; why = 'they need inches — sell out and plug every gap'; }
+      else if (togo <= 3) { play = 'LB Blitz'; why = 'short yardage run — both backers fill the hole'; }
+      else { play = d.down === 1 ? 'Man Blitz' : 'LB Blitz'; why = 'run coming — get a linebacker in the backfield'; }
+    } else if (guess === 'screen') { play = 'Cover 2'; why = `screen or draw look — don't blitz into it, rally and tackle`; }
+    else if (guess === 'deep') {
+      if (los >= 90) { play = 'Man Press'; why = 'short field — jam them and lock up man to man'; }
+      else if (togo >= 15) { play = 'Prevent'; why = 'long way to go — give them the short stuff'; }
+      else { play = (dc && dc.scheme === 'Blitz Heavy' && togo >= 7 && d.down === 3) ? 'Fire Zone' : 'Cover 2'; why = 'they want to go deep — two safeties over the top'; }
+    } else {   // short pass
+      const beatsMan = read && tags.includes('man'), beatsZone = read && tags.includes('zone');
+      if (los >= 90) { play = 'Man Press'; why = 'red zone — tight man coverage'; }
+      else if (beatsMan) { play = d.down === 3 ? 'Fire Zone' : 'Cover 2'; why = 'crossers and rubs coming — sit in zones, no man'; }
+      else if (beatsZone) { play = 'Man Press'; why = 'they want to find holes in a zone — press them man to man'; }
+      else if (d.down === 3 && togo >= 4) { play = 'Fire Zone'; why = 'they have to throw — bring one, keep two deep'; }
+      else { play = 'Man Press'; why = 'quick throws — jam them at the line'; }
+    }
+    const how = read ? 'I read' : oc ? `${oc.scheme} on ${dn}` : dn;
+    const lbl = { run: 'run', screen: 'screen/draw', deep: 'deep pass', short: 'quick pass' }[guess];
+    return { play, fam: DEF.PLAYS[play].fam, text: `${read ? 'I read ' + lbl + '. ' : how + ': looks like ' + lbl + '. '}${why[0].toUpperCase() + why.slice(1)}.`, read, guess };
   },
   dcFor(call, play) { const dc = S.coaches[G.user.dc], p = DEF.PLAYS[play]; return { scheme: p ? p.scheme : DEF.CALL_SCHEME[call], rating: dc ? dc.rating : 60, trait: dc ? dc.trait : null }; },
   // the AI offense's play call
@@ -190,11 +235,13 @@ const DEF = {
   preSnapUI() {
     const D = G.def; if (!D) return;
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#gOverlay', '');
-    const adv = G.defAdvice && G.defAdvice.call, cur = DEF.playOf(D), fams = ['Blitz', 'Zone', 'Man'];
+    const tip = D.dcTip, adv = tip ? tip.play : null, cur = DEF.playOf(D), fams = ['Blitz', 'Zone', 'Man'];
+    const dc = S.coaches[G.user.dc];
     const me = r => { const e = ent(r); return e ? `${DEF.ROLE_NAME[r]}<i>${esc(e.p.lastName || '')}</i>` : r; };
     UI.html('#actBar', `<div class="defbar">
+      ${tip ? `<button class="dfdc ${adv === cur ? 'ok' : ''}" onclick="DEF.setPlay('${adv}')"><span>${dc ? 'DC ' + esc(dc.lastName) : 'Staff'} ★ <b>${esc(adv)}</b>${adv === cur ? ' ✓' : ' · <u>tap to call it</u>'}</span><i>${esc(tip.text)}</i></button>` : ''}
       <div class="dftip"><b>${esc(cur)}</b> · ${esc(DEF.PLAYS[cur].d)}</div>
-      <div class="dfrow dfcards">${fams.map(f => Object.keys(DEF.PLAYS).filter(k => DEF.PLAYS[k].fam === f).map(k => `<button class="dfcard ${k === cur ? 'on' : ''}" onclick="DEF.setPlay('${k}')"><span class="dfcf">${f}${f === adv ? ' ★' : ''}</span>${DEF.diagram(k)}<b>${k}</b></button>`).join('')).join('')}</div>
+      <div class="dfrow dfcards">${fams.map(f => Object.keys(DEF.PLAYS).filter(k => DEF.PLAYS[k].fam === f).map(k => `<button class="dfcard ${k === cur ? 'on' : ''} ${k === adv ? 'dcpick' : ''}" onclick="DEF.setPlay('${k}')"><span class="dfcf">${f}${k === adv ? ' ★ DC' : ''}</span>${DEF.diagram(k)}<b>${k}</b></button>`).join('')).join('')}</div>
       <div class="dfrow plr">${DEF.ROLES.filter(r => ent(r)).map(r => `<button class="chip ${G.ctrl && G.ctrl.role === r ? 'on' : ''}" onclick="DEF.pick('${r}')">${me(r)}</button>`).join('')}</div>
       <div class="dfgo"><button class="btn simdef" onclick="DEF.simRest()">⏩ Sim drive<span>${D.call} call</span></button><button class="btn primary defsnap" onclick="snap()">SNAP</button></div></div>`);
     UI.hint('');
