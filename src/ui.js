@@ -1070,8 +1070,8 @@ function boot() {
   // MOVES pad: tap = stiff arm, swipe left/right = juke, up = truck, down = dead leg, half circle = spin
   (() => {
     const pad = $('#jukeBtn'); let g = null;
-    const show = t => { const l = $('#moveLbl'); if (l) { l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); clearTimeout(show.t); show.t = setTimeout(() => { l.textContent = G && G.def ? 'TACKLE' : 'MOVES'; }, 900); } };
-    const fire = (type, dir) => { if (G && G.def) { if (DEF.pad(type, dir)) show(DEF.padLabel(type)); } else if (doMove(type, dir)) show(MOVE_INFO[type][0]); g.done = true; };
+    const show = t => { const l = $('#moveLbl'); if (l) { l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); clearTimeout(show.t); show.t = setTimeout(() => { l.textContent = G && (G.def || G.state === 'LIVEDC') ? 'TACKLE' : 'MOVES'; }, 900); } };
+    const fire = (type, dir) => { if (G && G.state === 'LIVEDC') { if (H2H.rPad(type, dir)) show(DEF.padLabel(type)); } else if (G && G.def) { if (DEF.pad(type, dir)) show(DEF.padLabel(type)); } else if (doMove(type, dir)) show(MOVE_INFO[type][0]); g.done = true; };
     const classify = (final) => {
       const P = g.pts, a = P[0], b = P[P.length - 1], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
       let turn = 0, len = 0;

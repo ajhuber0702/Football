@@ -604,6 +604,7 @@ function stepLive(dt) {
   if (G.carrier === qb && G.ball.state === 'held' && qb.y > los + 0.5 && !G.thrown) { if (G.canPass) { G.canPass = false; UI.gameActions(); } G.phase = 'run'; }
   if (play.type === 'pitchOption' && !G.handed && qb.y > los + 1.5 && G.optionPitchOpen) { G.optionPitchOpen = false; ent('RB').blocker = true; G.qbRunner = true; UI.gameActions(); }
   if (play.type === 'pass') coverageTick(dt, los);
+  const rc = G.h2h ? H2H.rctl() : null;   // multiplayer: the defender your friend steers from their phone
   // --- movement
   for (const e of G.ents) {
     if (e.stumble > 0) e.stumble -= dt;
@@ -612,6 +613,7 @@ function stepLive(dt) {
     if (e.burst > 0) e.burst -= dt;
     let mul = e.stumble > 0 ? 0.6 : 1;
     if (e === G.ctrl && G.def) { DEF.ctrlStep(e, dt, mul, qb, los); continue; }
+    if (e === rc) { DEF.ctrlStep(e, dt, mul, qb, los, H2H.rinput()); continue; }
     if (e === G.ctrl) {
       let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; let l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; l = 1; }
       const manual = l > 0.15;
@@ -1492,7 +1494,7 @@ function camWide() {
   const m = VIEW.camMode || (VIEW.camMode = camMode());
   if (m === 'wide') return true; if (m === 'close' || !G) return false;
   const st = G.state;
-  if (st === 'PLAY_SELECT' || st === 'PRE_SNAP' || st === 'REPLAY' || st === 'WATCH' || st === 'CONV_CHOICE') return true;
+  if (st === 'PLAY_SELECT' || st === 'PRE_SNAP' || st === 'REPLAY' || st === 'LIVEDC' || st === 'WATCH' || st === 'CONV_CHOICE') return true;
   if (st === 'LIVE' && G.play && G.play.type === 'pass') {
     const B = G.ball; if (!B) return false;
     if (B.state === 'air' && !B.kick) return true;
@@ -1571,6 +1573,7 @@ function tick(dt) {
   else if (G.state === 'DEF_END') { settleStep(dt); DEF.waitStep(); }
   else if (G.state === 'TURNOVER') { settleStep(dt); if (G.stateT >= LIVE.TURNOVER_T) { G.state = 'BETWEEN'; endUserDrive(G.toKind, G.toSpot); } }
   else if (G.state === 'REPLAY') H2H.replayStep(dt);
+  else if (G.state === 'LIVEDC') H2H.liveStep(dt);
   if (G.h2h && G.state !== 'REPLAY') H2H.tick(dt);
   // camera zoom eases between wide (whole field width) and close
   if (VIEW.ppyWide) { const tz = camWide() ? VIEW.ppyWide : VIEW.ppyClose; VIEW.ppy += (tz - VIEW.ppy) * 0.09; if (Math.abs(tz - VIEW.ppy) < 0.01) VIEW.ppy = tz; }
@@ -1649,7 +1652,7 @@ function render() {
     if (e.uniU == null || e.replay) e.uniU = (e.side === 'O') !== !!(G.watching || G.def);
     const u = e.uniU ? G.uni.user : G.uni.opp;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 0.2 * ppy, gy + 0.3 * ppy, r, r * 0.8, 0, 0, 7); ctx.fill();
-    if (e === G.ctrl && (G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN')) {
+    if (e === G.ctrl && (G.state === 'LIVE' || G.state === 'PRE_SNAP' || G.state === 'RETURN' || G.state === 'LIVEDC')) {
       ctx.strokeStyle = '#FACC15'; ctx.globalAlpha = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 4)); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, 1.4 * ppy, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
     }

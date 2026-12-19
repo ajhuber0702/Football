@@ -6,7 +6,14 @@
    the play in small pieces (player positions at 10 frames a second, banners)
    and the defending phone shows it as it happens, about a second behind
    (suggestion #71); a full copy follows when the play ends (older phones use
-   only that). Both sides can send quick reactions (emoji) at any time. When the drive ends, the offense
+   only that). Both sides can send quick reactions (emoji) at any time.
+   LIVE LINK (v2.0): when the game starts the phones also try to connect
+   straight to each other (WebRTC data channel; the relay carries the
+   handshake). Once linked, the offense phone sends where everyone is 20
+   times a second, and the defending phone steers one defender with the move
+   pad, dives with TACKLE and can SWITCH, all in real time; the offense phone
+   runs the play with those inputs. If the link can't be made (some mobile
+   networks block it) or drops, everything falls back to the relay above. When the drive ends, the offense
    says who gets the ball next and where, and the phones swap roles.
    Both phones build the same league from a shared seed, so rosters match.
    ===================================================================== */
@@ -50,7 +57,7 @@ const H2H = {
   },
   netOk() { if (H2H.s && H2H.s.offline) { H2H.s.offline = false; if (G && G.h2h) pushBanner('RECONNECTED', '#0F172A', 0.8, true); } },
   netBad() { if (H2H.s && !H2H.s.offline) { H2H.s.offline = true; UI.toast('Connection lost. Trying again…'); } },
-  stop() { if (H2H.s) H2H.s.active = false; H2H.s = null; clearInterval(H2H._defTimer); H2H.hideEmo(); },
+  stop() { if (H2H.s) { H2H.s.active = false; try { if (H2H.s.pc) H2H.s.pc.close(); } catch (e) {} } H2H.s = null; clearInterval(H2H._defTimer); H2H.hideEmo(); },
 
   /* ---------- lobby ---------- */
   lobby() {
@@ -197,6 +204,8 @@ const H2H = {
   startGame(firstRecv) {
     const s = H2H.s; s.phase = 'game';
     s.firstRecv = firstRecv; s.playN = 0; s.queue = []; s.busy = false; s.otDrives = 0;
+    s.liveShown = {}; s.liveDone = {};
+    if (s.me === 'H') H2H.rtcHost();
     const onEnd = g => res => { H2H.send({ t: 'fin' }); setTimeout(() => H2H.stop(), 1500); UI.boxScore(g, res); };
     if (s.fr && s.me === 'H') {   // my real franchise game: played in my league, saved like any other game
       const g = s.game; S.liveGame = null; UI._snap = snapshotStats(g);
@@ -256,7 +265,7 @@ const H2H = {
   cancelPending() { const s = H2H.s; if (s) s.pendingPlay = null; UI.gamePlaySelect(); },
   gotDef(m) {
     const s = H2H.s; if (!s.driving || m.n !== s.playN) return;
-    s.def = m.call;
+    s.def = m.call; if (m.role) s.rRole = m.role; G.rctlE = null;
     const real = G.baseOppDc;
     G.oppDc = { scheme: H2H.DEF_SCHEME[m.call] || 'Man Press', rating: real ? real.rating : 60, trait: real ? real.trait : '', lastName: real ? real.lastName : '' };
     G.lastDefCall = m.call;
@@ -270,7 +279,10 @@ const H2H = {
     if (!s.rec) s.rec = { id: s.recN = (s.recN || 0) + 1, t: 0, acc: 0.1, frames: [], banners: [], d0: H2H.dr(G.drive), sent: 0, bsent: 0, sentT: 0 };
     const r = s.rec; r.t += dt; r.acc += dt;
     if (r.acc >= 0.1) { r.acc -= 0.1; if (r.frames.length < 400) r.frames.push(H2H.frame()); }
-    if (r.t - r.sentT >= H2H.CHUNK_S && r.frames.length > r.sent) H2H.sendChunk(r);
+    if (H2H.linked()) {   // live link: positions 20 times a second, straight to the other phone
+      s.stAcc = (s.stAcc || 0) + dt;
+      if (s.stAcc >= 0.05) { s.stAcc = 0; const rc = G.rctlE && G.ents.indexOf(G.rctlE); H2H.dcSend('rt', { k: 'st', r: r.id, t: Math.round(performance.now()), f: H2H.frame(), c: rc >= 0 ? rc : -1, s: G.state, ck: Math.round(G.clock * 10) / 10 }); }
+    } else if (r.t - r.sentT >= H2H.CHUNK_S && r.frames.length > r.sent) H2H.sendChunk(r);
   },
   // live play: send the frames recorded since the last piece
   sendChunk(r) {
@@ -295,9 +307,14 @@ const H2H = {
     const s = H2H.s; if (!s || !s.driving || !s.rec) return;
     const r = s.rec; s.rec = null;
     if (!r.frames.length) return;
-    H2H.send({ t: 'play', live: r.sent ? r.id : undefined, frames: r.frames, banners: r.banners, d0: r.d0, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
+    H2H.dcSend('ev', { k: 'end', r: r.id, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
+    H2H.send({ t: 'play', id: r.id, live: r.sent ? r.id : undefined, frames: r.frames, banners: r.banners, d0: r.d0, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
   },
-  banner(text, color, hold, small) { const s = H2H.s; if (s && s.driving && s.rec) s.rec.banners.push([Math.round(s.rec.t * 100) / 100, text, color, hold, small ? 1 : 0]); },
+  banner(text, color, hold, small) {
+    const s = H2H.s; if (!(s && s.driving && s.rec)) return;
+    const b = [Math.round(s.rec.t * 100) / 100, text, color, hold, small ? 1 : 0];
+    s.rec.banners.push(b); H2H.dcSend('ev', { k: 'ban', r: s.rec.id, b });
+  },
   // endUserDrive comes here: decide who gets the ball next
   driveEnded(kind, spot) {
     const s = H2H.s; H2H.flush();
@@ -347,6 +364,7 @@ const H2H = {
   onMsg(m) {
     const s = H2H.s; if (!s) return;
     if (m.t === 'bye') { H2H.left(); return; }
+    if (m.t === 'rtc') { H2H.rtcMsg(m); return; }
     if (s.phase === 'lobby') {
       if (s.me === 'H' && m.t === 'join') {
         if (m.team === s.teams.H) return;
@@ -370,6 +388,7 @@ const H2H = {
     const s = H2H.s; if (!s || s.busy || !G || !G.h2h || s.driving) return;
     const m = s.queue.shift(); if (!m) return;
     if (m.t === 'awaitDef') H2H.defPanel(m);
+    else if (m.t === 'play' && m.id != null && s.liveDone[m.id]) H2H.pump();   // already watched it live over the link
     else if (m.t === 'play') H2H.replay(m);
     else if (m.t === 'pchunk') H2H.replay(m, true);
     else if (m.t === 'drive') { H2H.applyNext(m); H2H.pump(); }
@@ -381,14 +400,30 @@ const H2H = {
     G.state = 'WATCH';
     const adv = dcAdvice(), d = m.d, togo = d.firstLine >= 110 ? 'Goal' : Math.max(1, Math.round(d.firstLine - d.los));
     const where = d.conv ? 'Two-point try' : `${ordinal(Math.min(d.down, 4))} & ${togo} · ${d.los <= 60 ? 'their ' + Math.round(d.los - 10) : 'your ' + Math.round(110 - d.los)}`;
-    // multiplayer keeps moving: your DC makes the call for you (suggestion #21)
-    H2H.pickDef(adv.call, m.n, true, where);
+    // multiplayer keeps moving (suggestion #21): your DC's call goes in by itself after a few seconds unless you pick
+    s.defN = m.n; s.defWhere = where; s.defCall = s.defCall || adv.call; s.defAdv = adv.call;
+    s.myRole = s.myRole || (() => { try { return localStorage.getItem('cgl_h2hrole'); } catch (e) { return null; } })() || 'LB1';
+    let left = H2H.LINK_DEF_S;
+    const draw = () => {
+      const linked = H2H.linked();
+      UI.html('#gOverlay', `<div class="oppcard center h2hdef"><div class="small muted">${esc(where)}</div>
+        <div class="row gap" style="justify-content:center">${['Blitz', 'Zone', 'Man'].map(c => `<button class="btn ${c === s.defCall ? 'primary' : ''}" onclick="H2H.setDef('${c}')">${c}${c === s.defAdv ? ' ★' : ''}</button>`).join('')}</div>
+        ${linked ? `<div class="small muted mt">You play</div><div class="dfrow plr h2hroles">${DEF.ROLES.map(r => `<button class="chip ${r === s.myRole ? 'on' : ''}" onclick="H2H.setRole('${r}')">${H2H.roleName(r)}</button>`).join('')}</div>` : `<div class="small muted mt">★ = your DC's call</div>`}
+        <button class="btn primary big mt" onclick="H2H.pickDef(H2H.s.defCall, H2H.s.defN, false, H2H.s.defWhere)">Call it · ${left}s</button></div>`);
+    };
+    H2H._defDraw = draw; draw();
+    clearInterval(H2H._defTimer);
+    H2H._defTimer = setInterval(() => { if (!H2H.s || !H2H.s.busy) { clearInterval(H2H._defTimer); return; } left--; if (left <= 0) H2H.pickDef(s.defCall, m.n, true, where); else draw(); }, 1000);
   },
+  setDef(c) { const s = H2H.s; if (!s) return; s.defCall = c; AUDIO.init(); AUDIO.click(); if (H2H._defDraw) H2H._defDraw(); },
+  setRole(r) { const s = H2H.s; if (!s) return; s.myRole = r; try { localStorage.setItem('cgl_h2hrole', r); } catch (e) {} AUDIO.click(); if (H2H._defDraw) H2H._defDraw(); },
+  roleName(r) { const n = DEF.ROLE_NAME[r] || r; return r === 'CB1' ? 'CB left' : r === 'CB2' ? 'CB right' : n; },
   pickDef(call, n, auto, where) {
     const s = H2H.s; if (!s || !s.busy) return;
     clearInterval(H2H._defTimer); if (!auto) { AUDIO.init(); AUDIO.click(); }
-    H2H.send({ t: 'def', call, n });
-    H2H.watchCard(auto ? `${where ? where + " · " : ""}Your DC called ${call}. Waiting for the snap…` : `You called ${call}. Waiting for the snap…`);
+    H2H.send({ t: 'def', call, n, role: s.myRole || 'LB1' });
+    const tip = H2H.linked() ? ` You play ${H2H.roleName(s.myRole || 'LB1')}: move pad to steer, TACKLE to dive.` : '';
+    H2H.watchCard((auto ? `${where ? where + " · " : ""}${call} is in. Waiting for the snap…` : `You called ${call}. Waiting for the snap…`) + tip);
     s.busy = false; H2H.pump();
   },
   replay(m, live) {
@@ -419,7 +454,10 @@ const H2H = {
   },
   setFrame(t) {
     const fr = G.rp.m.frames, i = Math.min(fr.length - 1, Math.floor(t / 0.1)), j = Math.min(fr.length - 1, i + 1), k = Math.min(1, t / 0.1 - i);
-    const A = fr[i], B = fr[j], same = A.e.length === B.e.length;
+    H2H.applyFrame(fr[i], fr[j], k);
+  },
+  applyFrame(A, B, k) {
+    const same = A.e.length === B.e.length;
     if (!G.ents || G.ents.length !== A.e.length || !G.ents[0] || !G.ents[0].replay) G.ents = A.e.map(() => ({ replay: true, p: { jersey: '' }, x: 0, y: 0, fx: 0, fy: 1, role: '', side: 'O' }));
     A.e.forEach((a, n) => {
       const b = same ? B.e[n] : a, e = G.ents[n];
@@ -461,6 +499,141 @@ const H2H = {
       H2H.s.busy = false; H2H.pump();
     }
   },
+  /* ---------- live link: phone to phone (v2.0) ---------- */
+  LINK_DEF_S: 8,
+  ICE: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
+  linked() { const s = H2H.s, d = s && s.dc; return !!(d && d.rt && d.ev && d.rt.readyState === 'open' && d.ev.readyState === 'open'); },
+  dcSend(ch, obj) { const s = H2H.s; if (!H2H.linked()) return; try { s.dc[ch].send(JSON.stringify(obj)); } catch (e) {} },
+  iceDone(pc) {
+    return new Promise(res => {
+      if (pc.iceGatheringState === 'complete') return res();
+      const t = setTimeout(res, 2500);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  },
+  wire(s, ch) {
+    s.dc = s.dc || {}; s.dc[ch.label] = ch;
+    ch.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (H2H.s === s) H2H.onDC(m); };
+    ch.onopen = () => { if (H2H.s === s && H2H.linked()) { s.linkedOnce = true; if (G && G.h2h) pushBanner('LIVE LINK ON', '#16A34A', 0.9, true); } };
+    ch.onclose = () => { if (H2H.s === s && s.linkedOnce && !s.ended) { s.linkedOnce = false; UI.toast('Live link lost. Plays will show a moment late.'); } };
+  },
+  async rtcHost() {
+    const s = H2H.s; if (typeof RTCPeerConnection === 'undefined') return;
+    try {
+      const pc = s.pc = new RTCPeerConnection({ iceServers: H2H.ICE });
+      H2H.wire(s, pc.createDataChannel('rt', { ordered: false, maxRetransmits: 0 }));
+      H2H.wire(s, pc.createDataChannel('ev', { ordered: true }));
+      await pc.setLocalDescription(await pc.createOffer());
+      await H2H.iceDone(pc);
+      if (H2H.s !== s) return;
+      H2H.send({ t: 'rtc', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+    } catch (e) {}
+  },
+  async rtcMsg(m) {
+    const s = H2H.s; if (!s || !m.sdp || typeof RTCPeerConnection === 'undefined') return;
+    try {
+      if (m.sdp.type === 'offer' && s.me === 'G') {
+        if (s.pc) return;
+        const pc = s.pc = new RTCPeerConnection({ iceServers: H2H.ICE });
+        pc.ondatachannel = ev => H2H.wire(s, ev.channel);
+        await pc.setRemoteDescription(m.sdp);
+        await pc.setLocalDescription(await pc.createAnswer());
+        await H2H.iceDone(pc);
+        if (H2H.s !== s) return;
+        H2H.send({ t: 'rtc', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      } else if (m.sdp.type === 'answer' && s.me === 'H' && s.pc && !s.pc.currentRemoteDescription) await s.pc.setRemoteDescription(m.sdp);
+    } catch (e) {}
+  },
+  onDC(m) {
+    const s = H2H.s; if (!s || !G || !G.h2h) return;
+    if (m.k === 'emote') { H2H.showEmote(m.e, false); return; }
+    if (s.driving) {   // offense phone: the friend's stick and buttons
+      if (m.k === 'in') { s.rin = { jx: clamp(+m.jx || 0, -1, 1), jy: clamp(+m.jy || 0, -1, 1) }; s.rinAt = performance.now(); }
+      else if (m.k === 'pad' && G.state === 'LIVE') { const e = H2H.rctl(); if (e && !(e.diveT > 0) && !(e.stumble > 0)) DEF.padEnt(e, m.type === 'truck' ? 'truck' : m.type === 'juke' ? 'juke' : 'stiff', m.dir < 0 ? -1 : 1, true); }
+      else if (m.k === 'sw' && G.state === 'LIVE') {
+        const cur = H2H.rctl(), ref = G.carrier || G.ball;
+        const list = G.ents.filter(x => x.side === 'D' && x !== cur).sort((a, b) => v2.dist(a, ref) - v2.dist(b, ref));
+        if (list.length) { if (cur) { cur.diveT = 0; cur.hitStick = false; } G.rctlE = list[0]; s.rin = null; }
+      }
+      return;
+    }
+    // defending phone
+    if (m.k === 'st') {
+      s.lastSt = performance.now();
+      if (G.state === 'LIVEDC' && s.liveR === m.r) { H2H.liveAdd(m); return; }
+      if (G.state === 'WATCH' && !s.busy && !s.queue.length && !s.liveShown[m.r]) H2H.liveBegin(m);
+    } else if (m.k === 'ban' && G.state === 'LIVEDC' && s.liveR === m.r) {
+      const [, text, color, hold, small] = m.b;
+      H2H._replaying = true; pushBanner(text, color, hold, !!small); H2H._replaying = false;
+      if (/TOUCHDOWN/.test(text)) { AUDIO.td(); confetti(); } else if (/INTERCEPT|FUMBLE|SACK/.test(text)) AUDIO.crowdSwell(0.25, 0.8);
+    } else if (m.k === 'end' && G.state === 'LIVEDC' && s.liveR === m.r) {
+      s.liveDone[m.r] = true;
+      if (m.d1) G.drive = Object.assign({}, G.drive || {}, m.d1);
+      H2H.applyScore(m.score); G.clock = m.clock; G.half = m.half;
+      setTimeout(() => { if (H2H.s === s && G && G.state === 'LIVEDC' && s.liveR === m.r) H2H.liveExit(); }, 450);   // let the last frames play out
+    }
+  },
+  // offense phone: which defender the friend steers (only while linked)
+  rctl() {
+    const s = H2H.s; if (!s || !s.driving || !H2H.linked() || !G.ents) return null;
+    if (!G.rctlE || G.ents.indexOf(G.rctlE) < 0) G.rctlE = ent(s.rRole || 'LB1') || G.ents.find(x => x.side === 'D') || null;
+    return G.rctlE;
+  },
+  rinput() { const s = H2H.s; return s && s.rin && performance.now() - (s.rinAt || 0) < 350 ? s.rin : { jx: 0, jy: 0 }; },
+  // defending phone: watch the play as it happens and steer your man
+  liveBegin(m) {
+    const s = H2H.s; s.busy = true; s.liveR = m.r; s.liveShown[m.r] = true;
+    s.buf = []; s.off = null; s.pred = null; s.inAcc = 0;
+    G.state = 'LIVEDC'; G.stateT = 0; G.rp = null;
+    UI.html('#gOverlay', '<div class="h2hlive">● LIVE</div>'); UI.html('#actBar', ''); UI.hint('');
+    H2H.liveAdd(m); H2H.liveRender(0);
+  },
+  liveAdd(m) {
+    const s = H2H.s, now = performance.now(), cand = m.t - now;
+    if (s.off == null || cand > s.off) s.off = cand; else s.off += (cand - s.off) * 0.02;
+    const b = s.buf; if (b.length && m.t <= b[b.length - 1].t) return;   // late or repeated: skip
+    b.push(m); if (b.length > 60) b.shift();
+  },
+  liveExit() {
+    const s = H2H.s; G.ctrl = null; s.pred = null;
+    $('#jukeBtn').hidden = true; INPUT.jx = 0; INPUT.jy = 0;
+    G.state = 'WATCH'; H2H.watchCard(); s.busy = false; H2H.pump();
+  },
+  liveStep(dt) {
+    const s = H2H.s; if (!s) return;
+    if (performance.now() - (s.lastSt || 0) > 2000) {   // the link went quiet: show this play the old way when it arrives
+      s.liveShown[s.liveR] = false; H2H.liveExit(); return;
+    }
+    H2H.liveRender(dt);
+  },
+  liveRender(dt) {
+    const s = H2H.s, b = s.buf; if (!b.length) return;
+    const tt = performance.now() + s.off - 100;   // 0.1 s behind the newest, so there is always a frame on each side
+    let i = b.length - 1; while (i > 0 && b[i - 1].t > tt) i--;
+    const A = i > 0 ? b[i - 1] : b[0], B = b[i], k = B.t > A.t ? clamp((tt - A.t) / (B.t - A.t), 0, 1) : 1;
+    H2H.applyFrame(A.f, B.f, k);
+    const last = b[b.length - 1]; G.clock = last.ck;
+    const live = last.s === 'LIVE', c = last.c;
+    const jb = $('#jukeBtn');
+    if (live && c >= 0 && jb.hidden) { jb.hidden = false; const l = $('#moveLbl'); if (l) l.textContent = 'TACKLE'; $('#jukeCount').style.display = 'none'; }
+    else if (!live && !jb.hidden) { jb.hidden = true; INPUT.jx = 0; INPUT.jy = 0; }
+    if (!live || c < 0 || !G.ents[c]) { G.ctrl = null; s.pred = null; return; }
+    // your own man answers the pad right away; the offense phone's copy pulls him back if they drift apart
+    const e = G.ents[c]; G.ctrl = e;
+    let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
+    const auth = { x: last.f.e[c][2] / 10, y: last.f.e[c][3] / 10 };
+    if (!s.pred || s.predC !== c) { s.pred = { x: e.x, y: e.y }; s.predC = c; }
+    const p = s.pred, manual = l > 0.15;
+    if (manual) { p.x += jx * 7.2 * dt; p.y += jy * 7.2 * dt; }
+    const pull = Math.min(1, dt * (manual ? 6 : 10)), tx = manual ? auth.x : e.x, ty = manual ? auth.y : e.y;
+    p.x += (tx - p.x) * pull; p.y += (ty - p.y) * pull;
+    e.x = p.x; e.y = p.y; if (manual) { e.fx = jx / (l || 1); e.fy = jy / (l || 1); }
+    s.inAcc += dt;
+    if (s.inAcc >= 0.033) { s.inAcc = 0; H2H.dcSend('rt', { k: 'in', jx: Math.round(jx * 100) / 100, jy: Math.round(jy * 100) / 100 }); }
+  },
+  rPad(type, dir) { if (!G || G.state !== 'LIVEDC' || !G.ctrl) return false; H2H.dcSend('ev', { k: 'pad', type, dir }); vibrate(type === 'truck' ? 25 : 12); return true; },
+  rSwitch() { if (!G || G.state !== 'LIVEDC' || !G.ctrl) return; H2H.dcSend('ev', { k: 'sw' }); AUDIO.click(); vibrate(8); H2H.s.pred = null; },
+
   /* ---------- quick reactions: both phones, any time ---------- */
   showEmo() {
     const ui = document.getElementById('gameUI'); if (!ui) return;
@@ -480,7 +653,7 @@ const H2H = {
     const bar = document.getElementById('emoBar'); if (bar) bar.remove();
     const now = Date.now(); if (!H2H.s || now - (H2H._emoT || 0) < 1200) return;
     H2H._emoT = now;
-    H2H.send({ t: 'emote', e: i });
+    if (H2H.linked()) H2H.dcSend('ev', { k: 'emote', e: i }); else H2H.send({ t: 'emote', e: i });
     H2H.showEmote(i, true);
   },
   showEmote(i, mine) {

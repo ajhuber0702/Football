@@ -291,8 +291,9 @@ const DEF = {
   },
 
   // ---- live: your defender ----
-  ctrlStep(e, dt, mul, qb, los) {
-    let jx = INPUT.jx + INPUT.kx, jy = INPUT.jy + INPUT.ky; let l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; l = 1; }
+  // inp: the stick to use; a friend's phone in multiplayer sends its own (suggestion #71), otherwise this phone's
+  ctrlStep(e, dt, mul, qb, los, inp) {
+    let jx = inp ? inp.jx : INPUT.jx + INPUT.kx, jy = inp ? inp.jy : INPUT.jy + INPUT.ky; let l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; l = 1; }
     if (e.diveT > 0) {   // committed: a dive can't be steered
       e.diveT -= dt; const s = entSpeed(e) * 1.45; e.vx = e.diveDx * s; e.vy = e.diveDy * s;
       if (e.diveT <= 0) { e.stumble = e.hitStick ? 0.9 : 0.55; e.hitStick = false; }
@@ -311,7 +312,10 @@ const DEF = {
   // TACKLE pad: tap = dive, up = hit stick, sideways = switch to the man nearest the ball
   pad(type, dir) {
     if (!G.def || G.state !== 'LIVE') return false;
-    const e = G.ctrl; if (!e) return false;
+    return DEF.padEnt(G.ctrl, type, dir);
+  },
+  padEnt(e, type, dir, quiet) {
+    if (!e) return false;
     // pass in the air: swat by tapping the field, the pad stays TACKLE (suggestion #46)
     if (e.diveT > 0 || e.stumble > 0) return false;
     const tgt = G.carrier || (G.ball.state === 'air' ? { x: G.ball.tx, y: G.ball.ty } : null);
@@ -321,15 +325,15 @@ const DEF = {
       dx = (dir < 0 ? -1 : 1) / L; dy = by / L;
     } else if (tgt) { const tx = tgt.x + (tgt.rvx || 0) * 0.25 - e.x, ty = tgt.y + (tgt.rvy || 0) * 0.25 - e.y, L = Math.hypot(tx, ty) || 1; dx = tx / L; dy = ty / L; }
     e.diveDx = dx; e.diveDy = dy; e.diveT = type === 'truck' ? 0.28 : 0.38; e.hitStick = type === 'truck';
-    vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1);
+    if (!quiet) { vibrate(e.hitStick ? 25 : 12); AUDIO.noise(0.15, 'bandpass', 600, 0.2, 1); }
     return true;
   },
   padLabel(type) { return type === 'juke' ? 'DIVE' : type === 'truck' ? 'HIT STICK' : 'DIVE'; },
   // the small SWITCH button above the TACKLE pad
-  switchBtn() { AUDIO.init(); if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
+  switchBtn() { AUDIO.init(); if (G && G.state === 'LIVEDC') { H2H.rSwitch(); return; } if (G && G.def && G.state === 'LIVE' && DEF.switchMan()) { AUDIO.click(); floatText('SWITCH', G.ctrl.x, G.ctrl.y + 2, '#FACC15'); } },
   syncSwitch() {
     const b = document.getElementById('swBtn'); if (!b) return;
-    const jb = document.getElementById('jukeBtn'), on = !!(G && G.def && G.state === 'LIVE' && jb && !jb.hidden);
+    const jb = document.getElementById('jukeBtn'), on = !!(G && ((G.def && G.state === 'LIVE') || G.state === 'LIVEDC') && jb && !jb.hidden);
     if (b.hidden === on) b.hidden = !on;
     if (on && (DEF._swN = (DEF._swN || 0) + 1) % 15 === 1) { const r = jb.getBoundingClientRect(), pr = b.offsetParent ? b.offsetParent.getBoundingClientRect() : { bottom: innerHeight, right: innerWidth };
       b.style.bottom = Math.round(pr.bottom - r.top + 8) + 'px'; b.style.right = Math.round(pr.right - r.right + (r.width - b.offsetWidth) / 2) + 'px'; }
