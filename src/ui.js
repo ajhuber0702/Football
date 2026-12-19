@@ -884,9 +884,11 @@ const UI = {
     const R = P.run || {};
     for (const [role, [x, y]] of Object.entries(F)) {
       const r = P.routes[role];
-      if (r === 'block') s += `<path d="M${X(x)} ${Y(y)} L${X(x)} ${Y(y + 2.5)} M${X(x) - 3} ${Y(y + 2.5)} L${X(x) + 3} ${Y(y + 2.5)}" stroke="#CBD5E1" stroke-width="1.5"/>`;
-      else if (r) s += `<polyline points="${[[x, y], ...r.map(([dx, dy]) => [P.abs ? x + dx : x - side[role] * dx, y + dy])].map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 2"/>`;
-      s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="${role === 'QB' ? '#FACC15' : '#F8FAFC'}"/>`;
+      const te = role === 'WR4', col = te ? '#FB923C' : '#fff';   // Suggestion #70: the tight end stands out in orange (same as the play designer)
+      if (r === 'block') s += `<path d="M${X(x)} ${Y(y)} L${X(x)} ${Y(y + 2.5)} M${X(x) - 3} ${Y(y + 2.5)} L${X(x) + 3} ${Y(y + 2.5)}" stroke="${te ? col : '#CBD5E1'}" stroke-width="1.5"/>`;
+      else if (r) s += `<polyline points="${[[x, y], ...r.map(([dx, dy]) => [P.abs ? x + dx : x - side[role] * dx, y + dy])].map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      s += `<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="${role === 'QB' ? '#FACC15' : te ? col : '#F8FAFC'}"/>`;
+      if (te) s += `<text x="${X(x) - 4}" y="${Y(y) + 8}" font-size="6" font-weight="900" text-anchor="middle" fill="${col}">TE</text>`;
     }
     const arrow = (pts, col) => `<polyline points="${pts.map(([a, b]) => X(a) + ',' + Y(b)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
     if (P.type === 'run' && R.absHole != null) s += arrow([[0, -7], [R.absHole * (R.pitch ? 1 : 0.6), -2], [R.absHole, 6]], '#FACC15');

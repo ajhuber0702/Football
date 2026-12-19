@@ -55,7 +55,8 @@ const DEF = {
     const A = DEF.ALIGN[play], P = DEF.PLAYS[play]; if (!A || !P) return '';
     const X = x => 50 + x * 2.2, Y = y => 40 - y * 1.6;
     let s = `<svg viewBox="0 0 100 60" class="pdiag"><rect width="100" height="60" rx="6" fill="#2E7D32"/><line x1="0" x2="100" y1="40" y2="40" stroke="#3B82F6" stroke-width="1"/>`;
-    for (const [x, y] of [[-18, -1], [18, -1], [10, -2], [-4.5, -0.6], [0, -4.5], [0, -7], [-1.5, -0.6], [1.5, -0.6]]) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="rgba(255,255,255,.35)"/>`;
+    for (const [x, y] of [[-18, -1], [18, -1], [10, -2], [0, -4.5], [0, -7], [-1.5, -0.6], [1.5, -0.6]]) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="rgba(255,255,255,.35)"/>`;
+    s += `<circle cx="${X(-4.5)}" cy="${Y(-0.6)}" r="2" fill="rgba(251,146,60,.6)"/>`;   // Suggestion #70: their tight end, in orange
     const spot = r => { if (r === 'CB1') return [-18, A.cb]; if (r === 'CB2') return [18, A.cb]; if (r === 'DL1') return [-1.5, 1]; if (r === 'DL2') return [1.5, 1]; const v = A[r]; return [v[2] != null ? (v[2] - 26.67) : v[0], v[1]]; };
     const rush = P.rush === 'maybe' ? [] : P.rush;
     if (P.fam === 'Zone' || play === 'Fire Zone') {
@@ -65,8 +66,11 @@ const DEF = {
     for (const r of DEF.ROLES) {
       const [x, y] = spot(r), cx = X(x), cy = clamp(Y(y), 4, 56);
       if (rush.includes(r)) s += `<line x1="${cx}" y1="${cy}" x2="${X(0)}" y2="${Y(-3)}" stroke="#F87171" stroke-width="1.6" marker-end="url(#dfa)"/>`;
-      if (P.fam === 'Man' && (r === 'CB1' || r === 'CB2' || r === 'S2')) s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${Y(-1)}" stroke="#FACC15" stroke-width="1" stroke-dasharray="2 1.5"/>`;
-      s += `<text x="${cx}" y="${cy + 2.4}" font-size="7" text-anchor="middle" font-weight="900" fill="${rush.includes(r) ? '#FCA5A5' : '#F8FAFC'}">×</text>`;
+      const ss = r === 'S2';   // the strong safety stands out in orange and points at the tight end he covers
+      if (P.fam === 'Man' && (r === 'CB1' || r === 'CB2')) s += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${Y(-1)}" stroke="#FACC15" stroke-width="1" stroke-dasharray="2 1.5"/>`;
+      if (ss && !rush.includes(r)) s += `<line x1="${cx}" y1="${cy + 1.5}" x2="${X(-4.5)}" y2="${Y(-0.6) - 2.5}" stroke="#FB923C" stroke-width="1" stroke-dasharray="2 1.5"/>`;
+      s += `<text x="${cx}" y="${cy + 2.4}" font-size="7" text-anchor="middle" font-weight="900" fill="${rush.includes(r) ? '#FCA5A5' : ss ? '#FB923C' : '#F8FAFC'}">×</text>`;
+      if (ss) s += `<text x="${cx - 6.5}" y="${cy + 2.2}" font-size="5.5" text-anchor="middle" font-weight="900" fill="#FB923C">SS</text>`;
     }
     return s + '<defs><marker id="dfa" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F87171"/></marker></defs></svg>';
   },
