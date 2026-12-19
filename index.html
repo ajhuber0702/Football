@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 20:30">
-<script>window.APP_VER = "v2.18"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "9af5697e";</script>
+<meta name="cgl-build" content="2026-12-19 20:49">
+<script>window.APP_VER = "v2.19"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "9af5697e";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -537,7 +537,7 @@ const CONFIG = Object.freeze({
   VERSION: 2,
   SAVE_PREFIX: 'cgl_franchise_v2_slot',
   HALF_SECONDS: 180,
-  SALARY_CAP: 120, CAP_GROWTH: 0.03, MIN_SALARY: 0.75, MAX_SALARY_PCT: 22 / 120, CAP_FLOOR_PCT: 0.8,
+  SALARY_CAP: 120, CAP_GROWTH: 0.03, MIN_SALARY: 0.75, MAX_SALARY_PCT: 22 / 120, CAP_FLOOR_PCT: 0.8, CAP_EXTRA: 25,
   START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
   PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
   SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
@@ -853,7 +853,7 @@ function newTeam(d) {
    ===================================================================== */
 function newLeague(userAbbr, seed, rename) {
   S = { version: CONFIG.VERSION, rng: seed >>> 0, rngCalls: 0, nextId: 1, season: 1, week: 1, phase: 'PRESEASON', faDay: 0,
-    cap: CONFIG.SALARY_CAP, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
+    cap: CONFIG.SALARY_CAP, capExtra: CONFIG.CAP_EXTRA, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
     news: [], history: { champions: [], awards: [] }, draft: null, coachMarket: [], created: Date.now(), lastPlayed: Date.now() };
   NAMESET = new Set(); S.wxSeed = seed >>> 0;
   const pro = isProAbbr(userAbbr), DATA = pro ? PRO_TEAMS : TEAMS_DATA;
@@ -951,7 +951,10 @@ function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }
    14. ECONOMY
    ===================================================================== */
 function capHit(t) { return m2(t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0) + t.deadCap[0]); }
-function teamCap(t) { return m2(S.cap + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
+// Suggestion #76: new leagues start with +$25M of cap room on top of S.cap (S.capExtra). Salaries, market values and the
+// cap floor stay pegged to S.cap, so the extra is real breathing room. Old saves have no capExtra (0).
+function leagueCap() { return m2(S.cap + (S.capExtra || 0)); }
+function teamCap(t) { return m2(leagueCap() + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
 function capSpace(t) { return m2(teamCap(t) - capHit(t)); }
 function ledger(t, amount, label) {
   t.cash = m2(t.cash + amount);
@@ -6302,7 +6305,7 @@ const UI = {
       main = `<div class="card"><h3>Offseason: Re-sign your players</h3>
         ${rep.retired && rep.retired.length ? `<p><b>Retired:</b> ${rep.retired.map(esc).join(', ')}</p>` : ''}
         ${rep.progressed && rep.progressed.length ? `<p><b>Big changes:</b> ${rep.progressed.map(esc).join(', ')}</p>` : ''}
-        <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(S.cap)}.</p>
+        <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(leagueCap())}.</p>
         ${S.expansion && S.expansion.joinAfter === S.season ? `<div class="warn">Expansion draft: ${S.expansion.teams.join(' and ')} join the league next. Choose who to leave unprotected before you go to the draft.</div><button class="btn grow mt" onclick="UI.protectSheet()">Protect your players</button>` : ''}
         <div class="row gap"><button class="btn grow" onclick="UI.go('market','resign')">Re-sign (${exp.length})</button><button class="btn primary grow" onclick="UI.finishResign()">To the draft →</button></div></div>`;
     } else if (S.phase === 'DRAFT') {
@@ -6367,7 +6370,7 @@ const UI = {
   financeCard(t) {
     const hit = capHit(t), byPos = {}; for (const p of teamPlayers(t)) byPos[p.pos] = (byPos[p.pos] || 0) + p.contract.salary;
     const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E', K: '#A3E635', P: '#94A3B8' };
-    const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
+    const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / teamCap(t) * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / teamCap(t) * 100}%;background:#64748B"></i>` : '');
     const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const left = S.phase === 'REGULAR' ? seasonWeeks() - S.week + 1 : 0;
     const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / seasonWeeks());
@@ -8478,7 +8481,7 @@ const OFF = {
       what = `${exp.length ? `${exp.length} of your players are out of contract.` : 'Nobody on your team is out of contract.'} You get the first chance to keep them before anyone else can bid.`;
       next = 'When you go to the draft, other teams re-sign their own players, and everyone still unsigned (including yours) becomes a free agent.';
       rows.push(exp.length ? OFF.row('todo', `Decide on ${exp.length} expiring contract${exp.length > 1 ? 's' : ''}`, top.map(p => `${p.pos} ${playerName(p, true)} ${p.ovr} (asks ${fmtM(p.resignAsk || p.contract.salary)})`).join(' · ') + (exp.length > 3 ? ' …' : ''), `<button class="btn sm" onclick="UI.go('market','resign')">Re-sign</button>`) : OFF.row('done', 'No expiring contracts', ''));
-      rows.push(OFF.row('info', `Salary cap: ${fmtM(S.cap)}${rep.capOld ? ` (up from ${fmtM(rep.capOld)})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
+      rows.push(OFF.row('info', `Salary cap: ${fmtM(leagueCap())}${rep.capOld ? ` (up from ${fmtM(rep.capOld + (S.capExtra || 0))})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
       rows.push(OFF.coachRows(t));
       if (typeof GM !== 'undefined' && GM.offersOpen()) rows.unshift(OFF.row('warn', `${S.gm.offers.length} team${S.gm.offers.length > 1 ? 's want' : ' wants'} you as their GM`, S.gm.offers.map(o => esc(teamLabel(S.teams[o.abbr]))).join(' · ') + '. Decide before you go to the draft.', `<button class="btn sm" onclick="GM.open()">Offers</button>`));
       if (S.expansion && S.expansion.joinAfter === S.season) rows.push(OFF.row('warn', 'Expansion draft', `${S.expansion.teams.join(' and ')} join next season and can take one of your unprotected players.`, `<button class="btn sm" onclick="UI.protectSheet()">Protect</button>`));
@@ -8548,7 +8551,7 @@ const OFF = {
       ${!up.length && !down.length ? '<p class="small muted">No big changes.</p>' : ''}
       ${(r.myRetired || []).length ? `<h4>Retired from your team</h4><p>${r.myRetired.map(esc).join(', ')}</p>` : ''}
       ${(r.coachesLost || []).length ? `<h4>Staff</h4><p>${r.coachesLost.map(esc).join('<br>')} You need to hire replacements.</p>` : ''}
-      <h4>Contracts</h4><p>${(r.expiring || []).length} of your players are now out of contract. The salary cap went from ${fmtM(r.capOld)} to ${fmtM(r.capNew)}.</p>
+      <h4>Contracts</h4><p>${(r.expiring || []).length} of your players are now out of contract. The salary cap went from ${fmtM(r.capOld + (S.capExtra || 0))} to ${fmtM(r.capNew + (S.capExtra || 0))}.</p>
       ${(r.leagueRetired || []).length ? `<h4>Around the league</h4><p class="small">Retired: ${r.leagueRetired.slice(0, 6).map(esc).join(', ')}</p>` : ''}
       <button class="btn primary big" onclick="UI.closeSheet(); const f = OFF._after; OFF._after = null; if (f) setTimeout(f, 250);">${S.phase === 'RESIGN' ? 'On to re-signing →' : 'Close'}</button>`);
   },
@@ -9139,7 +9142,7 @@ const CC = {
 const MGR = {
   CC_PER_M: 6,      // facility upgrades: 6 CC per $1M of their funds price
   ITEMS: {
-    cap:  { name: 'Cap room',     max: 15, cost: n => 12 + 4 * n, desc: '+$1M salary cap for this season (up to +$15M)' },   // Suggestion #75: up to $15M a season
+    cap:  { name: 'Cap room',     max: 15, cost: n => 7 + 3 * n, desc: '+$1M salary cap for this season (up to +$15M)' },   // Suggestion #75: up to $15M a season
     cash: { name: 'Owner backing', max: 5, cost: n => 8 + 2 * n,  desc: '+$1M team funds' },
     sp:   { name: 'Scout budget',  max: 4, cost: n => 5 + n,      desc: '+15 scout points' },
   },
@@ -9267,7 +9270,7 @@ const GM = {
       ['Trading', 'stands pat', 'wheeler-dealer', Math.min(100, (c.trade || 0) / seasons * 34), 'Stands pat', 'Wheeler-dealer'],
       ['Roster', 'youth movement', 'veterans', clamp((age - 24) / 6 * 100, 0, 100), 'Youth movement', 'Veteran roster'],
       ['Own players', 'moves on', 'loyal', keep + cut ? keep / (keep + cut) * 100 : 50, 'Quick to cut ties', 'Loyal to his players'],
-      ['Spending', 'frugal', 'spends to the cap', clamp((capHit(t) / S.cap - 0.75) / 0.25 * 100, 0, 100), 'Frugal', 'Spends to the cap']];
+      ['Spending', 'frugal', 'spends to the cap', clamp((capHit(t) / leagueCap() - 0.75) / 0.25 * 100, 0, 100), 'Frugal', 'Spends to the cap']];
     const tags = T.filter(x => x[3] <= 30 || x[3] >= 70).map(x => x[3] >= 70 ? x[5] : x[4]);
     return { T, tags };
   },

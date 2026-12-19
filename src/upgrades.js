@@ -56,7 +56,7 @@ const CC = {
 const MGR = {
   CC_PER_M: 6,      // facility upgrades: 6 CC per $1M of their funds price
   ITEMS: {
-    cap:  { name: 'Cap room',     max: 15, cost: n => 12 + 4 * n, desc: '+$1M salary cap for this season (up to +$15M)' },   // Suggestion #75: up to $15M a season
+    cap:  { name: 'Cap room',     max: 15, cost: n => 7 + 3 * n, desc: '+$1M salary cap for this season (up to +$15M)' },   // Suggestion #75: up to $15M a season
     cash: { name: 'Owner backing', max: 5, cost: n => 8 + 2 * n,  desc: '+$1M team funds' },
     sp:   { name: 'Scout budget',  max: 4, cost: n => 5 + n,      desc: '+15 scout points' },
   },

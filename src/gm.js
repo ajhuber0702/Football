@@ -75,7 +75,7 @@ const GM = {
       ['Trading', 'stands pat', 'wheeler-dealer', Math.min(100, (c.trade || 0) / seasons * 34), 'Stands pat', 'Wheeler-dealer'],
       ['Roster', 'youth movement', 'veterans', clamp((age - 24) / 6 * 100, 0, 100), 'Youth movement', 'Veteran roster'],
       ['Own players', 'moves on', 'loyal', keep + cut ? keep / (keep + cut) * 100 : 50, 'Quick to cut ties', 'Loyal to his players'],
-      ['Spending', 'frugal', 'spends to the cap', clamp((capHit(t) / S.cap - 0.75) / 0.25 * 100, 0, 100), 'Frugal', 'Spends to the cap']];
+      ['Spending', 'frugal', 'spends to the cap', clamp((capHit(t) / leagueCap() - 0.75) / 0.25 * 100, 0, 100), 'Frugal', 'Spends to the cap']];
     const tags = T.filter(x => x[3] <= 30 || x[3] >= 70).map(x => x[3] >= 70 ? x[5] : x[4]);
     return { T, tags };
   },

@@ -82,7 +82,7 @@ const OFF = {
       what = `${exp.length ? `${exp.length} of your players are out of contract.` : 'Nobody on your team is out of contract.'} You get the first chance to keep them before anyone else can bid.`;
       next = 'When you go to the draft, other teams re-sign their own players, and everyone still unsigned (including yours) becomes a free agent.';
       rows.push(exp.length ? OFF.row('todo', `Decide on ${exp.length} expiring contract${exp.length > 1 ? 's' : ''}`, top.map(p => `${p.pos} ${playerName(p, true)} ${p.ovr} (asks ${fmtM(p.resignAsk || p.contract.salary)})`).join(' · ') + (exp.length > 3 ? ' …' : ''), `<button class="btn sm" onclick="UI.go('market','resign')">Re-sign</button>`) : OFF.row('done', 'No expiring contracts', ''));
-      rows.push(OFF.row('info', `Salary cap: ${fmtM(S.cap)}${rep.capOld ? ` (up from ${fmtM(rep.capOld)})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
+      rows.push(OFF.row('info', `Salary cap: ${fmtM(leagueCap())}${rep.capOld ? ` (up from ${fmtM(rep.capOld + (S.capExtra || 0))})` : ''}`, `${fmtM(capSpace(t))} free right now, before re-signings.`));
       rows.push(OFF.coachRows(t));
       if (typeof GM !== 'undefined' && GM.offersOpen()) rows.unshift(OFF.row('warn', `${S.gm.offers.length} team${S.gm.offers.length > 1 ? 's want' : ' wants'} you as their GM`, S.gm.offers.map(o => esc(teamLabel(S.teams[o.abbr]))).join(' · ') + '. Decide before you go to the draft.', `<button class="btn sm" onclick="GM.open()">Offers</button>`));
       if (S.expansion && S.expansion.joinAfter === S.season) rows.push(OFF.row('warn', 'Expansion draft', `${S.expansion.teams.join(' and ')} join next season and can take one of your unprotected players.`, `<button class="btn sm" onclick="UI.protectSheet()">Protect</button>`));
@@ -152,7 +152,7 @@ const OFF = {
       ${!up.length && !down.length ? '<p class="small muted">No big changes.</p>' : ''}
       ${(r.myRetired || []).length ? `<h4>Retired from your team</h4><p>${r.myRetired.map(esc).join(', ')}</p>` : ''}
       ${(r.coachesLost || []).length ? `<h4>Staff</h4><p>${r.coachesLost.map(esc).join('<br>')} You need to hire replacements.</p>` : ''}
-      <h4>Contracts</h4><p>${(r.expiring || []).length} of your players are now out of contract. The salary cap went from ${fmtM(r.capOld)} to ${fmtM(r.capNew)}.</p>
+      <h4>Contracts</h4><p>${(r.expiring || []).length} of your players are now out of contract. The salary cap went from ${fmtM(r.capOld + (S.capExtra || 0))} to ${fmtM(r.capNew + (S.capExtra || 0))}.</p>
       ${(r.leagueRetired || []).length ? `<h4>Around the league</h4><p class="small">Retired: ${r.leagueRetired.slice(0, 6).map(esc).join(', ')}</p>` : ''}
       <button class="btn primary big" onclick="UI.closeSheet(); const f = OFF._after; OFF._after = null; if (f) setTimeout(f, 250);">${S.phase === 'RESIGN' ? 'On to re-signing →' : 'Close'}</button>`);
   },

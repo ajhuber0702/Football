@@ -348,7 +348,7 @@ const UI = {
       main = `<div class="card"><h3>Offseason: Re-sign your players</h3>
         ${rep.retired && rep.retired.length ? `<p><b>Retired:</b> ${rep.retired.map(esc).join(', ')}</p>` : ''}
         ${rep.progressed && rep.progressed.length ? `<p><b>Big changes:</b> ${rep.progressed.map(esc).join(', ')}</p>` : ''}
-        <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(S.cap)}.</p>
+        <p class="muted">${exp.length} of your players have expiring contracts. Anyone you don't re-sign becomes a free agent. The salary cap is now ${fmtM(leagueCap())}.</p>
         ${S.expansion && S.expansion.joinAfter === S.season ? `<div class="warn">Expansion draft: ${S.expansion.teams.join(' and ')} join the league next. Choose who to leave unprotected before you go to the draft.</div><button class="btn grow mt" onclick="UI.protectSheet()">Protect your players</button>` : ''}
         <div class="row gap"><button class="btn grow" onclick="UI.go('market','resign')">Re-sign (${exp.length})</button><button class="btn primary grow" onclick="UI.finishResign()">To the draft →</button></div></div>`;
     } else if (S.phase === 'DRAFT') {
@@ -413,7 +413,7 @@ const UI = {
   financeCard(t) {
     const hit = capHit(t), byPos = {}; for (const p of teamPlayers(t)) byPos[p.pos] = (byPos[p.pos] || 0) + p.contract.salary;
     const cols = { QB: '#F97316', RB: '#EAB308', WR: '#22C55E', OL: '#14B8A6', DL: '#3B82F6', LB: '#8B5CF6', CB: '#EC4899', S: '#F43F5E', K: '#A3E635', P: '#94A3B8' };
-    const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / S.cap * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / S.cap * 100}%;background:#64748B"></i>` : '');
+    const segs = POS.map(p => `<i title="${p}" style="width:${(byPos[p] || 0) / teamCap(t) * 100}%;background:${cols[p]}"></i>`).join('') + (t.deadCap[0] ? `<i style="width:${t.deadCap[0] / teamCap(t) * 100}%;background:#64748B"></i>` : '');
     const coachCost = ['oc', 'dc', 'stc'].reduce((s, k) => s + (S.coaches[t[k]] ? S.coaches[t[k]].salary : 0), 0);
     const left = S.phase === 'REGULAR' ? seasonWeeks() - S.week + 1 : 0;
     const proj = t.cash + left * (CONFIG.TV - CONFIG.OPERATING + (CONFIG.GATE * t.fanHype + CONFIG.AWAY_SHARE) / 2 - coachCost / seasonWeeks());

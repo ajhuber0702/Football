@@ -6,7 +6,7 @@ const CONFIG = Object.freeze({
   VERSION: 2,
   SAVE_PREFIX: 'cgl_franchise_v2_slot',
   HALF_SECONDS: 180,
-  SALARY_CAP: 120, CAP_GROWTH: 0.03, MIN_SALARY: 0.75, MAX_SALARY_PCT: 22 / 120, CAP_FLOOR_PCT: 0.8,
+  SALARY_CAP: 120, CAP_GROWTH: 0.03, MIN_SALARY: 0.75, MAX_SALARY_PCT: 22 / 120, CAP_FLOOR_PCT: 0.8, CAP_EXTRA: 25,
   START_CASH: 25, GATE: 3.0, AWAY_SHARE: 1.0, TV: 1.5, WIN_BONUS: 0.75, TD_BONUS: 0.05,
   PLAYOFF_GAME: 3.0, CUP_WIN: 10.0, FIRED_CASH: -10, OPERATING: 3.0, FA_POOL_MAX: 70,
   SP_WEEKLY: 10, SP_MAX: 60, SP_OFFSEASON: 40, SCOUT_COST: [2, 4, 7], SCOUT_TRIP: 0.5,
@@ -322,7 +322,7 @@ function newTeam(d) {
    ===================================================================== */
 function newLeague(userAbbr, seed, rename) {
   S = { version: CONFIG.VERSION, rng: seed >>> 0, rngCalls: 0, nextId: 1, season: 1, week: 1, phase: 'PRESEASON', faDay: 0,
-    cap: CONFIG.SALARY_CAP, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
+    cap: CONFIG.SALARY_CAP, capExtra: CONFIG.CAP_EXTRA, user: userAbbr, teams: {}, players: {}, coaches: {}, schedule: [], results: [], playoffs: null,
     news: [], history: { champions: [], awards: [] }, draft: null, coachMarket: [], created: Date.now(), lastPlayed: Date.now() };
   NAMESET = new Set(); S.wxSeed = seed >>> 0;
   const pro = isProAbbr(userAbbr), DATA = pro ? PRO_TEAMS : TEAMS_DATA;
@@ -420,7 +420,10 @@ function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }
    14. ECONOMY
    ===================================================================== */
 function capHit(t) { return m2(t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0) + t.deadCap[0]); }
-function teamCap(t) { return m2(S.cap + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
+// Suggestion #76: new leagues start with +$25M of cap room on top of S.cap (S.capExtra). Salaries, market values and the
+// cap floor stay pegged to S.cap, so the extra is real breathing room. Old saves have no capExtra (0).
+function leagueCap() { return m2(S.cap + (S.capExtra || 0)); }
+function teamCap(t) { return m2(leagueCap() + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
 function capSpace(t) { return m2(teamCap(t) - capHit(t)); }
 function ledger(t, amount, label) {
   t.cash = m2(t.cash + amount);
