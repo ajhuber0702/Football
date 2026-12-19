@@ -152,6 +152,9 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .big-t{font-size:clamp(20px,6.4vw,26px);line-height:1.05}.oppcard{overflow-wrap:break-word;min-width:0}
 #pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center}
 #pauseOverlay[hidden],#gameUI[hidden]{display:none}
+/* game screen layers, bottom to top: canvas < panels < tip < controls < corner buttons < reactions < message cards < pause */
+#gOverlay{z-index:1}#hint{z-index:2}#actBar,#snapBtn,#jukeBtn,#swBtn,#dpad{z-index:3}#pauseBtn,#emoBtn{z-index:4}#emoBar{z-index:5}.emofly{z-index:6}#gOverlay.front{z-index:7}#pauseOverlay{z-index:8}
+#toast.top{max-width:calc(min(100vw,520px) - 140px)}
 #pauseOverlay .oppcard{margin:auto 20px;width:100%}
 #rotate{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:100;background:#0F172A;display:flex;align-items:center;justify-content:center;font:italic 900 24px system-ui;text-align:center;padding:20px}
 #rotate[hidden]{display:none}

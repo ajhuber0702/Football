@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 17:19">
-<script>window.APP_VER = "v2.4"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 17:30">
+<script>window.APP_VER = "v2.5"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -171,6 +171,9 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .big-t{font-size:clamp(20px,6.4vw,26px);line-height:1.05}.oppcard{overflow-wrap:break-word;min-width:0}
 #pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center}
 #pauseOverlay[hidden],#gameUI[hidden]{display:none}
+/* game screen layers, bottom to top: canvas < panels < tip < controls < corner buttons < reactions < message cards < pause */
+#gOverlay{z-index:1}#hint{z-index:2}#actBar,#snapBtn,#jukeBtn,#swBtn,#dpad{z-index:3}#pauseBtn,#emoBtn{z-index:4}#emoBar{z-index:5}.emofly{z-index:6}#gOverlay.front{z-index:7}#pauseOverlay{z-index:8}
+#toast.top{max-width:calc(min(100vw,520px) - 140px)}
 #pauseOverlay .oppcard{margin:auto 20px;width:100%}
 #rotate{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);z-index:100;background:#0F172A;display:flex;align-items:center;justify-content:center;font:italic 900 24px system-ui;text-align:center;padding:20px}
 #rotate[hidden]{display:none}
@@ -5654,7 +5657,11 @@ const $ = s => document.querySelector(s);
 const UI = {
   tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
   /* ---------- helpers ---------- */
-  html(el, h) { const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e); },
+  html(el, h) {
+    const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e);
+    // a message card in the game (halftime, flag, after the TD...) sits above the play controls, and the tip bubble goes away
+    if (e.id === 'gOverlay') { const card = !!e.querySelector('.oppcard'); e.classList.toggle('front', card); if (card) UI.hint(''); }
+  },
   // sub-tab rows stay on one line: they scroll sideways with a fade at the edge when they don't fit
   fitTabs(root) {
     if (!root || !root.querySelectorAll) return;
@@ -6651,6 +6658,7 @@ const UI = {
   oppContinue() { clearTimeout(UI._oppTimer); if (!G || G.state !== 'OPP_DRIVE') return; G.state = 'BETWEEN'; UI.html('#gOverlay', ''); afterOppDrive(); },
   gameMessage(title, sub, cb) {
     UI._msgCb = cb; G.state = 'MESSAGE';
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); INPUT.jx = 0; INPUT.jy = 0;
     UI.html('#gOverlay', `<div class="oppcard center" onclick="UI.msgContinue()"><b class="banner-text big-t">${title}</b><div>${esc(sub)}</div><div class="muted small mt">Tap to continue</div></div>`);
   },
   msgContinue() { const cb = UI._msgCb; UI._msgCb = null; UI.html('#gOverlay', ''); if (cb) cb(); },

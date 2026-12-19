@@ -5,7 +5,11 @@ const $ = s => document.querySelector(s);
 const UI = {
   tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
   /* ---------- helpers ---------- */
-  html(el, h) { const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e); },
+  html(el, h) {
+    const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e);
+    // a message card in the game (halftime, flag, after the TD...) sits above the play controls, and the tip bubble goes away
+    if (e.id === 'gOverlay') { const card = !!e.querySelector('.oppcard'); e.classList.toggle('front', card); if (card) UI.hint(''); }
+  },
   // sub-tab rows stay on one line: they scroll sideways with a fade at the edge when they don't fit
   fitTabs(root) {
     if (!root || !root.querySelectorAll) return;
@@ -1002,6 +1006,7 @@ const UI = {
   oppContinue() { clearTimeout(UI._oppTimer); if (!G || G.state !== 'OPP_DRIVE') return; G.state = 'BETWEEN'; UI.html('#gOverlay', ''); afterOppDrive(); },
   gameMessage(title, sub, cb) {
     UI._msgCb = cb; G.state = 'MESSAGE';
+    $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); INPUT.jx = 0; INPUT.jy = 0;
     UI.html('#gOverlay', `<div class="oppcard center" onclick="UI.msgContinue()"><b class="banner-text big-t">${title}</b><div>${esc(sub)}</div><div class="muted small mt">Tap to continue</div></div>`);
   },
   msgContinue() { const cb = UI._msgCb; UI._msgCb = null; UI.html('#gOverlay', ''); if (cb) cb(); },
