@@ -57,6 +57,14 @@ const UI = {
         <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
         <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
+    UI.fitTitle();
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (UI._onTitle) UI.fitTitle(); }); } catch (e) {}
+  },
+  // shrink the title screen step by step until it fits without scrolling (short phones, Safari toolbars)
+  fitTitle() {
+    const el = document.querySelector('.title-screen'); if (!el) return;
+    el.classList.remove('fit1', 'fit2', 'fit3');
+    for (let i = 1; i <= 3 && el.scrollHeight > el.clientHeight; i++) el.classList.add('fit' + i);
   },
   appVersion() { return window.APP_VER || 'dev'; },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
@@ -1190,6 +1198,7 @@ function fitApp() {
   de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
   de.style.setProperty('--sab-min', iosApp ? '24px' : '0px');
   if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
+  if (typeof UI !== 'undefined' && UI._onTitle && UI.fitTitle) UI.fitTitle();
 }
 function checkOrientation() {
   fitApp();

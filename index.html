@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 16:25">
-<script>window.APP_VER = "v2.0"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 16:34">
+<script>window.APP_VER = "v2.1"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -58,6 +58,9 @@ select.input{width:auto;margin:0}
 @keyframes slide{to{transform:translate(113px,113px)}}
 @media (prefers-reduced-motion:reduce){.stripes{animation:none}}
 .title-inner{position:relative;width:100%;max-width:380px;text-align:center}.title-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.title-grid .btn{min-height:52px;font-size:16px}.title-grid>.btn:last-child:nth-child(odd){grid-column:1/-1}@media (max-height:900px){.title-inner .brand-mark{width:96px;height:96px}.bw-1{font-size:46px!important}.brand-tag{margin:8px 0 0}.title-inner .btn.big{min-height:54px}}@media (max-height:720px){.title-inner .brand-mark{width:72px;height:72px}.bw-1{font-size:38px!important}.title-inner>p.muted{display:none}}
+.title-screen.fit1{padding-top:calc(14px + var(--sat));padding-bottom:calc(12px + var(--sab))}.fit1 .title-inner .brand-mark{width:64px;height:64px}.fit1 .bw-1{font-size:38px!important}.fit1 .bw-2{margin-top:3px}.fit1 .brand-tag{margin:6px 0 0;font-size:14px}.fit1 .title-inner>p.muted{display:none}.fit1 .title-btns{margin-top:10px}.fit1 .title-inner .btn.big{min-height:48px}.fit1 .title-grid{gap:8px}.fit1 .title-grid .btn{min-height:44px}.fit1 .title-btns.gap{gap:8px}.fit1 .lenrow{margin-top:8px;gap:4px}.fit1 .lenrow .chip{min-height:32px;padding-top:4px;padding-bottom:4px}.fit1 .cloudline{margin-top:6px;font-size:11px}.fit1 .row.mt{margin-top:8px}.fit1 .app-ver{margin-top:6px}
+.fit2 .title-inner .brand-mark{width:48px;height:48px}.fit2 .bw-1{font-size:32px!important}.fit2 .brand-tag{display:none}.fit2 .title-inner .btn.big{min-height:44px}.fit2 .title-grid .btn{min-height:40px;font-size:15px}.fit2 .lenrow{margin-top:6px}
+.fit3 .title-inner .brand-mark{display:none}.fit3 .bw-2{font-size:12px}.fit3 .cloudline{display:none}
 .brand-lockup{display:flex;flex-direction:column;align-items:center;gap:2px}.brand-mark{display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}.brand-word{display:flex;flex-direction:column;align-items:center;line-height:.95}.bw-1{font:400 58px Anton,Impact,system-ui;letter-spacing:.03em;color:#F8FAFC;text-shadow:0 3px 0 #0B1120}.bw-2{font:800 15px "DM Sans",system-ui;letter-spacing:.55em;margin-right:-.55em;color:#F26A1B;margin-top:6px}.title-screen .btn.primary{background:#F26A1B;border-color:#F26A1B;color:#fff}.brand-tag{font:600 15px "DM Sans",system-ui;color:#CBD5E1;margin:14px 0 2px}
 .banner-text{font-family:Anton,Impact,system-ui;font-weight:400;font-style:normal;text-transform:uppercase;letter-spacing:.03em}
 h1.banner-text{font-size:26px}.y{color:#FACC15}
@@ -5700,6 +5703,14 @@ const UI = {
         <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
         <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
+    UI.fitTitle();
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (UI._onTitle) UI.fitTitle(); }); } catch (e) {}
+  },
+  // shrink the title screen step by step until it fits without scrolling (short phones, Safari toolbars)
+  fitTitle() {
+    const el = document.querySelector('.title-screen'); if (!el) return;
+    el.classList.remove('fit1', 'fit2', 'fit3');
+    for (let i = 1; i <= 3 && el.scrollHeight > el.clientHeight; i++) el.classList.add('fit' + i);
   },
   appVersion() { return window.APP_VER || 'dev'; },
   toggleMute(btn) { AUDIO.setMuted(!AUDIO.muted); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} if (btn) btn.textContent = AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'; },
@@ -6833,6 +6844,7 @@ function fitApp() {
   de.style.setProperty('--sat-extra', iosApp ? '12px' : '0px');
   de.style.setProperty('--sab-min', iosApp ? '24px' : '0px');
   if (typeof gameResize === 'function' && typeof VIEW !== 'undefined' && VIEW.running) gameResize();
+  if (typeof UI !== 'undefined' && UI._onTitle && UI.fitTitle) UI.fitTitle();
 }
 function checkOrientation() {
   fitApp();
