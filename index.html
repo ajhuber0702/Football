@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 14:05">
-<script>window.APP_VER = "v1.8"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 14:06">
+<script>window.APP_VER = "v1.9"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -3827,7 +3827,7 @@ function finishLiveGame() {
 }
 /* ---- ball-carrier moves (Madden right-stick style): tap = stiff arm, swipe left/right = juke,
    up = truck, down = dead leg, half circle = spin. They share the per-play budget and cooldown. ---- */
-const MOVE_INFO = { juke: ['JUKE', 0.35], spin: ['SPIN', 0.5], truck: ['TRUCK', 0.6], stiff: ['STIFF ARM', 0.7], deadleg: ['DEAD LEG', 0.55] };
+const MOVE_INFO = { juke: ['JUKE', 0.35, '#22C55E'], spin: ['SPIN', 0.5, '#A855F7'], truck: ['TRUCK', 0.6, '#EF4444'], stiff: ['STIFF ARM', 0.7, '#3B82F6'], deadleg: ['DEAD LEG', 0.55, '#22D3EE'] };
 function moveTick(e, dt) { if (e.move) { e.move.t += dt; if (e.move.t > e.move.dur) e.move = null; } }
 function moveSpd(e) {
   const m = e.move; if (!m) return 1;
@@ -3859,7 +3859,7 @@ function doMove(type, dir) {
   }
   G.jukeCd = 0; G.jukeCdMax = 0;   // no cooldown: moves can be chained back to back
   G.jukesUsed++;
-  floatText(MOVE_INFO[type][0], c.x, c.y + 2.2, '#F8FAFC');
+  floatText(MOVE_INFO[type][0], c.x, c.y + 2.2, MOVE_INFO[type][2]);
   vibrate(type === 'truck' ? 25 : 12); AUDIO.osc('triangle', type === 'truck' ? 160 : 300, 0.12, 0.2, type === 'truck' ? 110 : 600);
   return true;
 }
@@ -4106,11 +4106,17 @@ function render() {
       ctx.strokeStyle = '#FACC15'; ctx.globalAlpha = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 4)); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, 1.4 * ppy, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
     }
-    if (e.jukeT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x - e.fx * r * 1.2 + i * 4 * e.fy, y + e.fy * r * 1.2 + i * 4 * e.fx); ctx.lineTo(x - e.fx * r * 2.6 + i * 4 * e.fy, y + e.fy * r * 2.6 + i * 4 * e.fx); ctx.stroke(); } }
+    // Suggestion #65: a special move shows as a colored ring around the runner (red = truck, blue = stiff arm,
+    // green = juke, purple = spin, cyan = dead leg) instead of a line sticking out of him
+    const mv = e.move && e.move.t < e.move.dur ? e.move : e.jukeT > 0 ? { type: 'juke', t: 0, dur: 1 } : null;
+    if (mv && MOVE_INFO[mv.type]) {
+      const col = MOVE_INFO[mv.type][2], k = clamp(mv.t / mv.dur, 0, 1), rr = r * (1.45 + 0.25 * k);
+      ctx.globalAlpha = 0.28 * (1 - k * 0.6); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1 - k * 0.5; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2.5, 0.16 * ppy); ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    }
     ctx.fillStyle = u.body; ctx.strokeStyle = darken(u.body === '#F8FAFC' ? '#94A3B8' : u.body, 0.35); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
     let hfx = e.fx, hfy = e.fy; if (e.move && e.move.type === 'spin') { const an = e.move.t / e.move.dur * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an); hfx = e.fx * ca - e.fy * sa; hfy = e.fx * sa + e.fy * ca; }
-    if (e.move && (e.move.type === 'stiff' || e.move.type === 'truck') && e.move.t < e.move.dur) { ctx.strokeStyle = e.move.type === 'truck' ? '#F97316' : '#F8FAFC'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + e.fx * r * 1.9, y - e.fy * r * 1.9); ctx.stroke(); }
     const hx = x + hfx * 0.3 * ppy, hy = y - hfy * 0.3 * ppy;
     // jersey number: small, on the back half of the jersey (behind the helmet), drawn first so the helmet stays on top
     ctx.fillStyle = u.num; ctx.font = `800 ${Math.max(6, 0.46 * ppy)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
