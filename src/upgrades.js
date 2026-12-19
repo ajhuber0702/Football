@@ -56,7 +56,7 @@ const CC = {
 const MGR = {
   CC_PER_M: 6,      // facility upgrades: 6 CC per $1M of their funds price
   ITEMS: {
-    cap:  { name: 'Cap room',     max: 4, cost: n => 12 + 6 * n, desc: '+$1M salary cap for this season' },
+    cap:  { name: 'Cap room',     max: 15, cost: n => 12 + 4 * n, desc: '+$1M salary cap for this season (up to +$15M)' },   // Suggestion #75: up to $15M a season
     cash: { name: 'Owner backing', max: 5, cost: n => 8 + 2 * n,  desc: '+$1M team funds' },
     sp:   { name: 'Scout budget',  max: 4, cost: n => 5 + n,      desc: '+15 scout points' },
   },
@@ -103,6 +103,6 @@ const MGR = {
     }).join('');
     return `<div class="cchead"><b>${CC.bal()} CC</b><span>Coaching credits · spend them on players (open a card, tap +) or on the front office below</span></div>
       <div class="card mgr"><h3>Front office</h3>${rows}
-      <p class="muted small">Cap now ${fmtM(teamCap(t))}${t.capBonus ? ` (incl. +${fmtM(t.capBonus)} bought)` : ''} · space ${fmtM(capSpace(t))}. Bought cap room ends when the season does: be under the normal cap by next season. Prices rise with each purchase.</p></div>`;
+      <p class="muted small">Cap now ${fmtM(teamCap(t))}${t.capBonus ? ` (incl. +${fmtM(t.capBonus)} bought)` : ''} · space ${fmtM(capSpace(t))}. Bought cap room (up to +$15M a season) ends when the season does: be under the normal cap by next season. Prices rise with each purchase.</p></div>`;
   },
 };
