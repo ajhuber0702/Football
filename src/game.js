@@ -298,9 +298,9 @@ function startLiveGame(opts) {
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
-  if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
+  if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy' && G.wx.type !== 'dome') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
   if (WEATHER.modsText(G.wx)) setTimeout(() => G && UI.toast && UI.toast(`${WEATHER.ICON[G.wx.type] || ''} ${WEATHER.LABEL[G.wx.type]} ${G.wx.temp}°: ratings drop this game (${G.home.abbr} half)`), 900);
-  if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' ? 2200 : 400);
+  if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' && G.wx.type !== 'dome' ? 2200 : 400);
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') startReturn('KO', null, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);

@@ -115,8 +115,8 @@ ul{padding-left:18px;line-height:1.5}
 .combine{margin:10px 0;text-align:center}.combine>div{background:var(--card);border-radius:10px;padding:8px 2px;display:flex;flex-direction:column}.combine span{font-size:11px;color:var(--muted)}
 .slider{display:block;margin:10px 0}.slider span{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.slider input{width:100%;accent-color:var(--team-accent)}
 .interest{display:flex;align-items:center;gap:10px;margin:12px 0}.meter{display:flex;gap:4px;flex:1}.meter i{flex:1;height:12px;border-radius:3px;background:#1F2937}.meter i.on.l1{background:#3B82F6}.meter i.on.l2{background:#06B6D4}.meter i.on.l3{background:#EAB308}.meter i.on.l4{background:#F97316}.meter i.on.l5{background:#EF4444}
-#toast{position:fixed;left:50%;top:calc(112px + var(--sat) + var(--sat-extra,0px));transform:translate(-50%,-20px);background:#F8FAFC;color:#0F172A;padding:12px 16px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90vw;text-align:center}
-#toast.show{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#FEE2E2;color:#7F1D1D}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--sab));transform:translate(-50%,12px);background:#1E293B;color:#F8FAFC;border:1px solid #334155;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.35;opacity:0;pointer-events:none;transition:.2s;z-index:60;width:max-content;max-width:min(88vw,420px);text-align:center;box-sizing:border-box}#toast.top{bottom:auto;top:calc(84px + var(--sat) + var(--sat-extra,0px));transform:translate(-50%,-12px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#3B1218;border-color:#7F1D1D;color:#FECACA}
 /* draft */
 .picklog{padding:10px 14px}.picklog summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}.picklist{margin-top:6px}.pkrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.pkrow.mine{color:var(--accent-safe)}
 .onclock{display:flex;align-items:center;gap:12px;border-color:var(--accent-safe)}.clock{font:900 30px system-ui;font-variant-numeric:tabular-nums;color:var(--accent-safe)}
@@ -218,7 +218,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .resume{background:#1E293B;border:1px solid #FACC15;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-weight:700;font-size:14px;text-align:center}
 /* ---- cloud save status ---- */
 .app-ver{margin:14px 0 0;font-size:11px;letter-spacing:.06em;color:#64748B;text-align:center;font-variant-numeric:tabular-nums}
-.cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#FCD34D}
+.cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#94A3B8}
 .sheet .cloudline{text-align:left;margin:0 0 4px}
 /* ---- front office alerts ---- */
 .alerthead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.alerthead b{font:italic 900 20px system-ui;text-transform:uppercase}
@@ -235,7 +235,8 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .row.gap > .btn{white-space:nowrap;min-width:0}
 .row.gap > .btn.grow{flex:1 1 140px}
 .nextgame .row.gap{flex-wrap:nowrap}.nextgame .row .btn.big{width:auto}.nextgame .row .btn.big.grow{flex:1 1 auto}.nextgame .row .btn.big:not(.grow){flex:0 0 96px}
-.subtabs{flex-wrap:wrap;overflow:visible}.subtabs button{white-space:nowrap;padding:7px 12px}
+.prow .jn:empty{display:none}
+.subtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.subtabs::-webkit-scrollbar{display:none}.subtabs button{white-space:nowrap;padding:7px 12px;flex:1 0 auto}.subtabs.more{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.subtabs.more.end{-webkit-mask-image:none;mask-image:none}
 .pbtabs button{white-space:nowrap}
 .legend span{white-space:nowrap}
 .chip{white-space:nowrap}

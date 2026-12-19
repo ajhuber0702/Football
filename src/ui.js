@@ -5,8 +5,17 @@ const $ = s => document.querySelector(s);
 const UI = {
   tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
   /* ---------- helpers ---------- */
-  html(el, h) { (typeof el === 'string' ? $(el) : el).innerHTML = h; },
-  toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || ''); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.className = '', 1800); },
+  html(el, h) { const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e); },
+  // sub-tab rows stay on one line: they scroll sideways with a fade at the edge when they don't fit
+  fitTabs(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.subtabs').forEach(r => {
+      const upd = () => { const more = r.scrollWidth > r.clientWidth + 1; r.classList.toggle('more', more); r.classList.toggle('end', more && r.scrollLeft + r.clientWidth >= r.scrollWidth - 2); };
+      const on = r.querySelector('button.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, on.offsetLeft - r.offsetLeft - 24);
+      upd(); if (!r._tabsHooked) { r._tabsHooked = 1; r.addEventListener('scroll', upd, { passive: true }); }
+    });
+  },
+  toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || '') + (typeof VIEW !== 'undefined' && VIEW.running ? ' top' : ''); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.className = '', 1800); },
   theme() {
     const t = S && S.teams[S.user]; if (!t) return;
     const r = document.documentElement.style;
@@ -172,7 +181,7 @@ const UI = {
       <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
       ${plainTeam(t) ? '' : `<label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>`}
       <p class="muted small">Colors and logo stay the same.</p>
-      <button class="btn primary big" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
+      <button class="btn primary big" style="--btn-bg:${t.primary};--btn-fg:${contrast(t.primary, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A'}" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
   },
   createFranchise(abbr) {
     const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName') ? $('#rnName').value || '' : '').trim().slice(0, 16);
@@ -464,7 +473,7 @@ const UI = {
   setSort(k) { if (UI.sort.key === k) UI.sort.dir *= -1; else UI.sort = { key: k, dir: k === 'name' || k === 'pos' ? 1 : -1 }; UI.render(); },
   playerRow(p, extra) {
     const v = scoutView(p);
-    return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">#${p.jersey ?? '–'}</span>
+    return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">${p.jersey != null ? '#' + p.jersey : ''}</span>
       <span class="grow"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}${p.expiring ? ' <span class="tag">expiring</span>' : ''}${p.teamId && p.contract.next ? ' <span class="tag ok">extended</span>' : ''}<div class="muted small">Age ${p.age} · ${p.teamId ? fmtM(p.contract.salary) + ' × ' + Math.max(p.contract.yearsLeft, 0) + 'y' : 'Asks ~' + fmtM(marketValueEst(p))}${extra ? ' · ' + extra : ''}</div></span>
       ${p.teamId === S.user && canExtend(p) ? `<button class="chip extbtn" onclick="event.stopPropagation();UI.offerSheet('${p.id}',false,true)">Extend</button>` : ''}${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`;
   },

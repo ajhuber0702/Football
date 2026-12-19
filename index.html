@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 16:34">
-<script>window.APP_VER = "v2.1"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 16:43">
+<script>window.APP_VER = "v2.2"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -134,8 +134,8 @@ ul{padding-left:18px;line-height:1.5}
 .combine{margin:10px 0;text-align:center}.combine>div{background:var(--card);border-radius:10px;padding:8px 2px;display:flex;flex-direction:column}.combine span{font-size:11px;color:var(--muted)}
 .slider{display:block;margin:10px 0}.slider span{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.slider input{width:100%;accent-color:var(--team-accent)}
 .interest{display:flex;align-items:center;gap:10px;margin:12px 0}.meter{display:flex;gap:4px;flex:1}.meter i{flex:1;height:12px;border-radius:3px;background:#1F2937}.meter i.on.l1{background:#3B82F6}.meter i.on.l2{background:#06B6D4}.meter i.on.l3{background:#EAB308}.meter i.on.l4{background:#F97316}.meter i.on.l5{background:#EF4444}
-#toast{position:fixed;left:50%;top:calc(112px + var(--sat) + var(--sat-extra,0px));transform:translate(-50%,-20px);background:#F8FAFC;color:#0F172A;padding:12px 16px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90vw;text-align:center}
-#toast.show{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#FEE2E2;color:#7F1D1D}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--sab));transform:translate(-50%,12px);background:#1E293B;color:#F8FAFC;border:1px solid #334155;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.35;opacity:0;pointer-events:none;transition:.2s;z-index:60;width:max-content;max-width:min(88vw,420px);text-align:center;box-sizing:border-box}#toast.top{bottom:auto;top:calc(84px + var(--sat) + var(--sat-extra,0px));transform:translate(-50%,-12px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}#toast.bad{background:#3B1218;border-color:#7F1D1D;color:#FECACA}
 /* draft */
 .picklog{padding:10px 14px}.picklog summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}.picklist{margin-top:6px}.pkrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.pkrow.mine{color:var(--accent-safe)}
 .onclock{display:flex;align-items:center;gap:12px;border-color:var(--accent-safe)}.clock{font:900 30px system-ui;font-variant-numeric:tabular-nums;color:var(--accent-safe)}
@@ -237,7 +237,7 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .resume{background:#1E293B;border:1px solid #FACC15;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-weight:700;font-size:14px;text-align:center}
 /* ---- cloud save status ---- */
 .app-ver{margin:14px 0 0;font-size:11px;letter-spacing:.06em;color:#64748B;text-align:center;font-variant-numeric:tabular-nums}
-.cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#FCD34D}
+.cloudline{font-size:13px;color:#94A3B8;text-align:center;margin:10px 0 0}.cloudline.saved,.cloudline.ready{color:#86EFAC}.cloudline.error{color:#FCA5A5}.cloudline.unavailable{color:#94A3B8}
 .sheet .cloudline{text-align:left;margin:0 0 4px}
 /* ---- front office alerts ---- */
 .alerthead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}.alerthead b{font:italic 900 20px system-ui;text-transform:uppercase}
@@ -254,7 +254,8 @@ img.logo{display:inline-block;vertical-align:middle;object-fit:contain;flex:none
 .row.gap > .btn{white-space:nowrap;min-width:0}
 .row.gap > .btn.grow{flex:1 1 140px}
 .nextgame .row.gap{flex-wrap:nowrap}.nextgame .row .btn.big{width:auto}.nextgame .row .btn.big.grow{flex:1 1 auto}.nextgame .row .btn.big:not(.grow){flex:0 0 96px}
-.subtabs{flex-wrap:wrap;overflow:visible}.subtabs button{white-space:nowrap;padding:7px 12px}
+.prow .jn:empty{display:none}
+.subtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.subtabs::-webkit-scrollbar{display:none}.subtabs button{white-space:nowrap;padding:7px 12px;flex:1 0 auto}.subtabs.more{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.subtabs.more.end{-webkit-mask-image:none;mask-image:none}
 .pbtabs button{white-space:nowrap}
 .legend span{white-space:nowrap}
 .chip{white-space:nowrap}
@@ -2791,9 +2792,9 @@ function startLiveGame(opts) {
   G.firstReceiver = chance(0.5) ? 'user' : 'opp';
   G.reduced = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.showGame();
-  if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
+  if (G.wx.type !== 'clear' && G.wx.type !== 'cloudy' && G.wx.type !== 'dome') setTimeout(() => G && pushBanner(WEATHER.text(G.wx).toUpperCase(), '#0F172A', 1.6, true), 400);
   if (WEATHER.modsText(G.wx)) setTimeout(() => G && UI.toast && UI.toast(`${WEATHER.ICON[G.wx.type] || ''} ${WEATHER.LABEL[G.wx.type]} ${G.wx.temp}°: ratings drop this game (${G.home.abbr} half)`), 900);
-  if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' ? 2200 : 400);
+  if (G.homeEdge && !opts.resume) setTimeout(() => G && pushBanner(G.homeEdge > 0 ? 'HOME CROWD IS ON YOUR SIDE' : 'HOSTILE CROWD ON THE ROAD', G.homeEdge > 0 ? '#15803D' : '#B45309', 1.3, true), G.wx.type !== 'clear' && G.wx.type !== 'cloudy' && G.wx.type !== 'dome' ? 2200 : 400);
   if (opts.resume) { setTimeout(() => resumeLive(opts.resume), 50); return; }
   if (opts.h2h) { setTimeout(() => H2H.begin(), 50); return; }
   setTimeout(() => { if (G.firstReceiver === 'user') startReturn('KO', null, 'You receive the opening kickoff.'); else runOppDrive(false, 'opp receives'); }, 50);
@@ -5651,8 +5652,17 @@ const $ = s => document.querySelector(s);
 const UI = {
   tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
   /* ---------- helpers ---------- */
-  html(el, h) { (typeof el === 'string' ? $(el) : el).innerHTML = h; },
-  toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || ''); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.className = '', 1800); },
+  html(el, h) { const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e); },
+  // sub-tab rows stay on one line: they scroll sideways with a fade at the edge when they don't fit
+  fitTabs(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.subtabs').forEach(r => {
+      const upd = () => { const more = r.scrollWidth > r.clientWidth + 1; r.classList.toggle('more', more); r.classList.toggle('end', more && r.scrollLeft + r.clientWidth >= r.scrollWidth - 2); };
+      const on = r.querySelector('button.on'); if (on && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, on.offsetLeft - r.offsetLeft - 24);
+      upd(); if (!r._tabsHooked) { r._tabsHooked = 1; r.addEventListener('scroll', upd, { passive: true }); }
+    });
+  },
+  toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + (kind || '') + (typeof VIEW !== 'undefined' && VIEW.running ? ' top' : ''); clearTimeout(UI._tt); UI._tt = setTimeout(() => t.className = '', 1800); },
   theme() {
     const t = S && S.teams[S.user]; if (!t) return;
     const r = document.documentElement.style;
@@ -5818,7 +5828,7 @@ const UI = {
       <label class="muted">City <input id="rnCity" class="input" maxlength="16" value="${esc(t.city)}"></label>
       ${plainTeam(t) ? '' : `<label class="muted">Team name <input id="rnName" class="input" maxlength="16" value="${esc(t.name)}"></label>`}
       <p class="muted small">Colors and logo stay the same.</p>
-      <button class="btn primary big" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
+      <button class="btn primary big" style="--btn-bg:${t.primary};--btn-fg:${contrast(t.primary, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A'}" onclick="UI.createFranchise('${abbr}')">Start franchise</button>`);
   },
   createFranchise(abbr) {
     const city = ($('#rnCity').value || '').trim().slice(0, 16), name = ($('#rnName') ? $('#rnName').value || '' : '').trim().slice(0, 16);
@@ -6110,7 +6120,7 @@ const UI = {
   setSort(k) { if (UI.sort.key === k) UI.sort.dir *= -1; else UI.sort = { key: k, dir: k === 'name' || k === 'pos' ? 1 : -1 }; UI.render(); },
   playerRow(p, extra) {
     const v = scoutView(p);
-    return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">#${p.jersey ?? '–'}</span>
+    return `<div class="prow" onclick="UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="jn">${p.jersey != null ? '#' + p.jersey : ''}</span>
       <span class="grow"><b>${esc(playerName(p, true))}</b>${p.injury > 0 ? ' <span class="inj">✚ ' + p.injury + 'w</span>' : ''}${p.expiring ? ' <span class="tag">expiring</span>' : ''}${p.teamId && p.contract.next ? ' <span class="tag ok">extended</span>' : ''}<div class="muted small">Age ${p.age} · ${p.teamId ? fmtM(p.contract.salary) + ' × ' + Math.max(p.contract.yearsLeft, 0) + 'y' : 'Asks ~' + fmtM(marketValueEst(p))}${extra ? ' · ' + extra : ''}</div></span>
       ${p.teamId === S.user && canExtend(p) ? `<button class="chip extbtn" onclick="event.stopPropagation();UI.offerSheet('${p.id}',false,true)">Extend</button>` : ''}${v.exact ? UI.ovrBadge(p.ovr) : UI.ovrBadge((v.ovr[0] + v.ovr[1]) / 2, v.ovr)}</div>`;
   },
