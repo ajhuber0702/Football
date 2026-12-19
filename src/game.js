@@ -268,9 +268,33 @@ const GAME_LENGTHS = { short: 120, normal: 180, long: 240 };
 // Suggestion #48: difficulty levels for live games (a setting on this phone, like game length).
 //   cpu: rating points added to the computer's players on the field; react: extra time before the defense reacts
 //   when you have the ball; sim: change in the opponent's touchdown chance on drives that are simmed.
-const DIFFS = { easy: { label: 'Easy', cpu: -7, react: 0.06, sim: -0.03 }, normal: { label: 'Normal', cpu: 0, react: 0, sim: 0 }, hard: { label: 'Hard', cpu: 5, react: -0.04, sim: 0.025 } };
+//   lag: multiplier on how far corners trail receivers; blitz: extra blitz chance; spd: extra defender speed;
+//   reach: how far away a defender still contests a catch (x1.5 yd); open: change to the catch chance when nobody is close
+//   (all of these only when you have the ball)
+const DIFFS = { easy: { label: 'Easy', cpu: -7, react: 0.06, sim: -0.03, lag: 1.1, blitz: -0.02, spd: -0.03, reach: 0.95, open: 0 }, normal: { label: 'Normal', cpu: 0, react: 0, sim: 0, lag: 1, blitz: 0, spd: 0 }, hard: { label: 'Hard', cpu: 5, react: -0.04, sim: 0.025, lag: 0.91, blitz: 0.02, spd: 0.025, reach: 1.08, open: -0.02 }, dynamic: { label: 'Dynamic', dyn: true } };
 function diffKey() { try { const k = localStorage.getItem('cgl_diff'); return DIFFS[k] ? k : 'normal'; } catch (e) { return 'normal'; } }
-function diffCfg() { return DIFFS[(typeof G !== 'undefined' && G && G.diff) || diffKey()] || DIFFS.normal; }
+// Dynamic difficulty: a level from 0 to 10 kept on this phone (3 plays like Normal, 5 like Hard, 10 is far beyond).
+// It starts at 5, moves after every live game you play by the final margin, and inside a game it leans
+// harder while you pull away and eases off when you fall well behind.
+const DYN = { START: 5, MIN: 0, MAX: 10 };
+function dynLevel() { try { const v = parseFloat(localStorage.getItem('cgl_dyn')); return isFinite(v) ? clamp(v, DYN.MIN, DYN.MAX) : DYN.START; } catch (e) { return DYN.START; } }
+function dynSet(v) { v = Math.round(clamp(v, DYN.MIN, DYN.MAX) * 10) / 10; try { localStorage.setItem('cgl_dyn', String(v)); } catch (e) {} return v; }
+function dynCfg(d) { const x = d - 3; return { label: 'Dynamic', cpu: x * 2.5, react: -x * 0.02, sim: x * 0.0125, lag: clamp(1 - 0.045 * x, 0.65, 1.15), blitz: x * 0.01, spd: x * 0.0125, reach: clamp(1 + 0.04 * x, 0.9, 1.3), open: Math.min(0, -0.01 * x), level: d }; }
+function dynInGame() {   // the extra push from the current score (live games only)
+  if (typeof G === 'undefined' || !G || !G.score || G.h2h) return 0;
+  const m = G.score.user - G.score.opp;
+  return m >= 21 ? 1.5 : m >= 14 ? 1 : m >= 8 ? 0.5 : m <= -14 ? -1 : m <= -8 ? -0.5 : 0;
+}
+function dynAfterGame(user, opp, plays) {   // returns [before, after] or null when the game doesn't count
+  if (plays < 12) return null;   // mostly simmed: leave it alone
+  const m = user - opp, before = dynLevel();
+  const step = m >= 21 ? 1 : m >= 14 ? 0.7 : m >= 7 ? 0.45 : m > 0 ? 0.25 : m === 0 ? 0 : m > -7 ? -0.2 : m > -14 ? -0.4 : -0.7;
+  return [before, dynSet(before + step)];
+}
+function diffCfg() {
+  const c = DIFFS[(typeof G !== 'undefined' && G && G.diff) || diffKey()] || DIFFS.normal;
+  return c.dyn ? dynCfg(clamp(dynLevel() + dynInGame(), DYN.MIN, DYN.MAX)) : c;
+}
 function gameLengthKey() { try { return localStorage.getItem('cgl_len') || 'normal'; } catch (e) { return 'normal'; } }
 function gameHalfLen() { return GAME_LENGTHS[gameLengthKey()] || CONFIG.HALF_SECONDS; }
 function startLiveGame(opts) {
@@ -448,8 +472,9 @@ function snap() {
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
   G.diffSpeed = 1 + 0.08 * diff;
-  if (!G.h2h && !G.def) G.react = Math.max(0.06, G.react + diffCfg().react);
-  let blitz = 0.10 + 0.25 * diff + (G.stacked ? 0.12 : 0) + (G.oppDc && G.oppDc.scheme === 'Blitz Heavy' ? 0.20 * schemeMult(G.oppDc) : 0);
+  const dc = !G.h2h && !G.def ? diffCfg() : null;
+  if (dc) { G.react = Math.max(0.06, G.react + dc.react); G.diffSpeed *= 1 + (dc.spd || 0); }
+  let blitz = (dc ? dc.blitz || 0 : 0) + 0.10 + 0.25 * diff + (G.stacked ? 0.12 : 0) + (G.oppDc && G.oppDc.scheme === 'Blitz Heavy' ? 0.20 * schemeMult(G.oppDc) : 0);
   G.blitzers = new Set(); for (const r of ['LB1', 'LB2']) if (chance(blitz * 0.6)) G.blitzers.add(r);
   const passLike = play.type === 'pass' || (play.run && (play.run.draw || play.run.qbdraw));
   for (const e of G.ents) {
@@ -479,7 +504,7 @@ function snap() {
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
     const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
-    e.lag = clamp(rf(0.2, 1.5) + (1 - liveRating(e, 'COV') / 99) * 1.0 + spdGap * 0.05, 0.2, 2.4);
+    e.lag = clamp((rf(0.2, 1.5) + (1 - liveRating(e, 'COV') / 99) * 1.0 + spdGap * 0.05) * (dc ? dc.lag || 1 : 1), 0.2, 2.4);
   }
   if (play.type === 'qbrun' && play.run.sneak) { G.qbRunner = true; G.phase = 'run'; }
   Object.assign(TUNE, G.def ? TUNE_DEF : TUNE_OFF);
@@ -1058,10 +1083,11 @@ function resolvePass() {
   const defs = G.ents.filter(e => e.side === 'D').map(e => [e, Math.hypot(e.x - spot.x, e.y - spot.y)]).sort((a, b) => a[1] - b[1]);
   const tgt = B.target && Math.hypot(B.target.x - spot.x, B.target.y - spot.y) <= 2.0 ? B.target : null;
   const recv = tgt || (offs[0] && offs[0][1] <= 1.2 ? offs[0][0] : null);
-  const nearD = defs[0] && defs[0][1] <= 1.5 ? defs[0][0] : null;
+  const dk = !G.h2h && !G.def ? diffCfg() : null;   // difficulty: tighter contests when you have the ball
+  const nearD = defs[0] && defs[0][1] <= 1.5 * (dk && dk.reach || 1) ? defs[0][0] : null;
   const deep = B.dist >= 15;
   let pc = 0, pi = 0;
-  if (recv && !nearD) { pc = deep ? TUNE.deepPc : 0.95; pi = 0; }
+  if (recv && !nearD) { pc = (deep ? TUNE.deepPc : 0.95) + (dk && dk.open || 0); pi = 0; }
   else if (recv && nearD) { pc = 0.6; pi = 0.06; }
   else if (!recv && nearD && defs[0][1] <= 1.2) { pc = 0; pi = B.dist >= 15 ? 0.15 : 0.25; }
   if (recv) {
@@ -1372,6 +1398,7 @@ function finishLiveGame() {
   G.state = 'FINAL'; if (S) S.liveGame = null;
   const userHome = G.g.home === S.user;
   const result = { hs: userHome ? G.score.user : G.score.opp, as: userHome ? G.score.opp : G.score.user, userTDs: G.userTDs, stats: G.stats, user: G.score.user, opp: G.score.opp };
+  if (G.diff === 'dynamic' && !G.h2h) { const ch = dynAfterGame(G.score.user, G.score.opp, G.stats.plays || 0); if (ch && ch[1] !== ch[0]) result.dyn = ch; }
   setTimeout(() => G.opts.onEnd(result), 400);
 }
 /* ---- ball-carrier moves (Madden right-stick style): tap = stiff arm, swipe left/right = juke,

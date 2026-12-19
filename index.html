@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 17:41">
-<script>window.APP_VER = "v2.6"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 18:07">
+<script>window.APP_VER = "v2.7"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -171,6 +171,7 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .big-t{font-size:clamp(20px,6.4vw,26px);line-height:1.05}.oppcard{overflow-wrap:break-word;min-width:0}
 #pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + var(--sat)) 0 calc(12px + var(--sab));box-sizing:border-box}
 #pauseOverlay[hidden],#gameUI[hidden]{display:none}
+.dynchg{margin:10px auto 0;text-align:center;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;width:max-content;max-width:100%;background:#1E293B;border:1px solid #334155}.dynchg.up{color:#FCA5A5}.dynchg.down{color:#86EFAC}.dynchg span{font-weight:500;color:var(--muted)}
 /* on/off switches (UI.sw): a row with the label on the left and a sliding switch on the right */
 .swrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px 8px 14px;background:#111827;border:1px solid #334155;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left;font-weight:600;font-size:15px;color:var(--text);box-sizing:border-box;width:100%}
 .swrow .swl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.swrow .swl small{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
@@ -2778,9 +2779,33 @@ const GAME_LENGTHS = { short: 120, normal: 180, long: 240 };
 // Suggestion #48: difficulty levels for live games (a setting on this phone, like game length).
 //   cpu: rating points added to the computer's players on the field; react: extra time before the defense reacts
 //   when you have the ball; sim: change in the opponent's touchdown chance on drives that are simmed.
-const DIFFS = { easy: { label: 'Easy', cpu: -7, react: 0.06, sim: -0.03 }, normal: { label: 'Normal', cpu: 0, react: 0, sim: 0 }, hard: { label: 'Hard', cpu: 5, react: -0.04, sim: 0.025 } };
+//   lag: multiplier on how far corners trail receivers; blitz: extra blitz chance; spd: extra defender speed;
+//   reach: how far away a defender still contests a catch (x1.5 yd); open: change to the catch chance when nobody is close
+//   (all of these only when you have the ball)
+const DIFFS = { easy: { label: 'Easy', cpu: -7, react: 0.06, sim: -0.03, lag: 1.1, blitz: -0.02, spd: -0.03, reach: 0.95, open: 0 }, normal: { label: 'Normal', cpu: 0, react: 0, sim: 0, lag: 1, blitz: 0, spd: 0 }, hard: { label: 'Hard', cpu: 5, react: -0.04, sim: 0.025, lag: 0.91, blitz: 0.02, spd: 0.025, reach: 1.08, open: -0.02 }, dynamic: { label: 'Dynamic', dyn: true } };
 function diffKey() { try { const k = localStorage.getItem('cgl_diff'); return DIFFS[k] ? k : 'normal'; } catch (e) { return 'normal'; } }
-function diffCfg() { return DIFFS[(typeof G !== 'undefined' && G && G.diff) || diffKey()] || DIFFS.normal; }
+// Dynamic difficulty: a level from 0 to 10 kept on this phone (3 plays like Normal, 5 like Hard, 10 is far beyond).
+// It starts at 5, moves after every live game you play by the final margin, and inside a game it leans
+// harder while you pull away and eases off when you fall well behind.
+const DYN = { START: 5, MIN: 0, MAX: 10 };
+function dynLevel() { try { const v = parseFloat(localStorage.getItem('cgl_dyn')); return isFinite(v) ? clamp(v, DYN.MIN, DYN.MAX) : DYN.START; } catch (e) { return DYN.START; } }
+function dynSet(v) { v = Math.round(clamp(v, DYN.MIN, DYN.MAX) * 10) / 10; try { localStorage.setItem('cgl_dyn', String(v)); } catch (e) {} return v; }
+function dynCfg(d) { const x = d - 3; return { label: 'Dynamic', cpu: x * 2.5, react: -x * 0.02, sim: x * 0.0125, lag: clamp(1 - 0.045 * x, 0.65, 1.15), blitz: x * 0.01, spd: x * 0.0125, reach: clamp(1 + 0.04 * x, 0.9, 1.3), open: Math.min(0, -0.01 * x), level: d }; }
+function dynInGame() {   // the extra push from the current score (live games only)
+  if (typeof G === 'undefined' || !G || !G.score || G.h2h) return 0;
+  const m = G.score.user - G.score.opp;
+  return m >= 21 ? 1.5 : m >= 14 ? 1 : m >= 8 ? 0.5 : m <= -14 ? -1 : m <= -8 ? -0.5 : 0;
+}
+function dynAfterGame(user, opp, plays) {   // returns [before, after] or null when the game doesn't count
+  if (plays < 12) return null;   // mostly simmed: leave it alone
+  const m = user - opp, before = dynLevel();
+  const step = m >= 21 ? 1 : m >= 14 ? 0.7 : m >= 7 ? 0.45 : m > 0 ? 0.25 : m === 0 ? 0 : m > -7 ? -0.2 : m > -14 ? -0.4 : -0.7;
+  return [before, dynSet(before + step)];
+}
+function diffCfg() {
+  const c = DIFFS[(typeof G !== 'undefined' && G && G.diff) || diffKey()] || DIFFS.normal;
+  return c.dyn ? dynCfg(clamp(dynLevel() + dynInGame(), DYN.MIN, DYN.MAX)) : c;
+}
 function gameLengthKey() { try { return localStorage.getItem('cgl_len') || 'normal'; } catch (e) { return 'normal'; } }
 function gameHalfLen() { return GAME_LENGTHS[gameLengthKey()] || CONFIG.HALF_SECONDS; }
 function startLiveGame(opts) {
@@ -2958,8 +2983,9 @@ function snap() {
   const play = G.play, diff = clamp((G.oppR.defense - 60) / 30, 0, 1);
   G.react = 0.30 - 0.18 * diff - (G.oppDc && G.oppDc.rating >= 80 ? 0.04 : 0) - (G.stacked ? 0.06 : 0) - (G.keyed ? 0.07 : 0);
   G.diffSpeed = 1 + 0.08 * diff;
-  if (!G.h2h && !G.def) G.react = Math.max(0.06, G.react + diffCfg().react);
-  let blitz = 0.10 + 0.25 * diff + (G.stacked ? 0.12 : 0) + (G.oppDc && G.oppDc.scheme === 'Blitz Heavy' ? 0.20 * schemeMult(G.oppDc) : 0);
+  const dc = !G.h2h && !G.def ? diffCfg() : null;
+  if (dc) { G.react = Math.max(0.06, G.react + dc.react); G.diffSpeed *= 1 + (dc.spd || 0); }
+  let blitz = (dc ? dc.blitz || 0 : 0) + 0.10 + 0.25 * diff + (G.stacked ? 0.12 : 0) + (G.oppDc && G.oppDc.scheme === 'Blitz Heavy' ? 0.20 * schemeMult(G.oppDc) : 0);
   G.blitzers = new Set(); for (const r of ['LB1', 'LB2']) if (chance(blitz * 0.6)) G.blitzers.add(r);
   const passLike = play.type === 'pass' || (play.run && (play.run.draw || play.run.qbdraw));
   for (const e of G.ents) {
@@ -2989,7 +3015,7 @@ function snap() {
   for (const e of G.ents) { e.turned = false; e.recover = 0; e.dpiT = 0; e.dpiRolled = false; e.detourS = 0; }
   for (const e of G.ents) if (e.pos === 'CB') {   // how far behind he ends up when a receiver runs by him
     const wr = ent(e.role === 'CB1' ? 'WR1' : 'WR2'), spdGap = wr ? (wr.p.ratings.SPD - e.p.ratings.SPD) : 0;
-    e.lag = clamp(rf(0.2, 1.5) + (1 - liveRating(e, 'COV') / 99) * 1.0 + spdGap * 0.05, 0.2, 2.4);
+    e.lag = clamp((rf(0.2, 1.5) + (1 - liveRating(e, 'COV') / 99) * 1.0 + spdGap * 0.05) * (dc ? dc.lag || 1 : 1), 0.2, 2.4);
   }
   if (play.type === 'qbrun' && play.run.sneak) { G.qbRunner = true; G.phase = 'run'; }
   Object.assign(TUNE, G.def ? TUNE_DEF : TUNE_OFF);
@@ -3568,10 +3594,11 @@ function resolvePass() {
   const defs = G.ents.filter(e => e.side === 'D').map(e => [e, Math.hypot(e.x - spot.x, e.y - spot.y)]).sort((a, b) => a[1] - b[1]);
   const tgt = B.target && Math.hypot(B.target.x - spot.x, B.target.y - spot.y) <= 2.0 ? B.target : null;
   const recv = tgt || (offs[0] && offs[0][1] <= 1.2 ? offs[0][0] : null);
-  const nearD = defs[0] && defs[0][1] <= 1.5 ? defs[0][0] : null;
+  const dk = !G.h2h && !G.def ? diffCfg() : null;   // difficulty: tighter contests when you have the ball
+  const nearD = defs[0] && defs[0][1] <= 1.5 * (dk && dk.reach || 1) ? defs[0][0] : null;
   const deep = B.dist >= 15;
   let pc = 0, pi = 0;
-  if (recv && !nearD) { pc = deep ? TUNE.deepPc : 0.95; pi = 0; }
+  if (recv && !nearD) { pc = (deep ? TUNE.deepPc : 0.95) + (dk && dk.open || 0); pi = 0; }
   else if (recv && nearD) { pc = 0.6; pi = 0.06; }
   else if (!recv && nearD && defs[0][1] <= 1.2) { pc = 0; pi = B.dist >= 15 ? 0.15 : 0.25; }
   if (recv) {
@@ -3882,6 +3909,7 @@ function finishLiveGame() {
   G.state = 'FINAL'; if (S) S.liveGame = null;
   const userHome = G.g.home === S.user;
   const result = { hs: userHome ? G.score.user : G.score.opp, as: userHome ? G.score.opp : G.score.user, userTDs: G.userTDs, stats: G.stats, user: G.score.user, opp: G.score.opp };
+  if (G.diff === 'dynamic' && !G.h2h) { const ch = dynAfterGame(G.score.user, G.score.opp, G.stats.plays || 0); if (ch && ch[1] !== ch[0]) result.dyn = ch; }
   setTimeout(() => G.opts.onEnd(result), 400);
 }
 /* ---- ball-carrier moves (Madden right-stick style): tap = stiff arm, swipe left/right = juke,
@@ -5739,7 +5767,7 @@ const UI = {
         </div>
         </div>
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
-        <div class="lenrow"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.title()">${DIFFS[k].label}</button>`).join('')}</div></div>
+        <div class="lenrow"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.title()">${DIFFS[k].label}</button>`).join('')}</div>${diffKey() === 'dynamic' ? `<span class="small muted">${UI.dynLine()}</span>` : ''}</div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
         <div class="row gap center mt">${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)', { chip: true })}${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
         <div class="app-ver">${esc(UI.appVersion())}</div>
@@ -5901,7 +5929,7 @@ const UI = {
       ${UI.standalone() ? `<button class="btn" onclick="UI.closeSheet();UI.downloadSave()">Download save file</button>` : ''}
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
       <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}</div>
+      <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}${diffKey() === 'dynamic' ? `<span class="small muted" style="flex-basis:100%">${UI.dynLine()}</span>` : ''}</div>
       ${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}
       <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);
@@ -6050,6 +6078,7 @@ const UI = {
       <div class="ng-label center">${g.label || 'Week ' + S.week} · FINAL${res.simmed ? ' (simulated)' : ''}</div>
       <div class="ng-teams"><div>${logoSVG(away, 64)}<b>${away.abbr}</b><span class="score">${res.as}</span></div><div class="vs">@</div><div>${logoSVG(home, 64)}<b>${home.abbr}</b><span class="score">${res.hs}</span></div></div>
       <div class="center"><span class="badge ${res.hs === res.as ? 'tie' : userWon ? 'win' : 'loss'}">${res.hs === res.as ? 'TIE' : userWon ? 'WIN' : 'LOSS'}</span></div>
+      ${res.dyn ? `<div class="dynchg ${res.dyn[1] > res.dyn[0] ? 'up' : 'down'}">${res.dyn[1] > res.dyn[0] ? '▲' : '▼'} Dynamic difficulty ${res.dyn[1] > res.dyn[0] ? 'rises' : 'eases'} to level ${res.dyn[1].toFixed(1)} <span>(was ${res.dyn[0].toFixed(1)})</span></div>` : ''}
       ${res.stats ? `<div class="grid2 mt"><div class="kv"><span>Pass yds</span><b>${Math.round(res.stats.passYds)}</b></div><div class="kv"><span>Rush yds</span><b>${Math.round(res.stats.rushYds)}</b></div><div class="kv"><span>Longest play</span><b>${Math.round(res.stats.longest)}</b></div><div class="kv"><span>Interceptions</span><b>${res.stats.ints}</b></div><div class="kv"><span>First downs</span><b>${res.stats.firstDowns}</b></div><div class="kv"><span>Plays</span><b>${res.stats.plays}</b></div></div>` : ''}
       <h3>Top performers</h3>${lines.map(x => `<div class="lrow"><span class="pos">${x.p.pos}</span><span class="grow">${esc(playerName(x.p, true))} <span class="muted small">${x.p.teamId}</span></span><span class="small">${x.line}</span></div>`).join('') || '<p class="muted">—</p>'}
       <button class="btn primary big" onclick="UI.finishGameFlow()">Continue</button></div></div>`);
@@ -6571,6 +6600,7 @@ const UI = {
   setDpad(v) { UI.dpadOn = v; try { localStorage.setItem('cgl_dpad', v ? '1' : '0'); } catch (e) {} if (UI.syncDpad) UI.syncDpad(); },
   setAutoDef(v) { UI.autoDef = v; try { localStorage.setItem('cgl_autodef', v ? '1' : '0'); } catch (e) {} if (v && G && G.state === 'DEF_CALL') UI.defPick(G.defAdvice.call); else if (v && G && G.def && G.state === 'PRE_SNAP') DEF.simRest(); },
   setLength(k) { try { localStorage.setItem('cgl_len', k); } catch (e) {} },
+  dynLine() { const d = dynLevel(); return `Level ${d.toFixed(1)} of 10 · ${d < 2.5 ? 'gentler than Normal' : d < 4 ? 'about Normal' : d < 5.5 ? 'about Hard' : d < 7.5 ? 'tougher than Hard' : 'brutal'} · moves with your results`; },
   setDiff(k) { try { localStorage.setItem('cgl_diff', k); } catch (e) {} if (typeof G !== 'undefined' && G && !G.h2h && G.diff) G.diff = k; },
   playDiagram(name) {
     if (!PLAYS[name]) return '';
@@ -6682,7 +6712,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><div class="swlist">${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}${G.h2h ? '' : UI.sw('Sim their drives', UI.autoDef, 'UI.setAutoDef(this.checked)', { sub: 'Your DC calls the defense' })}${UI.sw('Move pad', UI.dpadOn, 'UI.setDpad(this.checked)')}${UI.sw('Tips', !UI.tipsOff, 'UI.setTips(this.checked)')}</div><button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b>${G.diff === 'dynamic' && !G.h2h ? (() => { const b = dynInGame(); return `<div class="small muted">Dynamic difficulty · level ${dynLevel().toFixed(1)}${b ? ` (${b > 0 ? '+' : ''}${b} for the score right now)` : ''}</div>`; })() : ''}<button class="btn primary big" onclick="UI.togglePause()">Resume</button><div class="swlist">${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}${G.h2h ? '' : UI.sw('Sim their drives', UI.autoDef, 'UI.setAutoDef(this.checked)', { sub: 'Your DC calls the defense' })}${UI.sw('Move pad', UI.dpadOn, 'UI.setDpad(this.checked)')}${UI.sw('Tips', !UI.tipsOff, 'UI.setTips(this.checked)')}</div><button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
     else { p.hidden = true; }
   },
   // Leave a live game for the hub. The game keeps its last checkpoint (start of the current play call or opponent drive),
