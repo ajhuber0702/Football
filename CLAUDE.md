@@ -1,7 +1,8 @@
 # Gridiron Franchise — working notes for Claude
 
 Mobile American-football franchise game (Continental Gridiron League). Plain JS, no framework.
-Owner: Alex Huber. Live at https://gridiron-franchise-theta.vercel.app (Vercel project `gridiron-franchise`,
+Owner: Alex Huber. Live at https://gridironfranchise.vercel.app (the old gridiron-franchise-theta.vercel.app address redirects here;
+if a task prompt still names the old address, use this one) (Vercel project `gridiron-franchise`,
 projectId `prj_XYwEgrgf9j2AYhVoVfGuUm7s8oJJ`, teamId `team_4xnYoMd58eDQTU46Yn6ZGMCn`). Every push to `main` deploys.
 
 ## Layout
@@ -43,7 +44,7 @@ Then wait ~60 s and confirm the deployment is READY (Vercel `list_deployments` w
 Players send ideas/bugs from the in-game 💡 Suggestions panel (menu, or pause screen). They are stored in table
 `suggestions` (id, created, name, kind idea|bug|balance|look, body, meta JSON with where they were in the game and the
 last error, status new|working|done|skipped, note).
-- List new ones: `GET https://gridiron-franchise-theta.vercel.app/api/suggest?op=list&status=new&key=KEY`
+- List new ones: `GET https://gridironfranchise.vercel.app/api/suggest?op=list&status=new&key=KEY`
 - Mark: `GET .../api/suggest?op=mark&ids=1,2&status=done&note=short+note&key=KEY` (status: working, done, skipped)
 - The workspace shell usually can't reach vercel.app; use the Vercel MCP `web_fetch_vercel_url` tool for these URLs.
 - Instant mode: when `ROUTINE_FIRE_URL` and `ROUTINE_FIRE_TOKEN` are set in Vercel, each new suggestion fires the
