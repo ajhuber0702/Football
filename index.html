@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 16:43">
-<script>window.APP_VER = "v2.2"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 17:07">
+<script>window.APP_VER = "v2.3"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -129,7 +129,7 @@ ul{padding-left:18px;line-height:1.5}
 .posgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.poscell{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;border-radius:10px;border:1px solid #334155;background:#111827;color:inherit;font:inherit}.poscell.on{border-color:#FACC15;background:#1F2937}.poscell b{font-size:18px}.pos-up{color:#22C55E}.pos-dn{color:#F87171}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip.trait{background:#312E81;border-color:#4338CA}
 .scoutlvl{font-size:13px;color:var(--accent-safe);margin-bottom:6px}
-.ratings{margin:8px 0}.ratings.mine .rrow{grid-template-columns:104px 1fr 34px 46px}.ccup{border:0;border-radius:8px;background:var(--accent-safe,#F26A1B);color:#0F172A;font-weight:900;font-size:14px;min-height:30px;display:flex;align-items:center;justify-content:center;gap:2px}.ccup i{font-style:normal;font-size:10px;font-weight:700;opacity:.8}.ccup.off{opacity:.35}.ccmax{font-size:10px;color:#94A3B8;text-align:center}.cchead{display:flex;flex-direction:column;background:#0B1E4F;border:1px solid #1E3A8A;border-radius:12px;padding:8px 10px;margin-top:8px}.cchead b{font-size:18px;color:#FACC15}.cchead span{font-size:11px;color:#CBD5E1}.rrow{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:13px;padding:3px 0}.rrow.key span:first-child{font-weight:800}.rrow b{text-align:right}
+.ratings{margin:8px 0}.ratings.mine .rrow{grid-template-columns:104px 1fr 34px 46px}.ccup{border:0;border-radius:8px;background:var(--accent-safe,#F26A1B);color:#0F172A;font-weight:900;font-size:14px;min-height:30px;display:flex;align-items:center;justify-content:center;gap:2px}.ccup i{font-style:normal;font-size:10px;font-weight:700;opacity:.8}.ccup.off{opacity:.35}.ccmax{font-size:10px;color:#94A3B8;text-align:center}.cchead{display:flex;flex-direction:column;background:#0B1E4F;border:1px solid #1E3A8A;border-radius:12px;padding:8px 10px;margin-top:8px}.cchead b{font-size:18px;color:#FACC15}.cchead span{font-size:11px;color:#CBD5E1}.mgr-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(148,163,184,.15)}.mgr-row:first-of-type{border-top:0}.mgr-row .grow{flex:1;min-width:0}.mgr-row .btn{min-width:72px;white-space:nowrap}.mgr-btns{display:flex;gap:8px}.mgr-btns .btn{flex:1}.rrow{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:13px;padding:3px 0}.rrow.key span:first-child{font-weight:800}.rrow b{text-align:right}
 .rbar{position:relative;height:8px;background:#1F2937;border-radius:4px}.rbar i{position:absolute;top:0;height:100%;background:var(--accent-safe);border-radius:4px}
 .combine{margin:10px 0;text-align:center}.combine>div{background:var(--card);border-radius:10px;padding:8px 2px;display:flex;flex-direction:column}.combine span{font-size:11px;color:var(--muted)}
 .slider{display:block;margin:10px 0}.slider span{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.slider input{width:100%;accent-color:var(--team-accent)}
@@ -798,7 +798,8 @@ function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }
    14. ECONOMY
    ===================================================================== */
 function capHit(t) { return m2(t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0) + t.deadCap[0]); }
-function capSpace(t) { return m2(S.cap - capHit(t)); }
+function teamCap(t) { return m2(S.cap + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
+function capSpace(t) { return m2(teamCap(t) - capHit(t)); }
 function ledger(t, amount, label) {
   t.cash = m2(t.cash + amount);
   if (t.abbr === S.user) { t.ledger.unshift({ season: S.season, week: S.week, label, amount: m2(amount), bal: t.cash }); if (t.ledger.length > 300) t.ledger.length = 300; }
@@ -1498,6 +1499,7 @@ function runOffseasonProcessing() {
   S.fired = ut.cash < CONFIG.FIRED_CASH;
   // cap growth
   S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
+  for (const t of Object.values(S.teams)) t.capBonus = 0;   // bought cap room lasts one league year
   // cap casualties: proven veterans hit the market as soon as the season ends
   // (32-team league only; the small league's market already stays stocked)
   const cuts = S.pro ? addStarFAs(ri(4, 6), 74, 85) : [];
@@ -2316,7 +2318,7 @@ function tradeImpact(offer, A = S.user, B = offer.partner) {
   const salOut = list => list.filter(a => a.type === 'player').reduce((s, a) => s + S.players[a.id].contract.salary, 0);
   const nOut = list => list.filter(a => a.type === 'player').length;
   const capA = m2(capHit(ta) - salOut(offer.send) + salOut(offer.recv)), capB = m2(capHit(tb) - salOut(offer.recv) + salOut(offer.send));
-  return { capA, capB, spaceA: m2(S.cap - capA), spaceB: m2(S.cap - capB), rosterA: ta.roster.length - nOut(offer.send) + nOut(offer.recv), rosterB: tb.roster.length - nOut(offer.recv) + nOut(offer.send) };
+  return { capA, capB, spaceA: m2(teamCap(ta) - capA), spaceB: m2(teamCap(tb) - capB), rosterA: ta.roster.length - nOut(offer.send) + nOut(offer.recv), rosterB: tb.roster.length - nOut(offer.recv) + nOut(offer.send) };
 }
 function validateOffer(offer, A = S.user) {
   const w = tradeWindow(); if (!w.open) return w.why;
@@ -5768,7 +5770,7 @@ const UI = {
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Touch the move pad in the bottom-left corner (or just around it) toward any direction to steer him yourself: hold to keep going, tap for a quick step, slide to change direction; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap anywhere on the field as it closes (the TACKLE pad stays a tackle pad) to break the pass up, if one of your defenders is close. The man you're playing reaches it best. If he's right at the catch point and in front of the receiver (between him and the QB), a good swat can become an interception, and a perfect one often does. Too early and the receiver beats you.</li>
-      <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
+      <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season. You can also spend them in <b>Market → Managing</b>: extra salary cap room for the season, team funds, scout points and facility upgrades.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe left/right = dive that way. The small <b>SWITCH</b> button above it takes the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
@@ -5851,7 +5853,7 @@ const UI = {
       <header class="topbar"><div class="tb-row">
         <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(teamLabel(t))}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
-        <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.toast('Coaching credits: open a player card and tap + to upgrade him')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
+        <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.go('market','facilities')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
       <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
         .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
@@ -5974,7 +5976,7 @@ const UI = {
     return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
       <div class="capbar">${segs}</div>
       <div class="legend">${POS.map(p => `<span><i style="background:${cols[p]}"></i>${p} ${fmtM(byPos[p] || 0)}</span>`).join('')}${t.deadCap[0] ? `<span><i style="background:#64748B"></i>Dead ${fmtM(t.deadCap[0])}</span>` : ''}</div>
-      <div class="kv"><span>Salary cap</span><b>${fmtM(S.cap)}</b></div><div class="kv"><span>Cap used</span><b>${fmtM(hit)}</b></div><div class="kv"><span>Cap space</span><b>${UI.money(S.cap - hit)}</b></div>
+      <div class="kv"><span>Salary cap</span><b>${fmtM(teamCap(t))}${t.capBonus ? ` <span class="muted small">(+${fmtM(t.capBonus)} bought)</span>` : ''}</b></div><div class="kv"><span>Cap used</span><b>${fmtM(hit)}</b></div><div class="kv"><span>Cap space</span><b>${UI.money(teamCap(t) - hit)}</b></div>
       <div class="kv"><span>Team funds</span><b>${UI.money(t.cash)}</b></div><div class="kv"><span>Coach salaries</span><b>${fmtM(coachCost)}/season</b></div>
       ${left ? `<div class="kv"><span>Projected funds</span><b>${UI.money(proj)}</b></div>` : ''}</div>`;
   },
@@ -6334,11 +6336,13 @@ const UI = {
       body = `<p class="muted small">Coaches are paid from team funds, not the cap. Offers ≥95% of asking are accepted; 80–95% is a gamble; below 80% they walk for 2 weeks.</p>` +
         ['OC', 'DC', 'STC'].map(role => `<h3>${COACH_TITLE[role]} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
     } else if (sub === 'facilities') {
-      body = Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
+      // "Managing" (Suggestion #74): spend coaching credits on the front office, or team funds on facilities
+      body = MGR.panel(t) + '<h3>Facilities</h3>' + Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
+        const cc = lvl < 3 ? MGR.facCost(k, lvl) : 0;
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>
-        <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">Upgrade for ${fmtM(f.cost[lvl])}</button>` : '<p class="small">Max level</p>'}</div>`; }).join('');
+        <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><div class="mgr-btns"><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">${fmtM(f.cost[lvl])} funds</button><button class="btn ${CC.bal() >= cc ? 'primary' : ''}" onclick="MGR.fac('${k}')">${cc} CC</button></div>` : '<p class="small">Max level</p>'}</div>`; }).join('');
     }
-    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
+    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Managing']]) + body;
   },
   coachOfferSheet(id) {
     const c = S.coaches[id];
@@ -8722,6 +8726,66 @@ const CC = {
   header(p) {
     if (p.teamId !== S.user) return '';
     return `<div class="cchead"><b>${CC.bal()} CC</b><span>Coaching credits · tap + to raise a rating · ${CC.left(p)} upgrade${CC.left(p) === 1 ? '' : 's'} left for him this season${p.ovr >= p.potential ? ' · past his potential: double cost' : ''}</span></div>`;
+  },
+};
+
+/* =====================================================================
+   MANAGING (Suggestion #74) — spend coaching credits on the front office:
+   extra salary cap room, team funds, scout points, and facility upgrades.
+   Limits reset each league year (S.mgr.yr); cap room bought lasts until
+   the season ends (t.capBonus is cleared when the cap grows).
+   ===================================================================== */
+const MGR = {
+  CC_PER_M: 6,      // facility upgrades: 6 CC per $1M of their funds price
+  ITEMS: {
+    cap:  { name: 'Cap room',     max: 4, cost: n => 12 + 6 * n, desc: '+$1M salary cap for this season' },
+    cash: { name: 'Owner backing', max: 5, cost: n => 8 + 2 * n,  desc: '+$1M team funds' },
+    sp:   { name: 'Scout budget',  max: 4, cost: n => 5 + n,      desc: '+15 scout points' },
+  },
+  st() {
+    if (!S.mgr || S.mgr.yr !== S.season) S.mgr = { yr: S.season, cap: 0, cash: 0, sp: 0 };
+    return S.mgr;
+  },
+  used(k) { return MGR.st()[k] || 0; },
+  cost(k) { return MGR.ITEMS[k].cost(MGR.used(k)); },
+  facCost(k, lvl) { return Math.ceil(CONFIG.FACILITIES[k].cost[lvl] * MGR.CC_PER_M); },
+  why(k) {
+    const t = S.teams[S.user], it = MGR.ITEMS[k];
+    if (S.exhibition) return 'Not in exhibition games.';
+    if (MGR.used(k) >= it.max) return `Limit reached for this season (${it.max}).`;
+    if (k === 'sp' && t.sp >= CONFIG.SP_MAX) return `Scout points are full (${CONFIG.SP_MAX}).`;
+    if (CC.bal() < MGR.cost(k)) return `Need ${MGR.cost(k)} CC.`;
+    return '';
+  },
+  done(msg) {
+    AUDIO.init(); AUDIO.click(); vibrate(8);
+    UI.toast(msg); UI.autosave(); UI.render();
+  },
+  buy(k) {
+    const t = S.teams[S.user], w = MGR.why(k);
+    if (w) { UI.toast(w, 'bad'); return; }
+    const c = MGR.cost(k); S.cc -= c; MGR.st()[k] = MGR.used(k) + 1;
+    if (k === 'cap') { t.capBonus = m2((t.capBonus || 0) + 1); MGR.done(`Cap raised to ${fmtM(teamCap(t))} for this season (−${c} CC).`); }
+    else if (k === 'cash') { ledger(t, 1, 'Owner backing (coaching credits)'); MGR.done(`+$1M team funds (−${c} CC).`); }
+    else if (k === 'sp') { t.sp = Math.min(CONFIG.SP_MAX, t.sp + 15); MGR.done(`Scout points now ${t.sp} (−${c} CC).`); }
+  },
+  fac(k) {
+    const t = S.teams[S.user], lvl = t.facilities[k], f = CONFIG.FACILITIES[k];
+    if (lvl >= 3) { UI.toast('Already max level.', 'bad'); return; }
+    const c = MGR.facCost(k, lvl);
+    if (CC.bal() < c) { UI.toast(`Need ${c} CC (you have ${CC.bal()}).`, 'bad'); return; }
+    S.cc -= c; t.facilities[k] = lvl + 1;
+    MGR.done(`${f.name} upgraded to level ${lvl + 1} (−${c} CC).`);
+  },
+  panel(t) {
+    const rows = Object.entries(MGR.ITEMS).map(([k, it]) => {
+      const w = MGR.why(k), n = MGR.used(k), full = n >= it.max;
+      return `<div class="mgr-row"><div class="grow"><b>${it.name}</b><div class="muted small">${it.desc} · ${n}/${it.max} this season</div></div>
+        <button class="btn sm ${w ? '' : 'primary'}" ${full ? 'disabled' : ''} onclick="MGR.buy('${k}')">${full ? 'Done' : MGR.cost(k) + ' CC'}</button></div>`;
+    }).join('');
+    return `<div class="cchead"><b>${CC.bal()} CC</b><span>Coaching credits · spend them on players (open a card, tap +) or on the front office below</span></div>
+      <div class="card mgr"><h3>Front office</h3>${rows}
+      <p class="muted small">Cap now ${fmtM(teamCap(t))}${t.capBonus ? ` (incl. +${fmtM(t.capBonus)} bought)` : ''} · space ${fmtM(capSpace(t))}. Bought cap room ends when the season does: be under the normal cap by next season. Prices rise with each purchase.</p></div>`;
   },
 };
 

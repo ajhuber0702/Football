@@ -146,7 +146,7 @@ function tradeImpact(offer, A = S.user, B = offer.partner) {
   const salOut = list => list.filter(a => a.type === 'player').reduce((s, a) => s + S.players[a.id].contract.salary, 0);
   const nOut = list => list.filter(a => a.type === 'player').length;
   const capA = m2(capHit(ta) - salOut(offer.send) + salOut(offer.recv)), capB = m2(capHit(tb) - salOut(offer.recv) + salOut(offer.send));
-  return { capA, capB, spaceA: m2(S.cap - capA), spaceB: m2(S.cap - capB), rosterA: ta.roster.length - nOut(offer.send) + nOut(offer.recv), rosterB: tb.roster.length - nOut(offer.recv) + nOut(offer.send) };
+  return { capA, capB, spaceA: m2(teamCap(ta) - capA), spaceB: m2(teamCap(tb) - capB), rosterA: ta.roster.length - nOut(offer.send) + nOut(offer.recv), rosterB: tb.roster.length - nOut(offer.recv) + nOut(offer.send) };
 }
 function validateOffer(offer, A = S.user) {
   const w = tradeWindow(); if (!w.open) return w.why;

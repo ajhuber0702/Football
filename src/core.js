@@ -417,7 +417,8 @@ function addNews(text) { S.news.unshift({ text, season: S.season, week: S.week }
    14. ECONOMY
    ===================================================================== */
 function capHit(t) { return m2(t.roster.reduce((s, id) => s + S.players[id].contract.salary, 0) + t.deadCap[0]); }
-function capSpace(t) { return m2(S.cap - capHit(t)); }
+function teamCap(t) { return m2(S.cap + (t.capBonus || 0)); }   // capBonus: extra cap room bought with coaching credits (this league year)
+function capSpace(t) { return m2(teamCap(t) - capHit(t)); }
 function ledger(t, amount, label) {
   t.cash = m2(t.cash + amount);
   if (t.abbr === S.user) { t.ledger.unshift({ season: S.season, week: S.week, label, amount: m2(amount), bal: t.cash }); if (t.ledger.length > 300) t.ledger.length = 300; }
@@ -1117,6 +1118,7 @@ function runOffseasonProcessing() {
   S.fired = ut.cash < CONFIG.FIRED_CASH;
   // cap growth
   S.cap = m2(Math.round(S.cap * (1 + CONFIG.CAP_GROWTH) * 10) / 10);
+  for (const t of Object.values(S.teams)) t.capBonus = 0;   // bought cap room lasts one league year
   // cap casualties: proven veterans hit the market as soon as the season ends
   // (32-team league only; the small league's market already stays stocked)
   const cuts = S.pro ? addStarFAs(ri(4, 6), 74, 85) : [];

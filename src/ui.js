@@ -121,7 +121,7 @@ const UI = {
       <li><b>Running:</b> your ball carrier runs upfield and finds the hole on his own. Touch the move pad in the bottom-left corner (or just around it) toward any direction to steer him yourself: hold to keep going, tap for a quick step, slide to change direction; let go to hand control back. Turning the pad off in the pause menu switches to dragging anywhere on the lower part of the screen instead.</li>
       <li><b>Catch timing</b>: after you throw, the game slows down and a ring shrinks onto the landing spot. Tap <b>CATCH</b> (or anywhere) as it closes: green = perfect (big catch boost), yellow = good, too early or no tap = likely drop.</li>
       <li><b>Swat timing</b> (defense): when their QB throws, the game slows down and a ring closes on the landing spot. Tap anywhere on the field as it closes (the TACKLE pad stays a tackle pad) to break the pass up, if one of your defenders is close. The man you're playing reaches it best. If he's right at the catch point and in front of the receiver (between him and the QB), a good swat can become an interception, and a perfect one often does. Too early and the receiver beats you.</li>
-      <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season.</li>
+      <li><b>Coaching credits (CC)</b>: earned every game, more for wins, TDs and playoff wins. Open one of your players and tap + next to any rating to upgrade it. Higher ratings cost more, and past a player's potential it costs double. Up to 12 upgrades per player per season. You can also spend them in <b>Market → Managing</b>: extra salary cap room for the season, team funds, scout points and facility upgrades.</li>
       <li><b>Defense</b>: when they have the ball, tap <b>PLAY DEFENSE</b> (or sim the drive). Before each snap pick Blitz/Zone/Man and the defender you want, by chip or by tapping him. Drag to move; let go and he plays his assignment. <b>TACKLE pad</b>: tap = dive · swipe up = big hit (more fumbles, bigger whiff) · swipe left/right = dive that way. The small <b>SWITCH</b> button above it takes the man nearest the ball.</li>
       <li><b>MOVES pad</b> (like Madden's right stick): <b>tap</b> = stiff arm · <b>swipe left/right</b> = juke · <b>swipe up</b> = truck · <b>swipe down</b> = dead leg · <b>swipe a half circle</b> = spin. Jukes and dead legs make defenders miss; spin, truck and stiff arm can beat the next tackle. 3 moves per play, no cooldown, so you can chain them.</li>
       <li>Option plays show a <b>HAND OFF</b> or <b>PITCH</b> button.</li>
@@ -204,7 +204,7 @@ const UI = {
       <header class="topbar"><div class="tb-row">
         <div class="tb-team" onclick="UI.teamPage('${t.abbr}')">${logoSVG(t, 34)}<div><b>${esc(teamLabel(t))}</b><div class="small">${rec} · S${S.season} ${phaseLabel}</div></div></div>
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
-        <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.toast('Coaching credits: open a player card and tap + to upgrade him')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
+        <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.go('market','facilities')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
       <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
         .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
@@ -327,7 +327,7 @@ const UI = {
     return `<div class="card"><div class="row between"><h3>Finances</h3><button class="chip" onclick="UI.ledgerSheet()">Ledger</button></div>
       <div class="capbar">${segs}</div>
       <div class="legend">${POS.map(p => `<span><i style="background:${cols[p]}"></i>${p} ${fmtM(byPos[p] || 0)}</span>`).join('')}${t.deadCap[0] ? `<span><i style="background:#64748B"></i>Dead ${fmtM(t.deadCap[0])}</span>` : ''}</div>
-      <div class="kv"><span>Salary cap</span><b>${fmtM(S.cap)}</b></div><div class="kv"><span>Cap used</span><b>${fmtM(hit)}</b></div><div class="kv"><span>Cap space</span><b>${UI.money(S.cap - hit)}</b></div>
+      <div class="kv"><span>Salary cap</span><b>${fmtM(teamCap(t))}${t.capBonus ? ` <span class="muted small">(+${fmtM(t.capBonus)} bought)</span>` : ''}</b></div><div class="kv"><span>Cap used</span><b>${fmtM(hit)}</b></div><div class="kv"><span>Cap space</span><b>${UI.money(teamCap(t) - hit)}</b></div>
       <div class="kv"><span>Team funds</span><b>${UI.money(t.cash)}</b></div><div class="kv"><span>Coach salaries</span><b>${fmtM(coachCost)}/season</b></div>
       ${left ? `<div class="kv"><span>Projected funds</span><b>${UI.money(proj)}</b></div>` : ''}</div>`;
   },
@@ -687,11 +687,13 @@ const UI = {
       body = `<p class="muted small">Coaches are paid from team funds, not the cap. Offers ≥95% of asking are accepted; 80–95% is a gamble; below 80% they walk for 2 weeks.</p>` +
         ['OC', 'DC', 'STC'].map(role => `<h3>${COACH_TITLE[role]} candidates</h3>` + S.coachMarket.map(id => S.coaches[id]).filter(c => c.role === role).sort((a, b) => b.rating - a.rating).map(c => UI.coachCard(c, c.blockedUntil && c.blockedUntil > timeKey() ? `<button class="btn" disabled>Not interested right now</button>` : `<button class="btn primary" onclick="UI.coachOfferSheet('${c.id}')">Make an offer</button>`)).join('')).join('');
     } else if (sub === 'facilities') {
-      body = Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
+      // "Managing" (Suggestion #74): spend coaching credits on the front office, or team funds on facilities
+      body = MGR.panel(t) + '<h3>Facilities</h3>' + Object.entries(CONFIG.FACILITIES).map(([k, f]) => { const lvl = t.facilities[k];
+        const cc = lvl < 3 ? MGR.facCost(k, lvl) : 0;
         return `<div class="card"><div class="row between"><h3>${f.name}</h3><span class="lvl">${'■'.repeat(lvl)}${'□'.repeat(3 - lvl)}</span></div>
-        <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">Upgrade for ${fmtM(f.cost[lvl])}</button>` : '<p class="small">Max level</p>'}</div>`; }).join('');
+        <p class="muted small">${lvl ? 'Now: ' + f.desc[lvl - 1] : 'Not built'}</p>${lvl < 3 ? `<p class="small">Next: ${f.desc[lvl]}</p><div class="mgr-btns"><button class="btn ${t.cash >= f.cost[lvl] ? 'primary' : ''}" onclick="UI.buyFac('${k}')">${fmtM(f.cost[lvl])} funds</button><button class="btn ${CC.bal() >= cc ? 'primary' : ''}" onclick="MGR.fac('${k}')">${cc} CC</button></div>` : '<p class="small">Max level</p>'}</div>`; }).join('');
     }
-    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Facilities']]) + body;
+    return UI.subtabs('market', [['fa', 'Free Agents'], ['resign', 'Re-sign'], ['trades', 'Trades' + ((S.tradeOffers || []).length ? ' •' : '')], ['coaches', 'Coaches'], ['facilities', 'Managing']]) + body;
   },
   coachOfferSheet(id) {
     const c = S.coaches[id];
