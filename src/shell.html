@@ -478,6 +478,9 @@ h3{font-size:19px;font-weight:700;letter-spacing:-.02em}
 #pauseBtn,#emoBtn{border-radius:50%;--g-tint:rgba(28,28,32,.5)}
 #emoBar{border-radius:22px}
 .title-screen .btn.ghost,.title-screen .btn:not(.primary),#pauseOverlay .btn.ghost,#pauseOverlay .btn:not(.primary){background:var(--g-fill),rgba(255,255,255,.1);color:#fff}
+/* title screen: its controls blur the striped background so the stripes don't show through the glass */
+.title-screen .btn,.title-screen .seg,.title-screen .row>.chip,.title-screen .swrow{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
+.title-screen .seg .chip{-webkit-backdrop-filter:none;backdrop-filter:none}
 @media (prefers-reduced-transparency:reduce){:root{--g-tint:rgba(28,28,30,.96)}}
 </style>
 </head>
