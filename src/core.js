@@ -263,6 +263,20 @@ function genPlayer(pos, target, age, opts = {}) {
 }
 function emptyStats() { return { gp: 0, passYds: 0, passTD: 0, int: 0, comp: 0, att: 0, rushYds: 0, rushTD: 0, rec: 0, recYds: 0, recTD: 0, tkl: 0, sacks: 0, defInt: 0 }; }
 function recalcOvr(p) { p.ovr = ovrOf(p.ratings, p.pos); }
+// Suggestion #67: move a player to another position. His ratings stay; OVR is re-read with the new position's weights,
+// his potential keeps the same headroom over OVR, and traits that don't apply at the new spot are dropped.
+function posChangePreview(p, pos) {
+  const ovr = ovrOf(p.ratings, pos), room = Math.max(0, (p.potential || p.ovr) - p.ovr);
+  return { pos, ovr, pot: clamp(ovr + room, ovr, 99), lost: p.traits.filter(tr => TRAITS[tr] && !TRAITS[tr].pos.includes(pos)) };
+}
+function changePosition(p, pos) {
+  if (!POS.includes(pos) || pos === p.pos) return false;
+  const pv = posChangePreview(p, pos), t = p.teamId ? S.teams[p.teamId] : null;
+  p.origPos = p.origPos || p.pos;
+  p.pos = pos; p.ovr = pv.ovr; p.potential = pv.pot; p.traits = p.traits.filter(tr => !pv.lost.includes(tr));
+  if (t) { for (const k in t.depth) t.depth[k] = (t.depth[k] || []).filter(x => x !== p.id); refreshDepth(t); }
+  return true;
+}
 function playerName(p, short) { return short ? p.firstName[0] + '. ' + p.lastName : p.firstName + (p.nickname ? ' "' + p.nickname + '" ' : ' ') + p.lastName; }
 function marketValue(p) {
   const cap = S.cap;

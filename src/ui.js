@@ -511,7 +511,7 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div><button class="btn" onclick="UI.posSheet('${p.id}')">Change position…</button>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
@@ -548,6 +548,30 @@ const UI = {
     x.firstName = f; x.lastName = l; if (kind === 'p') x.nickname = nick || null;
     UI.autosave(); UI.closeSheet(); UI.render(); UI.toast('Name saved: ' + (kind === 'p' ? playerName(x) : full));
     if (kind === 'p') UI.playerCard(id);
+  },
+  /* ---------- change a player's position (suggestion #67) ---------- */
+  posSheet(id, pick) {
+    const p = S.players[id], t = S.teams[S.user]; if (!p || p.teamId !== S.user) return;
+    if (S.liveGame || (typeof G !== 'undefined' && G && G.state !== 'FINAL')) { UI.toast('Finish the game first, then change positions.'); return; }
+    const opts = POS.filter(x => x !== p.pos).map(x => posChangePreview(p, x)).sort((a, b) => b.ovr - a.ovr);
+    const sel = opts.find(o => o.pos === pick);
+    const count = pos => teamPlayers(t).filter(q => q.pos === pos).length;
+    const delta = o => { const d = o.ovr - p.ovr; return `<span class="small ${d >= 0 ? 'pos-up' : 'pos-dn'}">${d >= 0 ? '+' : ''}${d}</span>`; };
+    let foot = '<p class="muted small center">Tap a position to see what he would be there.</p>';
+    if (sel) {
+      const left = count(p.pos) - 1, need = CONFIG.ROSTER_REQ[p.pos];
+      foot = `<div class="card"><div class="row between"><div><b>${p.pos} → ${sel.pos}</b><div class="muted small">OVR ${p.ovr} → <b>${sel.ovr}</b> · POT ${p.potential} → <b>${sel.pot}</b></div></div>${UI.ovrBadge(sel.ovr)}</div>
+        ${sel.lost.length ? `<p class="muted small">Loses ${sel.lost.length > 1 ? 'traits' : 'trait'} that only work elsewhere: <b>${sel.lost.join(', ')}</b></p>` : ''}
+        ${left < need ? `<p class="small" style="color:#F59E0B">Leaves you with ${left} ${p.pos}${left === 1 ? '' : 's'} (you should carry ${need}).</p>` : ''}
+        <p class="muted small">His ratings don't change, only how they count. You can move him back later.</p></div>
+        <div class="row gap"><button class="btn ghost grow" onclick="UI.closeSheet();UI.playerCard('${id}')">Cancel</button><button class="btn primary grow" onclick="UI.doPosChange('${id}','${sel.pos}')">Move to ${sel.pos}</button></div>`;
+    }
+    UI.sheet(`<h3>Change position</h3><p class="muted small">${esc(playerName(p, true))} · now ${p.pos}, OVR ${p.ovr}${p.origPos && p.origPos !== p.pos ? ` · drafted as ${p.origPos}` : ''}</p>
+      <div class="posgrid">${opts.map(o => `<button class="poscell ${sel && sel.pos === o.pos ? 'on' : ''}" onclick="UI.posSheet('${id}','${o.pos}')"><span class="pos">${o.pos}</span><b class="num">${o.ovr}</b>${delta(o)}<span class="muted small">${count(o.pos)} on roster</span></button>`).join('')}</div>${foot}`);
+  },
+  doPosChange(id, pos) {
+    const p = S.players[id], from = p && p.pos; if (!p || !changePosition(p, pos)) return;
+    UI.autosave(); UI.closeSheet(); UI.render(); UI.toast(`${playerName(p, true)} moved ${from} → ${pos} (OVR ${p.ovr}).`); UI.playerCard(id);
   },
   releaseUI(id) {
     const p = S.players[id], t = S.teams[S.user], dc = deadCapFor(p);

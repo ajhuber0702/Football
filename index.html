@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 14:11">
-<script>window.APP_VER = "v1.10"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 14:15">
+<script>window.APP_VER = "v1.11"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -123,6 +123,7 @@ ul{padding-left:18px;line-height:1.5}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .pc-head{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,var(--tp),#0F172A);margin:-18px -16px 12px;padding:18px 16px;border-radius:18px 18px 0 0}.pc-head h3{margin:2px 0}.rnbtn{font-size:13px;min-width:32px;min-height:30px;padding:0 6px;vertical-align:middle}
 .team-hero{display:flex;gap:14px;align-items:center;background:var(--tp);color:var(--ts);margin:-18px -16px 12px;padding:18px 16px;border-radius:18px 18px 0 0;border-bottom:4px solid var(--ta)}
+.posgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.poscell{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;border-radius:10px;border:1px solid #334155;background:#111827;color:inherit;font:inherit}.poscell.on{border-color:#FACC15;background:#1F2937}.poscell b{font-size:18px}.pos-up{color:#22C55E}.pos-dn{color:#F87171}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip.trait{background:#312E81;border-color:#4338CA}
 .scoutlvl{font-size:13px;color:var(--accent-safe);margin-bottom:6px}
 .ratings{margin:8px 0}.ratings.mine .rrow{grid-template-columns:104px 1fr 34px 46px}.ccup{border:0;border-radius:8px;background:var(--accent-safe,#F26A1B);color:#0F172A;font-weight:900;font-size:14px;min-height:30px;display:flex;align-items:center;justify-content:center;gap:2px}.ccup i{font-style:normal;font-size:10px;font-weight:700;opacity:.8}.ccup.off{opacity:.35}.ccmax{font-size:10px;color:#94A3B8;text-align:center}.cchead{display:flex;flex-direction:column;background:#0B1E4F;border:1px solid #1E3A8A;border-radius:12px;padding:8px 10px;margin-top:8px}.cchead b{font-size:18px;color:#FACC15}.cchead span{font-size:11px;color:#CBD5E1}.rrow{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:13px;padding:3px 0}.rrow.key span:first-child{font-weight:800}.rrow b{text-align:right}
@@ -633,6 +634,20 @@ function genPlayer(pos, target, age, opts = {}) {
 }
 function emptyStats() { return { gp: 0, passYds: 0, passTD: 0, int: 0, comp: 0, att: 0, rushYds: 0, rushTD: 0, rec: 0, recYds: 0, recTD: 0, tkl: 0, sacks: 0, defInt: 0 }; }
 function recalcOvr(p) { p.ovr = ovrOf(p.ratings, p.pos); }
+// Suggestion #67: move a player to another position. His ratings stay; OVR is re-read with the new position's weights,
+// his potential keeps the same headroom over OVR, and traits that don't apply at the new spot are dropped.
+function posChangePreview(p, pos) {
+  const ovr = ovrOf(p.ratings, pos), room = Math.max(0, (p.potential || p.ovr) - p.ovr);
+  return { pos, ovr, pot: clamp(ovr + room, ovr, 99), lost: p.traits.filter(tr => TRAITS[tr] && !TRAITS[tr].pos.includes(pos)) };
+}
+function changePosition(p, pos) {
+  if (!POS.includes(pos) || pos === p.pos) return false;
+  const pv = posChangePreview(p, pos), t = p.teamId ? S.teams[p.teamId] : null;
+  p.origPos = p.origPos || p.pos;
+  p.pos = pos; p.ovr = pv.ovr; p.potential = pv.pot; p.traits = p.traits.filter(tr => !pv.lost.includes(tr));
+  if (t) { for (const k in t.depth) t.depth[k] = (t.depth[k] || []).filter(x => x !== p.id); refreshDepth(t); }
+  return true;
+}
 function playerName(p, short) { return short ? p.firstName[0] + '. ' + p.lastName : p.firstName + (p.nickname ? ' "' + p.nickname + '" ' : ' ') + p.lastName; }
 function marketValue(p) {
   const cap = S.cap;
@@ -6114,7 +6129,7 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div><button class="btn" onclick="UI.posSheet('${p.id}')">Change position…</button>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
@@ -6151,6 +6166,30 @@ const UI = {
     x.firstName = f; x.lastName = l; if (kind === 'p') x.nickname = nick || null;
     UI.autosave(); UI.closeSheet(); UI.render(); UI.toast('Name saved: ' + (kind === 'p' ? playerName(x) : full));
     if (kind === 'p') UI.playerCard(id);
+  },
+  /* ---------- change a player's position (suggestion #67) ---------- */
+  posSheet(id, pick) {
+    const p = S.players[id], t = S.teams[S.user]; if (!p || p.teamId !== S.user) return;
+    if (S.liveGame || (typeof G !== 'undefined' && G && G.state !== 'FINAL')) { UI.toast('Finish the game first, then change positions.'); return; }
+    const opts = POS.filter(x => x !== p.pos).map(x => posChangePreview(p, x)).sort((a, b) => b.ovr - a.ovr);
+    const sel = opts.find(o => o.pos === pick);
+    const count = pos => teamPlayers(t).filter(q => q.pos === pos).length;
+    const delta = o => { const d = o.ovr - p.ovr; return `<span class="small ${d >= 0 ? 'pos-up' : 'pos-dn'}">${d >= 0 ? '+' : ''}${d}</span>`; };
+    let foot = '<p class="muted small center">Tap a position to see what he would be there.</p>';
+    if (sel) {
+      const left = count(p.pos) - 1, need = CONFIG.ROSTER_REQ[p.pos];
+      foot = `<div class="card"><div class="row between"><div><b>${p.pos} → ${sel.pos}</b><div class="muted small">OVR ${p.ovr} → <b>${sel.ovr}</b> · POT ${p.potential} → <b>${sel.pot}</b></div></div>${UI.ovrBadge(sel.ovr)}</div>
+        ${sel.lost.length ? `<p class="muted small">Loses ${sel.lost.length > 1 ? 'traits' : 'trait'} that only work elsewhere: <b>${sel.lost.join(', ')}</b></p>` : ''}
+        ${left < need ? `<p class="small" style="color:#F59E0B">Leaves you with ${left} ${p.pos}${left === 1 ? '' : 's'} (you should carry ${need}).</p>` : ''}
+        <p class="muted small">His ratings don't change, only how they count. You can move him back later.</p></div>
+        <div class="row gap"><button class="btn ghost grow" onclick="UI.closeSheet();UI.playerCard('${id}')">Cancel</button><button class="btn primary grow" onclick="UI.doPosChange('${id}','${sel.pos}')">Move to ${sel.pos}</button></div>`;
+    }
+    UI.sheet(`<h3>Change position</h3><p class="muted small">${esc(playerName(p, true))} · now ${p.pos}, OVR ${p.ovr}${p.origPos && p.origPos !== p.pos ? ` · drafted as ${p.origPos}` : ''}</p>
+      <div class="posgrid">${opts.map(o => `<button class="poscell ${sel && sel.pos === o.pos ? 'on' : ''}" onclick="UI.posSheet('${id}','${o.pos}')"><span class="pos">${o.pos}</span><b class="num">${o.ovr}</b>${delta(o)}<span class="muted small">${count(o.pos)} on roster</span></button>`).join('')}</div>${foot}`);
+  },
+  doPosChange(id, pos) {
+    const p = S.players[id], from = p && p.pos; if (!p || !changePosition(p, pos)) return;
+    UI.autosave(); UI.closeSheet(); UI.render(); UI.toast(`${playerName(p, true)} moved ${from} → ${pos} (OVR ${p.ovr}).`); UI.playerCard(id);
   },
   releaseUI(id) {
     const p = S.players[id], t = S.teams[S.user], dc = deadCapFor(p);
