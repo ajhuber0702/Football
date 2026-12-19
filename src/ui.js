@@ -235,6 +235,19 @@ const UI = {
     UI._onTitle = false; document.body.classList.remove('dark-title'); UI.stopGame(); UI.theme(); UI.render(); },
 
   /* ---------- hub frame ---------- */
+  TABS: ['home', 'roster', 'scout', 'market', 'league'],
+  // Liquid Glass tab bar: the lens slides from the last tab to this one; the bar shrinks while you scroll down
+  glassBar() {
+    const nav = document.querySelector('.tabbar'), lens = nav && nav.querySelector('.tb-lens'), c = $('#content'); if (!nav) return;
+    const i = UI.TABS.indexOf(UI.tab);
+    if (lens) requestAnimationFrame(() => requestAnimationFrame(() => lens.style.setProperty('--i', i)));
+    UI._tabPrev = i;
+    if (UI._tbMini) nav.classList.add('mini');
+    if (c && !c._glass) { c._glass = 1; let last = c.scrollTop, acc = 0;
+      c.addEventListener('scroll', () => { const y = c.scrollTop, d = y - last; last = y; acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+        const mini = y > 40 && acc > 24 ? true : acc < -18 || y <= 40 ? false : null;
+        if (mini != null && mini !== !!UI._tbMini) { UI._tbMini = mini; const n = document.querySelector('.tabbar'); if (n) n.classList.toggle('mini', mini); } }, { passive: true }); }
+  },
   render() {
     const t = S.teams[S.user];
     const rec = `${t.rec.w}-${t.rec.l}${t.rec.t ? '-' + t.rec.t : ''}`;
@@ -246,11 +259,12 @@ const UI = {
         ${INBOX.bell()}<button class="iconbtn" aria-label="Menu" onclick="UI.menu()">☰</button></div>
         <div class="tb-money"><div><span>Funds</span>${UI.money(t.cash)}</div><div><span>Cap</span>${UI.money(capSpace(t))}</div><div class="ccpill" onclick="UI.go('market','facilities')"><span>CC</span><b id="ccPill">${CC.bal()}</b></div><span id="saveTag" class="savetag">${UI._savedAt ? '✓ Saved' : ''}</span></div></header>
       <main class="content" id="content">${body}</main>
-      <nav class="tabbar">${[['home', 'HOME', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'ROSTER', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'SCOUT', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'MARKET', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'LEAGUE', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
-        .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
+      <nav class="tabbar" aria-label="Sections"><i class="tb-lens" style="--i:${UI._tabPrev == null ? UI.TABS.indexOf(UI.tab) : UI._tabPrev}"></i>${[['home', 'Home', '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>'], ['roster', 'Roster', '<circle cx="9" cy="7" r="4"/><path d="M1 21c0-4 4-7 8-7s8 3 8 7z"/><circle cx="18" cy="8" r="3"/><path d="M17 13c3 0 6 2 6 6h-4"/>'], ['scout', 'Scout', '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="m15 15 7 7" stroke="currentColor" stroke-width="3"/>'], ['market', 'Market', '<path d="M3 7h18l-2 13H5zM8 7a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2.5"/>'], ['league', 'League', '<path d="M7 3h10v5a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM17 4h3a3 3 0 0 1-3 3zM10 14h4v4h3v3H7v-3h3z"/>']]
+        .map(([k, l, ic]) => `<button class="${UI.tab === k ? 'on' : ''}" aria-current="${UI.tab === k ? 'page' : 'false'}" onclick="UI.go('${k}')"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">${ic}</svg><span>${l}</span></button>`).join('')}</nav>
     </div>`);
+    UI.glassBar();
   },
-  go(tab, sub) { UI.tab = tab; if (sub) UI.sub[tab] = sub; UI.render(); const c = $('#content'); if (c) c.scrollTop = 0; },
+  go(tab, sub) { if (tab !== UI.tab) UI._tbMini = false; UI.tab = tab; if (sub) UI.sub[tab] = sub; UI.render(); const c = $('#content'); if (c) c.scrollTop = 0; },
   subtabs(tab, list) { const cur = UI.sub[tab] || list[0][0]; return `<div class="subtabs">${list.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" onclick="UI.go('${tab}','${k}')">${l}</button>`).join('')}</div>`; },
   menu() {
     UI.sheet(`<h3>Menu</h3><div class="col gap">

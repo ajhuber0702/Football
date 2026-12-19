@@ -407,6 +407,29 @@ h3{font-size:19px;font-weight:700;letter-spacing:-.02em}
 .ios-alert .ia-btns button:active{background:rgba(255,255,255,.08)}
 @keyframes alertin{from{opacity:0;transform:translate(-50%,-50%) scale(1.12)}}
 #toast{background:rgba(44,44,46,.94);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:0;border-radius:14px}
+
+/* ===== Liquid Glass tab bar (iOS 26 TabView style): floating capsule over the content, sliding lens on the selected tab ===== */
+.hub .content{padding-bottom:calc(96px + var(--sab))}
+.tabbar{position:absolute;z-index:6;left:14px;right:14px;bottom:calc(max(var(--sab), 10px) + 2px);height:62px;padding:4px;border-radius:31px;border:0;display:flex;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,rgba(255,255,255,.08)),rgba(36,36,40,.56);
+  -webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 1px rgba(255,255,255,.08),inset 0 0 0 .5px rgba(255,255,255,.2),0 12px 32px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3);
+  transition:height .32s cubic-bezier(.3,1.2,.5,1),left .32s cubic-bezier(.3,1.2,.5,1),right .32s cubic-bezier(.3,1.2,.5,1),border-radius .32s}
+.tb-lens{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 5);border-radius:27px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.09));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.16),0 2px 8px rgba(0,0,0,.18);
+  transform:translateX(calc(var(--i, 0) * 100%));transition:transform .5s cubic-bezier(.32,1.45,.45,1),border-radius .32s}
+.tabbar button{position:relative;z-index:1;flex:1;min-height:0;padding:0;gap:1px;background:none;border:0;border-radius:27px;color:rgba(235,235,245,.62);font-size:10px;font-weight:600;letter-spacing:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:color .25s}
+.tabbar button svg{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.tabbar button:active svg{transform:scale(.84)}
+.tabbar button.on{color:var(--sel-text)}
+.tabbar button.on svg{animation:tbpop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tbpop{40%{transform:scale(1.18)}}
+.tabbar button span{transition:opacity .2s,max-height .3s;max-height:14px;overflow:hidden}
+/* minimized while scrolling down: a slimmer capsule, icons only */
+.tabbar.mini{height:48px;left:44px;right:44px;border-radius:24px}.tabbar.mini .tb-lens{border-radius:20px}
+.tabbar.mini button span{opacity:0;max-height:0}
+@media (prefers-reduced-motion:reduce){.tabbar,.tb-lens,.tabbar button svg{transition:none}.tabbar button.on svg{animation:none}}
+#toast{bottom:calc(96px + var(--sab))}
 </style>
 </head>
 <body>
