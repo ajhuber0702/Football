@@ -153,5 +153,7 @@ Object.assign(UI, {
     if (i >= 0) X.exposed.splice(i, 1); else if (X.exposed.length < EXPANSION.EXPOSE) X.exposed.push(id); else { UI.toast(`Only ${EXPANSION.EXPOSE} can be exposed. Protect someone first.`, 'bad'); return; }
     UI.autosave(); UI.protectSheet();
   },
-  toggleBlock(id) { const p = S.players[id]; p.onBlock = !p.onBlock; UI.autosave(); UI.toast(p.onBlock ? 'On the trade block. Teams will call.' : 'Off the trade block.'); UI.playerCard(id); },
+  toggleBlock(id) { const p = S.players[id]; p.onBlock = !p.onBlock;
+    if (p.onBlock) MORALE.add(p, p.tradeReq ? 4 : -6, p.tradeReq ? 'Glad you listened to his trade request' : 'Put on the trade block'); else if (!p.tradeReq) MORALE.add(p, 3, 'Taken off the trade block');
+    UI.autosave(); UI.toast(p.onBlock ? 'On the trade block. Teams will call.' : 'Off the trade block.'); UI.playerCard(id); },
 });

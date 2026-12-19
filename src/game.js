@@ -259,7 +259,7 @@ function liveRating(e, k) {
     const mine = e.side === 'O' ? G.score.user : G.score.opp, theirs = e.side === 'O' ? G.score.opp : G.score.user;
     if (mine < theirs) v += 5;
   }
-  if (e.p.morale > 85) v += 2; else if (e.p.morale < 30) v -= 3;
+  v += MORALE.ratingAdj(e.p.morale == null ? MORALE.MID : e.p.morale);   // mood: about −3 to +2.5
   if (!G.h2h && ((e.side === 'D') !== !!G.def)) v += diffCfg().cpu;   // Suggestion #48: difficulty shifts the computer's players
   if (G.wxMods && G.wxMods[k]) { const mine = (e.side === 'O') !== !!G.def; v += WEATHER.ratingAdj(G.wx, k, (mine ? G.user : G.opp) === G.home); }   // Suggestion #64
   return clamp(v, 1, 110);
@@ -891,7 +891,7 @@ function coverageTick(dt, los) {
       if (d.dpiT > 0.22 && left > 0.12) {
         d.dpiRolled = true;
         const playingBall = Math.hypot(d.x - Bl.tx, d.y - Bl.ty) < Math.hypot(T.x - Bl.tx, T.y - Bl.ty) - 0.4;
-        if (!playingBall && chance(clamp(0.32 + (60 - liveRating(d, 'COV')) / 200, 0.12, 0.45))) throwFlag({ type: 'DPI', x: T.x, y: T.y, by: d });
+        if (!playingBall && chance(clamp(0.32 + (60 - liveRating(d, 'COV')) / 200 + (d.p.morale < 35 ? 0.06 : 0), 0.12, 0.5))) throwFlag({ type: 'DPI', x: T.x, y: T.y, by: d });
       }
     }
   }

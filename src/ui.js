@@ -320,7 +320,7 @@ const UI = {
     const ur = teamRatings(t), warns = depthWarnings(t);
     const tools = warns.length && !(typeof OFF !== 'undefined' && OFF.isOffseason()) ? `<div class="card"><h3>Roster check</h3>${warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
       <div class="row gap" style="flex-wrap:wrap">${warns.some(w => /Thin|No healthy/.test(w)) && ['PRESEASON', 'REGULAR', 'FA', 'RESIGN'].includes(S.phase) ? `<button class="btn grow" onclick="UI.autoFill()">Auto-fill roster</button>` : ''}${warns.some(w => /cap floor/.test(w)) ? `<button class="btn grow" onclick="UI.toFloor()">Restructure to reach floor</button>` : ''}</div></div>` : '';
-    return `${main}${typeof GM !== 'undefined' ? GM.homeCard() : ''}${tools}${INBOX.card()}
+    return `${main}${typeof GM !== 'undefined' ? GM.homeCard() : ''}${tools}${INBOX.card()}${UI.lockerCard(t)}
       <div class="grid2">
         <div class="card stat"><span class="muted small">Fan hype</span>${UI.bar((t.fanHype - 0.5) * 100, 100, t.accent)}<b>${Math.round((t.fanHype - 0.5) * 100)}/100</b><span class="muted small">${t.fans} fans · gate ×${t.fanHype.toFixed(2)}</span></div>
         <div class="card stat"><span class="muted small">Owner confidence</span>${UI.bar(t.owner, 100, t.owner < 35 ? '#EF4444' : '#16A34A')}<b>${t.owner}/100</b><span class="muted small">${t.owner < 35 ? 'On the hot seat' : t.owner > 70 ? 'Very happy' : 'Watching closely'}</span></div>
@@ -329,6 +329,30 @@ const UI = {
       </div>
       ${UI.financeCard(t)}
       <div class="card"><h3>League news</h3>${S.news.slice(0, 6).map(n => `<div class="news">${esc(n.text)}<span class="muted small"> S${n.season}</span></div>`).join('')}</div>`;
+  },
+  // Locker room: team mood on Home, and the full list in a sheet
+  moodColor(m) { return m >= 70 ? '#16A34A' : m >= 50 ? '#EAB308' : m >= 30 ? '#F97316' : '#EF4444'; },
+  lockerCard(t) {
+    const R = MORALE.report(t), top = R.issues.slice(0, 2);
+    const fx = Math.round((R.m - MORALE.MID) / 10 * 10) / 10;
+    return `<div class="card lockercard" onclick="UI.lockerRoom()"><div class="lk-head"><div class="lk-gauge" style="--m:${R.m};--c:${UI.moodColor(R.m)}"><b>${R.m}</b></div>
+      <div class="grow"><div class="small muted">Locker room</div><b>${R.label}</b><div class="small muted">${R.happy} fired up · ${R.issues.length} unhappy · team ${fx >= 0 ? '+' : ''}${fx} OVR from mood</div></div><span class="muted">›</span></div>
+      ${top.map(p => `<div class="lk-issue"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b> <span class="small muted">${p.tradeReq ? 'wants a trade' : MORALE.label(p.morale).toLowerCase()}${MORALE.lastWhy(p) ? ' · ' + esc(MORALE.lastWhy(p).toLowerCase()) : ''}</span></span><span class="lk-m" style="color:${UI.moodColor(p.morale)}">${p.morale}</span></div>`).join('')}</div>`;
+  },
+  lockerRoom() {
+    const t = S.teams[S.user], R = MORALE.report(t), st = new Set(starterList(t).map(p => p.id));
+    const list = teamPlayers(t).slice().sort((a, b) => (b.tradeReq ? 1 : 0) - (a.tradeReq ? 1 : 0) || a.morale - b.morale);
+    UI.sheet(`<h3>Locker room · ${R.label} (${R.m})</h3>
+      <p class="muted small">Mood moves after every game: results and streaks, playing time, injuries, pay, and leaders or a Motivator coach. Happy players play up to +2.5 in live games and develop faster in the offseason; miserable ones play up to −3, ask for more money, draw more flags and may ask to be traded.</p>
+      <div class="list">${list.map(p => `<div class="prow" onclick="UI.closeSheet();UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b>${st.has(p.id) ? ' <span class="small muted">starter</span>' : ''}<span class="small muted" style="display:block">${p.tradeReq ? '<b class="neg">Wants a trade</b> · ' : ''}${MORALE.label(p.morale)}${MORALE.moodWhy(p) ? ' · ' + esc(MORALE.moodWhy(p)) : ''}</span></span><span class="moodpill" style="--c:${UI.moodColor(p.morale)}">${p.morale}</span></div>`).join('')}</div>
+      <button class="btn primary big mt" onclick="UI.closeSheet()">Done</button>`);
+  },
+  moodBlock(p) {
+    const L = (p.moodLog || []).slice().reverse();
+    return `<div class="moodblk"><div class="kv"><span>Morale</span><b style="color:${UI.moodColor(p.morale)}">${p.morale} · ${MORALE.label(p.morale)}</b></div>${UI.bar(p.morale, 100, UI.moodColor(p.morale))}
+      ${p.tradeReq ? `<div class="warn small">He has asked to be traded. Put him on the trade block or deal him; his mood keeps sliding until you do.</div>` : ''}
+      ${L.length ? `<div class="moodlog">${L.map(x => `<div><span class="${x.d > 0.01 ? 'pos-t' : x.d < -0.01 ? 'neg' : 'muted'}">${x.d > 0.01 ? '▲' : x.d < -0.01 ? '▼' : '•'}</span> ${esc(x.why)}${x.n > 1 ? ` <span class="muted">×${x.n}</span>` : ''} <span class="muted small">${x.w ? 'wk ' + x.w : ''}</span></div>`).join('')}</div>` : ''}
+      <div class="small muted">In live games: ${(r => (r >= 0 ? '+' : '') + r.toFixed(1))(MORALE.ratingAdj(p.morale))} to his ratings</div></div>`;
   },
   autoFill() { const r = autoFillRoster(S.teams[S.user]); UI.toast(r.length ? 'Signed ' + r.length + ' player(s).' : 'No affordable free agents fit.', r.length ? '' : 'bad'); UI.autosave(); UI.render(); },
   toFloor() { const n = restructureToFloor(S.teams[S.user]); UI.toast(n ? `Added ${fmtM(n)} to starters' salaries. No floor penalty.` : 'Already above the floor.'); UI.autosave(); UI.render(); },
@@ -556,7 +580,7 @@ const UI = {
       ${mine ? CC.header(p) : ''}<div class="ratings ${mine ? 'mine' : ''}">${ratingRows || '<p class="muted">Scout him to reveal ratings.</p>'}</div>
       <div class="grid4 combine"><div><b>${cb.forty}</b><span>40-yd</span></div><div><b>${cb.bench}</b><span>Bench</span></div><div><b>${cb.vert}"</b><span>Vertical</span></div><div><b>${cb.shuttle}</b><span>Shuttle</span></div></div>
       ${p.teamId ? `<div class="kv"><span>Contract</span><b>${fmtM(p.contract.salary)}/yr · ${Math.max(0, p.contract.yearsLeft)} yr left</b></div>${p.contract.next ? `<div class="kv"><span>Extension</span><b>${fmtM(p.contract.next.salary)}/yr · ${p.contract.next.years} yr from next season</b></div>` : ''}` : ''}
-      ${mine ? `<div class="kv"><span>Morale</span><b>${p.morale}</b></div>` : ''}
+      ${mine ? UI.moodBlock(p) : ''}
       ${!p.prospect ? `<div class="kv stack"><span>This season</span><b class="small">${statLine(st)}</b></div><div class="kv stack"><span>Career</span><b class="small">${statLine(cr)}</b></div>` : ''}
       <div class="col gap mt">${actions}</div>`);
   },

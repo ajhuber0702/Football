@@ -103,6 +103,7 @@ function basePlayerValue(p) {
 // How much team t values player p. receiving: it would join t; otherwise t would lose him.
 function playerValueFor(p, t, receiving, ctx = {}) {
   let v = basePlayerValue(p);
+  if (p.tradeReq && !receiving) v *= 0.85;   // a player who asked out is worth less to the team stuck with him
   const mode = teamMode(t), rental = (p.contract.yearsLeft || 0) <= 1 && !p.contract.next;
   if (mode === 'contend') { if (p.age >= 28) v *= 1.12; if (rental) v *= 1.0; }
   if (mode === 'rebuild') { if (p.age >= 29) v *= 0.55; else if (p.age <= 25) v *= 1.15; if (rental) v *= 0.7; }
@@ -251,7 +252,8 @@ function executeTrade(offer, A = S.user) {
     for (const k in from.depth) from.depth[k] = (from.depth[k] || []).filter(x => x !== p.id);
     if (from.returners) for (const k in from.returners) if (from.returners[k] === p.id) from.returners[k] = null;
     p.teamId = to.abbr; to.roster.push(p.id); assignJersey(to, p); p.onBlock = false;
-    p.morale = clamp(p.morale + (teamMode(to) === 'contend' ? 6 : -4) + ri(-4, 4), 20, 100);
+    p.morale = clamp(p.morale + (teamMode(to) === 'contend' ? 6 : -4) + ri(-4, 4) + (p.tradeReq ? 15 : 0), 20, 100); p.tradeReq = 0; p.lowWeeks = 0; p.moodLog = []; p.onBlock = false;
+    MORALE.note(p, 0.001, 'Traded here');
     p.acquired = { season: S.season, from: from.abbr, how: 'trade' };
   };
   offer.send.forEach(a => move(a, tb)); offer.recv.forEach(a => move(a, ta));

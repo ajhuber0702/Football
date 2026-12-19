@@ -274,6 +274,7 @@ function changePosition(p, pos) {
   const pv = posChangePreview(p, pos), t = p.teamId ? S.teams[p.teamId] : null;
   p.origPos = p.origPos || p.pos;
   p.pos = pos; p.ovr = pv.ovr; p.potential = pv.pot; p.traits = p.traits.filter(tr => !pv.lost.includes(tr));
+  if (t) MORALE.add(p, p.age <= 24 ? -2 : -5, `Moved to ${pos}`);
   if (t) { for (const k in t.depth) t.depth[k] = (t.depth[k] || []).filter(x => x !== p.id); refreshDepth(t); }
   return true;
 }
@@ -441,7 +442,7 @@ function releasePlayer(t, p) {
   p.teamId = null; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; p.offers = 0;
   for (const pos in t.depth) t.depth[pos] = t.depth[pos].filter(x => x !== p.id);
   if (t.roster.some(id => S.players[id].traits.includes('Leader')) === false && p.traits.includes('Leader'))
-    for (const id of t.roster) S.players[id].morale = clamp(S.players[id].morale - 10, 0, 100);
+    for (const id of t.roster) MORALE.add(S.players[id], -10, `Lost a team leader (${playerName(p, true)})`);
   refreshDepth(t);
 }
 // What the user *thinks* a player will ask for, from the scouted rating estimate
@@ -497,13 +498,14 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
     if (isExtend) {
       p.contract.next = { salary, years };
       if (bonus) ledger(t, -bonus, 'Extension bonus: ' + playerName(p, true));
-      p.morale = clamp(p.morale + 5, 0, 100);
+      MORALE.add(p, salary >= asking ? 8 : 5, 'Signed an extension');
       if (t.abbr === S.user && typeof GM !== 'undefined') GM.note('extend', { asking, salary });
       addNews(`${cityLabel(t)} extended ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr from next season).`);
       return { result: 'accept', msg: `${playerName(p, true)} signed the extension!` };
     }
     if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
-    else signPlayer(t, p, salary, years, bonus);
+    else { signPlayer(t, p, salary, years, bonus); p.morale = Math.max(p.morale, 66); p.tradeReq = 0; p.lowWeeks = 0; p.moodLog = []; }
+    MORALE.add(p, salary >= asking ? 6 : 3, isResign ? 'Re-signed' : 'Signed a new deal');
     if (t.abbr === S.user && typeof GM !== 'undefined') GM.note(isResign ? 'resign' : 'sign', { asking, salary });
     addNews(`${cityLabel(t)} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
     return { result: 'accept', msg: `${playerName(p, true)} accepted!` };
@@ -514,7 +516,7 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
     return { result: 'counter', msg: `${playerName(p, true)} counters at ${fmtM(counter)}/yr.`, counter };
   }
   p.spurned = 1; p.spurnedBy = t.abbr; p.spurnedUntil = timeKey() + 1;
-  p.morale = clamp(p.morale - 15, 0, 100);
+  MORALE.add(p, -15, 'Insulted by a contract offer');
   return { result: 'reject', msg: `${playerName(p, true)} was insulted by that offer and walked away.` };
 }
 function timeKey() { return S.season * 1000 + (S.phase === 'FA' ? 100 + S.faDay : S.week); }
@@ -670,6 +672,78 @@ function upgradeSpecialTeams() {
     refreshCoachMarket(false); addNews('Special teams arrive: every team now carries a kicker, a punter and a special teams coordinator.');
   }
 }
+
+/* ---------- Morale ----------
+   Each player has a mood from 0 to 100. What moves it (once per game): the result and the streak, playing time,
+   injuries, feeling underpaid, a Leader or a Motivator coach lifting the low ones, and a pull toward the rest of the
+   locker room and toward a calm middle. Events add their own jolts (trade block, position change, a new contract,
+   an insulting offer). What it does: live game ratings (MORALE.ratingAdj), simmed team strength (teamRatings),
+   offseason development, contract asks, and very unhappy players ask to be traded. */
+const MORALE = {
+  MID: 65,
+  // why lines kept for the player card (your team only, last 6)
+  note(p, d, why) {
+    if (!d || !p || p.teamId !== S.user) return;
+    const L = p.moodLog = p.moodLog || [];
+    const last = L[L.length - 1];
+    if (last && last.why === why && last.s === S.season) { last.d = Math.round((last.d + d) * 10) / 10; last.w = S.week; last.n = (last.n || 1) + 1; }
+    else L.push({ d, why, s: S.season, w: S.week });
+    while (L.length > 6) L.shift();
+  },
+  add(p, d, why) { if (!p || !d) return; p.morale = clamp(Math.round(p.morale + d), 0, 100); if (why) MORALE.note(p, d, why); },
+  label(m) { return m >= 85 ? 'Fired up' : m >= 70 ? 'Happy' : m >= 50 ? 'Content' : m >= 30 ? 'Frustrated' : 'Miserable'; },
+  teamLabel(m) { return m >= 80 ? 'Buzzing' : m >= 68 ? 'Upbeat' : m >= 55 ? 'Steady' : m >= 42 ? 'Uneasy' : 'Toxic'; },
+  // live game rating points from mood: 90 → +2.5, 65 → 0, 40 → −2.5, 20 → −3
+  ratingAdj(m) { return clamp((m - MORALE.MID) / 10, -3, 2.5); },
+  // offseason development points from the mood they ended the season in
+  devAdj(p) { return p.age > 29 ? 0 : p.morale >= 80 ? 1 : p.morale < 35 ? -1 : 0; },
+  // after every game, for both teams
+  afterGame(t, pts, opp, isPlayoff) {
+    const won = pts > opp, lost = pts < opp, margin = pts - opp;
+    t.mstreak = won ? Math.max(1, (t.mstreak || 0) + 1) : lost ? Math.min(-1, (t.mstreak || 0) - 1) : 0;
+    let team = won ? 2 : lost ? -2 : 0, why = won ? 'Won' : lost ? 'Lost' : 'Tie';
+    if (Math.abs(margin) >= 21) { team += Math.sign(margin); why = won ? 'Blowout win' : 'Blown out'; }
+    if (isPlayoff && won) { team += 2; why = 'Playoff win'; }
+    if (t.mstreak >= 3) { team += 1; why = `${t.mstreak}-game win streak`; } else if (t.mstreak <= -3) { team -= 1; why = `${-t.mstreak}-game losing streak`; }
+    const ps = teamPlayers(t); if (!ps.length) return;
+    const st = new Set(starterList(t).map(p => p.id));
+    const worstStarter = {};
+    for (const p of ps) if (st.has(p.id)) worstStarter[p.pos] = Math.min(worstStarter[p.pos] == null ? 99 : worstStarter[p.pos], p.ovr);
+    const leader = ps.some(p => p.traits.includes('Leader') && p.injury <= 0);
+    const avg = ps.reduce((s, p) => s + p.morale, 0) / ps.length;
+    const motiv = { O: S.coaches[t.oc] && S.coaches[t.oc].trait === 'Motivator', D: S.coaches[t.dc] && S.coaches[t.dc].trait === 'Motivator' };
+    for (const p of ps) {
+      let d = team; const whys = [];
+      if (team) whys.push([team, why]);
+      if (p.injury > 0) { d -= 1; whys.push([-1, 'Hurt and sitting out']); }
+      else if (st.has(p.id)) { d += 0.5; }
+      else if (p.ovr >= 65 && p.age >= 24 && worstStarter[p.pos] != null && p.ovr >= worstStarter[p.pos] - 2) { d -= 2; whys.push([-2, 'Wants more snaps']); }
+      if (p.ovr >= 72 && (p.contract.yearsLeft || 0) >= 1 && p.contract.salary < 0.6 * marketValue(p)) { d -= 1; whys.push([-1, 'Feels underpaid']); }
+      if (leader && p.morale < 50 && !p.traits.includes('Leader')) { d += 1; whys.push([1, 'A team leader picked him up']); }
+      if (motiv[OFF_POS.includes(p.pos) ? 'O' : 'D'] && p.morale < 60) { d += 1; whys.push([1, 'His coordinator keeps him going']); }
+      if (p.tradeReq && !p.onBlock) { d -= 1; whys.push([-1, 'Still waiting on his trade request']); }
+      // the locker room and time: drift toward the team's mood and toward the middle
+      d += (avg - p.morale) * 0.06 + (MORALE.MID - p.morale) * 0.04;
+      p.morale = clamp(Math.round(p.morale + d), 0, 100);
+      if (t.abbr === S.user) for (const [x, w] of whys) MORALE.note(p, x, w);
+      // trade requests: three straight games miserable
+      p.lowWeeks = p.morale < 25 ? (p.lowWeeks || 0) + 1 : 0;
+      if (!p.tradeReq && p.lowWeeks >= 3 && p.ovr >= 60 && !isPlayoff) { p.tradeReq = S.season; if (t.abbr === S.user) MORALE.note(p, 0.001, 'Asked to be traded'); }
+      else if (p.tradeReq && p.morale >= 45) p.tradeReq = 0;
+    }
+  },
+  // the user's locker room at a glance: mood, label and the players worth knowing about
+  report(t) {
+    const ps = teamPlayers(t), m = Math.round(teamMorale(t));
+    const st = new Set(starterList(t).map(p => p.id));
+    const issues = ps.filter(p => p.tradeReq || p.morale < 40).sort((a, b) => (b.tradeReq ? 1 : 0) - (a.tradeReq ? 1 : 0) || (st.has(b.id) ? 1 : 0) - (st.has(a.id) ? 1 : 0) || a.morale - b.morale);
+    const happy = ps.filter(p => p.morale >= 85).length;
+    return { m, label: MORALE.teamLabel(m), issues, happy, n: ps.length };
+  },
+  lastWhy(p) { const L = p.moodLog || []; for (let i = L.length - 1; i >= 0; i--) if (L[i].d < 0) return L[i].why; return null; },
+  // the reason that fits his mood now: the latest good thing for happy players, the latest bad thing otherwise
+  moodWhy(p) { const L = p.moodLog || [], up = p.morale >= 60 && !p.tradeReq; for (let i = L.length - 1; i >= 0; i--) if (up ? L[i].d > 0.01 : L[i].d < 0) return L[i].why; return null; },
+};
 function teamMorale(t) {
   const ps = teamPlayers(t); if (!ps.length) return 70;
   const leader = ps.some(p => p.traits.includes('Leader')) ? 5 : 0;
@@ -685,8 +759,8 @@ function teamRatings(t) {
   const wavg = list => { let s = 0, w = 0; for (const [p, k] of list) if (p) { s += p.ovr * k; w += k; } return w ? s / w : 40; };
   const off = wavg([[st.QB[0], 2], [st.RB[0], 1], ...st.WR.map(p => [p, 1]), ...st.OL.map(p => [p, 0.8])]);
   const def = wavg([...st.DL.map(p => [p, 1]), ...st.LB.map(p => [p, 1]), ...st.CB.map(p => [p, 1.1]), ...st.S.map(p => [p, 1.1])]);
-  const offense = off + coachBonus(S.coaches[t.oc]) + (sideMorale(t, 'O') - 70) / 10;
-  const defense = def + coachBonus(S.coaches[t.dc]) + (sideMorale(t, 'D') - 70) / 10;
+  const offense = off + coachBonus(S.coaches[t.oc]) + (sideMorale(t, 'O') - MORALE.MID) / 10;
+  const defense = def + coachBonus(S.coaches[t.dc]) + (sideMorale(t, 'D') - MORALE.MID) / 10;
   return { offense, defense, overall: Math.round((off + def) / 2), st };
 }
 function schemeMult(c) { return !c ? 0 : c.trait === 'Innovator' ? 1.5 : c.trait === 'Old School' ? 0.75 : 1; }
@@ -818,7 +892,7 @@ function finishGame(g, hs, as, isPlayoff, userTDs) {
     if (t.fans === 'Rowdy') dh = won ? 0.04 : lost ? -0.04 : 0;
     if (pts - opp >= 21) dh += 0.03;
     t.fanHype = m2(clamp(t.fanHype + dh, 0.5, 1.5));
-    for (const p of teamPlayers(t)) p.morale = clamp(p.morale + (won ? 3 : lost ? -3 : 0), 0, 100);
+    MORALE.afterGame(t, pts, opp, isPlayoff);
     // injuries
     const medMult = [1, 0.8, 0.65, 0.5][t.facilities.med];
     for (const p of starterList(t)) {
@@ -832,7 +906,7 @@ function finishGame(g, hs, as, isPlayoff, userTDs) {
     }
   }
   // Diva morale
-  for (const t of [home, away]) { const st = new Set(starterList(t).map(p => p.id)); for (const p of teamPlayers(t)) if (p.traits.includes('Diva') && !st.has(p.id)) p.morale = clamp(p.morale - 10, 0, 100); }
+  for (const t of [home, away]) { const st = new Set(starterList(t).map(p => p.id)); for (const p of teamPlayers(t)) if (p.traits.includes('Diva') && !st.has(p.id) && p.injury <= 0) MORALE.add(p, -6, 'Diva: not starting'); }
   if (winner && (winner.abbr === S.user || loser.abbr === S.user || Math.abs(hs - as) >= 24))
     addNews(`${cityLabel(winner)} ${Math.max(hs, as)}, ${cityLabel(loser)} ${Math.min(hs, as)}${isPlayoff ? ' (playoffs)' : ''}.`);
 }
@@ -1062,6 +1136,7 @@ function runOffseasonProcessing() {
       if (c && c.trait === 'Mentor' && p.age <= 24) pts += 1;
     }
     if (p.traits.includes('Gym Rat')) pts += 1;
+    if (t) pts += MORALE.devAdj(p);   // happy players put in the work; miserable ones don't
     if (pts > 0 && p.ovr >= p.potential) pts = Math.min(pts, 1);
     const before = p.ovr;
     // points are rating points; ~1.5 rating points per OVR in weighted keys
@@ -1072,7 +1147,7 @@ function runOffseasonProcessing() {
     if (p.teamId === S.user && p.ovr !== before) report.dev.push({ name: playerName(p, true), pos: p.pos, age: p.age + 1, before, after: p.ovr });
     p.age++; p.yearsPro++;
     p.stats.season = emptyStats(); p.injury = 0; p.offers = 0; p.spurned = 0;
-    p.morale = Math.round((p.morale + 70) / 2);
+    p.morale = Math.round((p.morale + 70) / 2); p.lowWeeks = 0; if (p.moodLog) p.moodLog = p.moodLog.filter(x => x.s >= S.season);
   }
   // contracts
   for (const t of Object.values(S.teams)) {
@@ -1411,7 +1486,8 @@ function collectAlerts() {
   if (S.phase === 'PRESEASON' && capHit(t) < S.cap * CONFIG.CAP_FLOOR_PCT) add(`floor-${yr}`, 'warn', 'Below the salary floor', `You're ${fmtM(S.cap * CONFIG.CAP_FLOOR_PCT - capHit(t))} under the floor. The league takes that from your funds at kickoff unless you sign players or restructure.`, { label: 'Fix it', go: "UI.go('home')" });
   // --- owner and morale
   if (t.owner < 35 && wk >= 3) add(`owner-${yr}-${t.owner < 20 ? 'hot' : 'low'}`, t.owner < 20 ? 'critical' : 'warn', t.owner < 20 ? 'The owner is losing patience' : 'Owner confidence is low', `Confidence is ${t.owner}/100. It rises with wins, positive funds and fan hype.`, null);
-  for (const p of ps) if (p.morale < 30 && (stIds.has(p.id) || p.ovr >= 72)) add(`mood-${p.id}-${yr}`, 'warn', `${name(p)} is unhappy`, `Morale ${p.morale}/100. Unhappy players play worse (−3 to ratings) and are harder to re-sign.${p.traits.includes('Diva') ? ' He wants to start.' : ''}`, { label: 'View player', go: `UI.playerCard('${p.id}')` });
+  for (const p of ps) if (p.tradeReq) add(`treq-${p.id}-${p.tradeReq}`, 'critical', `${name(p)} wants a trade`, `Morale ${p.morale}/100 after weeks of frustration${MORALE.lastWhy(p) ? ' (' + MORALE.lastWhy(p).toLowerCase() + ')' : ''}. Until you put him on the trade block or move him, his mood keeps sliding and it drags the locker room with it.`, { label: 'Player card', go: `UI.playerCard('${p.id}')` });
+  for (const p of ps) if (p.morale < 30 && !p.tradeReq && (stIds.has(p.id) || p.ovr >= 72)) add(`mood-${p.id}-${yr}`, 'warn', `${name(p)} is unhappy`, `Morale ${p.morale}/100${MORALE.lastWhy(p) ? ' (' + MORALE.lastWhy(p).toLowerCase() + ')' : ''}. Unhappy players play worse (up to −3 to ratings) and are harder to re-sign.${p.traits.includes('Diva') ? ' He wants to start.' : ''}`, { label: 'View player', go: `UI.playerCard('${p.id}')` });
   // --- scouting points capped
   if (t.sp >= CONFIG.SP_MAX && S.phase !== 'PLAYOFFS') add(`sp-${yr}-${S.phase === 'REGULAR' ? Math.floor(wk / 5) : S.phase}`, 'info', 'Scout Points are maxed out', `You have ${t.sp} SP, the most you can bank. Points earned from now on are wasted until you spend some.`, { label: 'Scout', go: "UI.go('scout')" });
   // --- offseason milestones
