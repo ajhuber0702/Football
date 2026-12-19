@@ -28,7 +28,7 @@ const SUGGEST = {
       <div class="sugkinds">${SUGGEST.KINDS.map(([k, l]) => `<button class="chip ${k === sel ? 'on' : ''}" onclick="SUGGEST.pickKind('${k}')">${l}</button>`).join('')}</div>
       <textarea id="sugText" class="input" rows="5" maxlength="4000" placeholder="What should change? Be as specific as you like, e.g. 'Punt returns are too easy: the coverage team is too slow.'"></textarea>
       <input id="sugName" class="input mt" maxlength="60" placeholder="Your name (optional)" value="${esc(SUGGEST.name())}">
-      <label class="small row gap mt"><input type="checkbox" id="sugMeta" checked> Include where I am in the game (helps with bugs)</label>
+      <div class="mt">${UI.sw('Include where I am in the game', true, '', { id: 'sugMeta', sub: 'Helps track down bugs' })}</div>
       <button class="btn primary block mt" id="sugSend" onclick="SUGGEST.send()">Send suggestion</button>
       ${q.length ? `<div class="small muted mt">${q.length} waiting to send (no connection). <a href="#" onclick="SUGGEST.flush(true);return false">Try now</a></div>` : ''}
       ${sent.length ? `<div class="mt"><div class="small muted">Recently sent</div>${sent.map(s => `<div class="sugsent"><b>${esc(s.kind)}</b> ${esc(s.text.slice(0, 90))}${s.text.length > 90 ? '…' : ''}</div>`).join('')}</div>` : ''}

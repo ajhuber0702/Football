@@ -150,8 +150,19 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 .pdwrap{background:#2E7D32;border-radius:8px;display:flex;justify-content:center}
 .oppcard{margin:auto 14px calc(120px + var(--sab));background:rgba(15,23,42,.94);border:1px solid #334155;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .big-t{font-size:clamp(20px,6.4vw,26px);line-height:1.05}.oppcard{overflow-wrap:break-word;min-width:0}
-#pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center}
+#pauseOverlay{position:absolute;inset:0;background:rgba(2,6,23,.7);display:flex;align-items:center;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + var(--sat)) 0 calc(12px + var(--sab));box-sizing:border-box}
 #pauseOverlay[hidden],#gameUI[hidden]{display:none}
+/* on/off switches (UI.sw): a row with the label on the left and a sliding switch on the right */
+.swrow{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px 8px 14px;background:#111827;border:1px solid #334155;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left;font-weight:600;font-size:15px;color:var(--text);box-sizing:border-box;width:100%}
+.swrow .swl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.swrow .swl small{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
+.sw{-webkit-appearance:none;appearance:none;flex:0 0 auto;position:relative;width:52px;height:32px;margin:0;border-radius:16px;background:#334155;border:0;cursor:pointer;transition:background .2s;outline:none}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#F8FAFC;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .2s cubic-bezier(.3,.7,.4,1)}
+.sw:checked{background:var(--sel)}.sw:checked::after{transform:translateX(20px)}
+.sw:focus-visible{box-shadow:0 0 0 3px rgba(248,250,252,.35)}
+.swrow:active .sw::after{width:30px}.swrow:active .sw:checked::after{transform:translateX(16px)}
+.swrow.chip{display:inline-flex;width:auto;min-height:36px;padding:4px 6px 4px 12px;gap:8px;border-radius:999px;font-size:13px;background:#1E293B}.swrow.chip .sw{width:40px;height:24px;border-radius:12px}.swrow.chip .sw::after{width:18px;height:18px}.swrow.chip .sw:checked::after{transform:translateX(16px)}.swrow.chip:active .sw::after{width:22px}.swrow.chip:active .sw:checked::after{transform:translateX(12px)}
+.swlist{display:flex;flex-direction:column;gap:8px}
+#pauseOverlay .swrow{background:#1E293B}
 /* game screen layers, bottom to top: canvas < panels < tip < controls < corner buttons < reactions < message cards < pause */
 #gOverlay{z-index:1}#hint{z-index:2}#actBar,#snapBtn,#jukeBtn,#swBtn,#dpad{z-index:3}#pauseBtn,#emoBtn{z-index:4}#emoBar{z-index:5}.emofly{z-index:6}#gOverlay.front{z-index:7}#pauseOverlay{z-index:8}
 #toast.top{max-width:calc(min(100vw,520px) - 140px)}

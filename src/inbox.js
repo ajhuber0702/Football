@@ -88,7 +88,7 @@ const INBOX = {
             <div class="imsg-foot"><span class="small muted">${esc(m.when || '')}${m.level === 'critical' ? ' · <b class="neg">urgent</b>' : ''}</span>${m.act ? `<button class="chip sm" onclick="event.stopPropagation();INBOX.go('${m.id}')">${esc(m.actLabel || 'Open')} →</button>` : ''}<button class="chip sm ghost" aria-label="Delete" onclick="event.stopPropagation();INBOX.del('${m.id}')">✕</button></div></div></div>`).join('')
         : `<p class="muted center mt">${c === 'unread' ? 'You are all caught up.' : 'Nothing here yet.'}</p>`}</div>
       <div class="row gap mt" style="flex-wrap:wrap"><button class="btn grow" onclick="INBOX.readAll()">Mark all read</button><button class="btn ghost grow" onclick="INBOX.clearRead()">Delete read</button></div>
-      <label class="kv mt"><span>Pop-ups between games</span><select class="input" onchange="INBOX.setPopups(this.value)"><option value="on" ${INBOX.popups() ? 'selected' : ''}>Show them</option><option value="off" ${INBOX.popups() ? '' : 'selected'}>Inbox only</option></select></label>
+      <div class="mt">${UI.sw('Pop-ups between games', INBOX.popups(), "INBOX.setPopups(this.checked ? 'on' : 'off')", { sub: 'Off: messages only collect here' })}</div>
       <button class="btn primary big mt" onclick="UI.closeSheet();UI.render()">Done</button>`);
   },
   read(id) { const m = INBOX.list().find(x => x.id === id); if (m && !m.read) { m.read = true; UI.autosave(); INBOX.open(); } },

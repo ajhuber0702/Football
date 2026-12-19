@@ -5,6 +5,11 @@ const $ = s => document.querySelector(s);
 const UI = {
   tab: 'home', sub: {}, slot: 1, sort: { key: 'ovr', dir: -1 }, scoutPos: 'ALL', scoutLvl: 'ALL', scoutCollege: 'ALL', exhibitionBackup: null,
   /* ---------- helpers ---------- */
+  // on/off switch row: label (+ optional small line under it) on the left, sliding switch on the right
+  sw(label, on, onchange, opts = {}) {
+    return `<label class="swrow${opts.chip ? ' chip' : ''}${opts.cls ? ' ' + opts.cls : ''}"><span class="swl">${label}${opts.sub ? `<small>${opts.sub}</small>` : ''}</span><input type="checkbox" class="sw" role="switch"${opts.id ? ` id="${opts.id}"` : ''}${on ? ' checked' : ''}${onchange ? ` onchange="${onchange}"` : ''}></label>`;
+  },
+  setSound(on) { AUDIO.setMuted(!on); try { localStorage.setItem('cgl_muted', AUDIO.muted ? '1' : '0'); } catch (e) {} },
   html(el, h) {
     const e = typeof el === 'string' ? $(el) : el; e.innerHTML = h; UI.fitTabs(e);
     // a message card in the game (halftime, flag, after the TD...) sits above the play controls, and the tip bubble goes away
@@ -73,7 +78,7 @@ const UI = {
         <div class="lenrow"><span class="small muted">Game length (each half)</span><div class="seg">${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.title()">${k[0].toUpperCase() + k.slice(1)} ${GAME_LENGTHS[k] / 60}:00</button>`).join('')}</div></div>
         <div class="lenrow"><span class="small muted">Difficulty</span><div class="seg">${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.title()">${DIFFS[k].label}</button>`).join('')}</div></div>
         <div id="cloudStatus" class="cloudline ${CLOUD.status}">${esc(UI.cloudLabel())}</div>
-        <div class="row gap center mt"><button class="chip" onclick="UI.toggleMute(this)">${AUDIO.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
+        <div class="row gap center mt">${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)', { chip: true })}${PWA.canOffer() ? `<button class="chip on" onclick="PWA.install()">📲 Install app</button>` : ''}${UI.standalone() ? `<button class="chip" onclick="UI.pickSaveFile()">Load save file</button>` : ''}<button class="chip" onclick="UI.importPrompt()">Import save</button></div>
         <div class="app-ver">${esc(UI.appVersion())}</div>
       </div></div>`);
     UI.fitTitle();
@@ -234,7 +239,7 @@ const UI = {
       <button class="btn" onclick="UI.exportSaveUI()">Export save</button>
       <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Game length</span>${['short', 'normal', 'long'].map(k => `<button class="chip ${gameLengthKey() === k ? 'on' : ''}" onclick="UI.setLength('${k}');UI.menu()">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
       <div class="row gap" style="flex-wrap:wrap"><span class="small muted">Difficulty</span>${Object.keys(DIFFS).map(k => `<button class="chip ${diffKey() === k ? 'on' : ''}" onclick="UI.setDiff('${k}');UI.menu()">${DIFFS[k].label}</button>`).join('')}</div>
-      <button class="btn" onclick="UI.toggleMute();UI.closeSheet()">${AUDIO.muted ? 'Turn sound on' : 'Turn sound off'}</button>
+      ${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}
       <button class="btn ghost" onclick="UI.closeSheet();UI.howTo2()">How to play</button>
       <button class="btn ghost" onclick="UI.closeSheet();UI.autosave();UI.title()">Save & quit to title</button></div>`);
   },
@@ -538,7 +543,7 @@ const UI = {
     }).join('');
     const cb = combine(p);
     let actions = '';
-    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div><button class="btn" onclick="UI.posSheet('${p.id}')">Change position…</button>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.toggleBlock('${p.id}')">${p.onBlock ? 'Off the block' : 'Trade block'}</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>` : '');
+    if (mine) actions = `<div class="row gap">${p.expiring ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',true)">Re-sign</button>` : ''}${canExtend(p) ? `<button class="btn primary grow" onclick="UI.offerSheet('${p.id}',false,true)">Extend contract</button>` : ''}<button class="btn ghost grow" onclick="UI.releaseUI('${p.id}')">Release</button></div><button class="btn" onclick="UI.posSheet('${p.id}')">Change position…</button>` + (tradeWindow().open && !p.expiring ? `<div class="row gap"><button class="btn grow" onclick="UI.shopPlayer('${p.id}')">Shop him</button><button class="btn grow" onclick="UI.openTrade(null,null,'${p.id}')">Trade…</button></div>${UI.sw('On the trade block', !!p.onBlock, `UI.toggleBlock('${p.id}')`, { sub: 'Other teams will call with offers' })}` : '');
     else if (p.teamId && tradeWindow().open) actions = `<button class="btn primary" onclick="UI.openTrade('${p.teamId}','${p.id}')">Trade for him</button>`;
     else if (!p.teamId && !p.prospect && ['FA', 'PRESEASON', 'REGULAR', 'RESIGN'].includes(S.phase)) actions = `<button class="btn primary" onclick="UI.offerSheet('${p.id}')">Make an offer</button>`;
     if (!mine && !v.exact) actions += `<button class="btn" onclick="UI.scoutUI('${p.id}',true)">Scout to level ${p.scout + 1} (${scoutCost(p)} SP)</button>`;
@@ -897,7 +902,7 @@ const UI = {
       <div class="coachbox"><div class="grow"><div class="small muted">${dc ? 'DC ' + esc(dc.lastName) + ' (' + dc.rating + ')' : 'Your staff'} suggests <b>${adv.call}</b></div><div class="small">${esc(adv.text)}</div></div></div>
       ${G.h2h ? '' : `<button class="btn primary block playdef" onclick="DEF.start()">▶ PLAY DEFENSE<span>Control any defender, snap by snap</span></button><div class="small muted mt">…or sim the whole drive with one call:</div>`}
       <div class="defbtns">${Object.entries(DEF_CALLS).map(([k, v]) => `<button class="defbtn ${k === adv.call ? 'sug' : ''}" onclick="UI.defPick('${k}')"><b>${k}${k === adv.call ? ' ★' : ''}</b><span>${v.d}</span></button>`).join('')}</div>
-      <label class="small row gap"><input type="checkbox" ${UI.autoDef ? 'checked' : ''} onchange="UI.setAutoDef(this.checked)"> Always sim their drives with my DC's call</label></div>`);
+      ${UI.sw("Always sim their drives", UI.autoDef, 'UI.setAutoDef(this.checked)', { sub: "Your DC makes the call" })}</div>`);
   },
   defPick(k) { AUDIO.init(); AUDIO.click(); UI.html('#gOverlay', ''); resolveOppDrive(k); },
   setDpad(v) { UI.dpadOn = v; try { localStorage.setItem('cgl_dpad', v ? '1' : '0'); } catch (e) {} if (UI.syncDpad) UI.syncDpad(); },
@@ -1014,7 +1019,7 @@ const UI = {
     if (!G) return;
     G.paused = !G.paused;
     const p = $('#pauseOverlay');
-    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><button class="btn big" onclick="UI.toggleMute();UI.togglePause();UI.togglePause()">${AUDIO.muted ? 'Sound on' : 'Sound off'}</button>${G.h2h ? '' : `<button class="btn big" onclick="UI.setAutoDef(!UI.autoDef);UI.togglePause();UI.togglePause()">${UI.autoDef ? 'Play defense myself' : 'Sim their drives (DC calls it)'}</button>`}<button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="UI.setDpad(!UI.dpadOn);UI.togglePause();UI.togglePause()">Move pad: ${UI.dpadOn ? 'On' : 'Off'}</button><button class="btn big" onclick="UI.setTips(!!UI.tipsOff);UI.togglePause();UI.togglePause()">Tips: ${UI.tipsOff ? 'Off' : 'On'}</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
+    if (G.paused) { p.hidden = false; p.innerHTML = `<div class="oppcard center"><b class="banner-text big-t">PAUSED</b><button class="btn primary big" onclick="UI.togglePause()">Resume</button><div class="swlist">${UI.sw('Sound', !AUDIO.muted, 'UI.setSound(this.checked)')}${G.h2h ? '' : UI.sw('Sim their drives', UI.autoDef, 'UI.setAutoDef(this.checked)', { sub: 'Your DC calls the defense' })}${UI.sw('Move pad', UI.dpadOn, 'UI.setDpad(this.checked)')}${UI.sw('Tips', !UI.tipsOff, 'UI.setTips(this.checked)')}</div><button class="btn big" onclick="UI.cycleCam()">Camera: ${{ auto: 'Auto zoom', wide: 'Always wide', close: 'Close' }[camMode()]}</button><button class="btn big" onclick="UI.togglePause();setTimeout(()=>{G.paused=true;$('#pauseOverlay').hidden=true;SUGGEST.open(G.state==='LIVE'?'bug':'idea');UI._sugResume=true;},30)">💡 Suggestion / bug</button><button class="btn big" onclick="localStorage.removeItem('cgl_tips');localStorage.removeItem('cgl_hints');UI.setTips(true);UI.togglePause();UI.toast('Tips will show again.')">Show tips from the start</button>${G.h2h ? '<button class="btn ghost big" onclick="G.paused=false;H2H.quit()">Leave game</button>' : `<button class="btn ghost big" onclick="UI.simRest()">Sim rest of game</button><button class="btn ghost big" onclick="UI.quitToHome()">${S && S.exhibition ? '🏠 Quit exhibition' : '🏠 Save &amp; return home'}</button>`}</div>`; }
     else { p.hidden = true; }
   },
   // Leave a live game for the hub. The game keeps its last checkpoint (start of the current play call or opponent drive),
