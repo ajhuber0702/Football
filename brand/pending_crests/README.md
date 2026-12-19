@@ -1,4 +1,4 @@
-NFL-style crests for the 32-team league.
+NFL-style crests for the 32-team league. Alex chose to keep the half-colored circle logos for all 32 teams (Dec 19); crests are kept in logos/ but not shown (PRO_CRESTS_READY is empty).
 Live (listed in PRO_CRESTS_READY in src/core.js): BUF MIA NWE NYA BAL CIN CLE PIT HOU IND JAX TEN DEN KAN LVG LAA DAL NYN PHI CHI SFO.
 Still to make (these show the half-and-half circle until then): WAS Generals, DET Cougars, GBY Haulers, MIN Norsemen,
 ATL Peregrines, CAR Wildcats, NOR Crusaders, TBY Corsairs, ARI Redbirds, LAN Bighorns, SEA Ospreys.
