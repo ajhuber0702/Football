@@ -824,7 +824,7 @@ const UI = {
     gameResize(); VIEW.running = true; VIEW.last = 0; requestAnimationFrame(loop);
     UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true;
   },
-  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
+  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); if (typeof H2H !== 'undefined') H2H.hideEmo(); },
   gamePlaySelect() {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const sug = G.suggestion, avail = availablePlays(), d = G.drive;

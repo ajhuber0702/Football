@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
-<meta name="cgl-build" content="2026-12-19 14:44">
-<script>window.APP_VER = "v1.14"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
+<meta name="cgl-build" content="2026-12-19 16:07">
+<script>window.APP_VER = "v1.15"; window.LOGO_IMG_BASE = "/logos/"; window.SFX_BASE = "/sfx/"; window.SFX_VER = "0e51aab9"; window.LOGO_VER = "5f11c9c3";</script>
 <link rel="manifest" href="/manifest.webmanifest?v=8a0d4b10">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=d102dfe8">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=16a840de">
@@ -145,6 +145,10 @@ details{margin:10px 0}summary{font-weight:700;cursor:pointer;padding:6px 0}
 #gameUI{position:fixed;top:0;height:var(--app-h,100%);left:50%;transform:translateX(-50%);width:min(100vw,520px);pointer-events:none;z-index:10}
 #gameUI>*{pointer-events:auto}
 #pauseBtn{position:absolute;top:calc(var(--sat) + 80px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-weight:900;color:#fff}
+#emoBtn{position:absolute;top:calc(var(--sat) + 132px);right:12px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(15,23,42,.78);font-size:22px;line-height:1;padding:0}
+#emoBar{position:absolute;top:calc(var(--sat) + 128px);right:62px;display:flex;gap:4px;padding:6px;border-radius:14px;background:rgba(15,23,42,.92);box-shadow:0 4px 14px rgba(0,0,0,.4)}#emoBar button{width:40px;height:40px;border:0;border-radius:10px;background:#1E293B;font-size:22px;line-height:1;padding:0}
+.emofly{position:absolute;top:38%;display:flex;flex-direction:column;align-items:center;pointer-events:none;animation:emofly 2.2s ease-out forwards}.emofly span{font-size:64px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}.emofly b{font-size:12px;color:#fff;background:rgba(15,23,42,.8);border-radius:8px;padding:1px 6px;margin-top:2px}.emofly.theirs{left:16px}.emofly.mine{right:16px}.emofly.mine span{font-size:44px}@keyframes emofly{0%{transform:translateY(20px) scale(.5);opacity:0}15%{transform:translateY(0) scale(1.1);opacity:1}75%{opacity:1}100%{transform:translateY(-90px) scale(1);opacity:0}}
+.h2hlive{position:absolute;top:calc(var(--sat) + 114px);left:12px;background:#DC2626;color:#fff;font-weight:900;font-size:12px;letter-spacing:1px;padding:4px 8px;border-radius:8px;animation:pulse2 1s ease-in-out infinite alternate}@keyframes pulse2{to{opacity:.6}}
 #jukeBtn{position:absolute;right:24px;bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;border:0;background:var(--team-accent);color:#0F172A;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .defbar{display:flex;flex-direction:column;gap:6px;padding:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;background:rgba(11,30,79,.92);border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}.dfrow{display:flex;gap:6px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.dfrow::-webkit-scrollbar{display:none}.dfrow .chip{flex:0 0 auto;white-space:nowrap}.dfrow.plr .chip{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding:6px 10px}.dfrow.plr .chip i{font-style:normal;font-size:10px;opacity:.75;font-weight:500}.dfrow .chip.ghost{opacity:.75;border-style:dashed}.dfbook{align-items:center}.dfcards{gap:6px;padding-bottom:2px}.dfcard{flex:0 0 auto;width:92px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px;border-radius:10px;background:#0F172A;border:2px solid #334155;color:#F8FAFC;font:inherit}.dfcard svg{width:100%;height:auto;display:block;border-radius:6px}.dfcard b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.dfcard .dfcf{font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#F26A1B;text-align:left}.dfcard.on{border-color:#FACC15;background:#1E293B;box-shadow:0 0 0 2px rgba(250,204,21,.25)}.dffam{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#F26A1B;padding:0 2px 0 6px}.ngwxm{font-size:11px;color:#94A3B8;text-align:center;margin:-2px 4px 8px;line-height:1.35}.ngwxm b{color:#E2E8F0;font-weight:600}.dftip{font-size:12px;color:#CBD5E1;padding:0 4px}.dfdc{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:5px 8px;border-radius:10px;border:1px solid #F26A1B;background:rgba(242,106,27,.12);color:#F8FAFC;font:inherit;font-size:12px;line-height:1.25}.dfdc b{color:#FACC15}.dfdc u{text-decoration:none;font-size:10px;color:#F26A1B}.dfdc i{font-style:normal;font-size:11px;color:#CBD5E1}.dfdc.ok{border-color:#16A34A;background:rgba(22,163,74,.12)}.dfcard.dcpick{border-color:#F26A1B}.dfcard.dcpick.on{border-color:#FACC15}.catchbtn{min-height:64px;font-size:24px;letter-spacing:2px;animation:catchpulse .5s infinite alternate}@keyframes catchpulse{to{filter:brightness(1.25)}}.sugkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.sugsent{font-size:12px;color:#CBD5E1;padding:4px 0;border-top:1px solid #1E293B}.sugsent b{text-transform:uppercase;font-size:10px;color:#F26A1B;margin-right:4px}.defsnap{min-height:48px;font-size:18px;letter-spacing:1px}.dfgo{display:flex;gap:6px}.dfgo .defsnap{flex:1 1 auto}.simdef{flex:0 0 auto;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:14px;padding:4px 12px}.simdef span{font-size:10px;font-weight:500;opacity:.75}.playdef{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:10px;font-size:17px}.playdef span{font-size:11px;font-weight:500;opacity:.85}
 #jukeBtn.spent{opacity:.45}#jukeBtn{touch-action:none;width:92px;height:92px;font-size:12px;letter-spacing:.5px}#jukeBtn .mv-ar{position:absolute;font-size:9px;opacity:.55;line-height:1}.mv-u{top:7px;left:50%;transform:translateX(-50%)}.mv-d{bottom:7px;left:50%;transform:translateX(-50%)}.mv-l{left:8px;top:50%;transform:translateY(-50%)}.mv-r{right:8px;top:50%;transform:translateY(-50%)}#moveLbl{display:block;max-width:64px;margin:0 auto;line-height:1.05}#moveLbl.pop{animation:mvpop .5s}@keyframes mvpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}#jukeBtn svg{position:absolute;inset:-6px;width:104px;height:104px;transform:rotate(-90deg);pointer-events:none}
@@ -6453,7 +6457,7 @@ const UI = {
     gameResize(); VIEW.running = true; VIEW.last = 0; requestAnimationFrame(loop);
     UI.html('#gOverlay', ''); UI.html('#actBar', ''); $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true;
   },
-  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); },
+  stopGame() { VIEW.running = false; G = null; AUDIO.crowdStop(); if ($('#gameUI')) { $('#gameUI').hidden = true; $('#cv').hidden = true; $('#app').hidden = false; } clearInterval(UI._oppTimer); if (typeof H2H !== 'undefined') H2H.hideEmo(); },
   gamePlaySelect() {
     $('#snapBtn').hidden = true; $('#jukeBtn').hidden = true; UI.html('#actBar', ''); UI.hint('');
     const sug = G.suggestion, avail = availablePlays(), d = G.drive;
@@ -7254,14 +7258,17 @@ MYPLAYS.load();
    HEAD-TO-HEAD — two phones, one game, through a 4-letter room code.
    The team with the ball runs the live game on its own phone and is the
    authority for that drive. Before each snap the other phone picks the
-   defense (Blitz / Zone / Man). After each play the offense sends a compact
-   replay (player positions at 10 frames a second, banners, score, clock),
-   and the defending phone plays it back. When the drive ends, the offense
+   defense (Blitz / Zone / Man). While the ball is live the offense streams
+   the play in small pieces (player positions at 10 frames a second, banners)
+   and the defending phone shows it as it happens, about a second behind
+   (suggestion #71); a full copy follows when the play ends (older phones use
+   only that). Both sides can send quick reactions (emoji) at any time. When the drive ends, the offense
    says who gets the ball next and where, and the phones swap roles.
    Both phones build the same league from a shared seed, so rosters match.
    ===================================================================== */
 const H2H = {
-  PROTO: 1, URL: '/api/relay', POLL_MS: 750, DEF_SECONDS: 20,
+  PROTO: 1, URL: '/api/relay', POLL_MS: 750, POLL_LIVE_MS: 400, CHUNK_S: 0.6, DEF_SECONDS: 20,
+  EMOTES: ['👏', '🔥', '😂', '😱', '😤', '💪'],
   REC_STATES: new Set(['PRE_SNAP', 'LIVE', 'DEAD', 'SCORE', 'KICK_FLIGHT', 'PUNT_RET', 'RETURN', 'RET_DEAD', 'CONV_DONE', 'TURNOVER']),
   DEF_SCHEME: { Blitz: 'Blitz Heavy', Zone: 'Cover 2', Man: 'Man Press' },
   s: null,               // session: { code, me:'H'|'G', them, after, active, ... }
@@ -7293,19 +7300,20 @@ const H2H = {
         const j = await H2H.api({ op: 'poll', code: s.code, from: s.me, after: s.after }, 1);
         for (const m of (j.msgs || [])) { s.after = Math.max(s.after, m.id); let body; try { body = JSON.parse(m.body); } catch (e) { continue; } s.lastHeard = Date.now(); H2H.onMsg(body); }
       } catch (e) {}
-      await new Promise(r => setTimeout(r, H2H.POLL_MS));
+      // watching the other side's drive: listen faster so their plays show up live
+      await new Promise(r => setTimeout(r, s.phase === 'game' && !s.driving ? H2H.POLL_LIVE_MS : H2H.POLL_MS));
     }
   },
   netOk() { if (H2H.s && H2H.s.offline) { H2H.s.offline = false; if (G && G.h2h) pushBanner('RECONNECTED', '#0F172A', 0.8, true); } },
   netBad() { if (H2H.s && !H2H.s.offline) { H2H.s.offline = true; UI.toast('Connection lost. Trying again…'); } },
-  stop() { if (H2H.s) H2H.s.active = false; H2H.s = null; clearInterval(H2H._defTimer); },
+  stop() { if (H2H.s) H2H.s.active = false; H2H.s = null; clearInterval(H2H._defTimer); H2H.hideEmo(); },
 
   /* ---------- lobby ---------- */
   lobby() {
     UI._onTitle = false;
     if (!H2H.available()) { UI.toast('Play a friend works in the installed app.'); return; }
     UI.html('#app', `<div class="page"><div class="pagehead"><button class="chip" onclick="H2H.stop();UI.title()">← Back</button><h2>Play a friend</h2></div>
-      <p class="muted">One game on two phones. When you have the ball you play it live while your friend calls the defense, then you swap. Nothing is saved to your franchise.</p>
+      <p class="muted">One game on two phones. When you have the ball you play it while your friend watches it live, then you swap. Tap 😀 during the game to send a reaction. Nothing is saved to your franchise.</p>
       <p class="small muted">Want it to count? Open your franchise and tap <b>👥 Play this game vs a friend</b> under your next game. Your friend plays your opponent and the result goes into your season.</p>
       <div class="col gap"><button class="btn primary big" onclick="H2H.hostSetup()">Host a game</button><button class="btn big" onclick="H2H.joinSetup()">Join with a code</button></div></div>`);
   },
@@ -7467,6 +7475,7 @@ const H2H = {
     const s = H2H.s;
     G.h2h = true; G.halfLen = s.halfLen; G.clock = s.halfLen;
     G.baseOppDc = G.oppDc;
+    H2H.showEmo();
     if (s.firstRecv === s.me) H2H.drive({ how: 'KO', note: 'You receive the opening kickoff.' });
     else H2H.watch();
   },
@@ -7514,9 +7523,17 @@ const H2H = {
     const s = H2H.s; if (!s || !s.driving) return;
     if (!H2H.REC_STATES.has(G.state)) return;
     if (G.state === 'PRE_SNAP' && G.stateT > 0.8) return;
-    if (!s.rec) s.rec = { t: 0, acc: 0.1, frames: [], banners: [], d0: H2H.dr(G.drive) };
+    if (!s.rec) s.rec = { id: s.recN = (s.recN || 0) + 1, t: 0, acc: 0.1, frames: [], banners: [], d0: H2H.dr(G.drive), sent: 0, bsent: 0, sentT: 0 };
     const r = s.rec; r.t += dt; r.acc += dt;
     if (r.acc >= 0.1) { r.acc -= 0.1; if (r.frames.length < 400) r.frames.push(H2H.frame()); }
+    if (r.t - r.sentT >= H2H.CHUNK_S && r.frames.length > r.sent) H2H.sendChunk(r);
+  },
+  // live play: send the frames recorded since the last piece
+  sendChunk(r) {
+    const m = { t: 'pchunk', n: r.id, i: r.sent, frames: r.frames.slice(r.sent), banners: r.banners.slice(r.bsent) };
+    if (!r.sent) m.d0 = r.d0;
+    r.sent = r.frames.length; r.bsent = r.banners.length; r.sentT = r.t;
+    H2H.send(m);
   },
   dr(d) { return d ? { los: d.los, firstLine: d.firstLine, down: d.down, ballX: d.ballX, conv: d.conv || null } : null; },
   frame() {
@@ -7534,7 +7551,7 @@ const H2H = {
     const s = H2H.s; if (!s || !s.driving || !s.rec) return;
     const r = s.rec; s.rec = null;
     if (!r.frames.length) return;
-    H2H.send({ t: 'play', frames: r.frames, banners: r.banners, d0: r.d0, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
+    H2H.send({ t: 'play', live: r.sent ? r.id : undefined, frames: r.frames, banners: r.banners, d0: r.d0, d1: H2H.dr(G.drive), score: H2H.scoreMsg(), clock: G.clock, half: G.half });
   },
   banner(text, color, hold, small) { const s = H2H.s; if (s && s.driving && s.rec) s.rec.banners.push([Math.round(s.rec.t * 100) / 100, text, color, hold, small ? 1 : 0]); },
   // endUserDrive comes here: decide who gets the ball next
@@ -7599,6 +7616,10 @@ const H2H = {
     if (!G || !G.h2h) return;
     if (m.t === 'def') { H2H.gotDef(m); return; }
     if (m.t === 'fin') return;
+    if (m.t === 'emote') { H2H.showEmote(m.e, false); return; }
+    // the rest of a play that is already showing live
+    const lid = m.t === 'pchunk' ? m.n : m.t === 'play' ? m.live : null;
+    if (lid != null && G.rp && G.rp.live === lid) { H2H.feed(m); return; }
     s.queue.push(m); H2H.pump();
   },
   pump() {
@@ -7606,6 +7627,7 @@ const H2H = {
     const m = s.queue.shift(); if (!m) return;
     if (m.t === 'awaitDef') H2H.defPanel(m);
     else if (m.t === 'play') H2H.replay(m);
+    else if (m.t === 'pchunk') H2H.replay(m, true);
     else if (m.t === 'drive') { H2H.applyNext(m); H2H.pump(); }
     else H2H.pump();
   },
@@ -7625,13 +7647,31 @@ const H2H = {
     H2H.watchCard(auto ? `${where ? where + " · " : ""}Your DC called ${call}. Waiting for the snap…` : `You called ${call}. Waiting for the snap…`);
     s.busy = false; H2H.pump();
   },
-  replay(m) {
+  replay(m, live) {
     const s = H2H.s; s.busy = true; clearInterval(H2H._defTimer);
     if (m.d0) G.drive = Object.assign({}, G.drive || {}, m.d0);
-    UI.html('#gOverlay', '');
-    G.rp = { m, t: 0, bi: 0, dur: m.frames.length * 0.1 };
+    if (live) {   // first piece of a play still going on the other phone
+      G.rp = { m: { frames: [], banners: [] }, live: m.n, done: false, t: 0, bi: 0, dur: 0 };
+      H2H.feed(m);
+      while (s.queue.length) { const q = s.queue[0]; if ((q.t === 'pchunk' && q.n === m.n) || (q.t === 'play' && q.live === m.n)) { s.queue.shift(); H2H.feed(q); } else break; }
+      UI.html('#gOverlay', '<div class="h2hlive">● LIVE</div>');
+    } else {
+      G.rp = { m, t: 0, bi: 0, dur: m.frames.length * 0.1, done: true };
+      UI.html('#gOverlay', '');
+    }
     G.state = 'REPLAY'; G.stateT = 0;
     H2H.setFrame(0);
+  },
+  // add a live piece (or the finished play) to the play on screen
+  feed(m) {
+    const rp = G.rp; if (!rp) return;
+    if (m.t === 'play') { rp.m = m; rp.m.banners = m.banners || []; rp.done = true; rp.dur = m.frames.length * 0.1; return; }
+    if (rp.done) return;
+    const have = rp.m.frames.length;
+    if (m.i > have) return;
+    for (const f of m.frames.slice(have - m.i)) rp.m.frames.push(f);
+    if (m.i >= have) for (const b of m.banners || []) rp.m.banners.push(b);
+    rp.dur = rp.m.frames.length * 0.1;
   },
   setFrame(t) {
     const fr = G.rp.m.frames, i = Math.min(fr.length - 1, Math.floor(t / 0.1)), j = Math.min(fr.length - 1, i + 1), k = Math.min(1, t / 0.1 - i);
@@ -7657,7 +7697,10 @@ const H2H = {
   },
   replayStep(dt) {
     const rp = G.rp; if (!rp) return;
-    rp.t += dt;
+    // live: never run past what has arrived; catch up a little faster when we fall behind
+    const avail = Math.max(0, rp.dur - 0.1), lead = avail - rp.t;
+    rp.t += dt * (lead > 1.5 ? 1.3 : 1);
+    if (!rp.done && rp.t > avail) rp.t = avail;
     const bs = rp.m.banners || [];
     while (rp.bi < bs.length && bs[rp.bi][0] <= rp.t) {
       const [, text, color, hold, small] = bs[rp.bi++];
@@ -7666,13 +7709,43 @@ const H2H = {
       else if (/INTERCEPT|FUMBLE|SACK/.test(text)) AUDIO.crowdSwell(0.25, 0.8);
     }
     if (rp.t < rp.dur) H2H.setFrame(rp.t);
-    if (rp.t >= rp.dur + 0.5) {
+    if (rp.done && rp.t >= rp.dur + 0.5) {
       const m = rp.m; G.rp = null;
       if (m.d1) G.drive = Object.assign({}, G.drive || {}, m.d1);
       H2H.applyScore(m.score); G.clock = m.clock; G.half = m.half;
       G.state = 'WATCH'; H2H.watchCard();
       H2H.s.busy = false; H2H.pump();
     }
+  },
+  /* ---------- quick reactions: both phones, any time ---------- */
+  showEmo() {
+    const ui = document.getElementById('gameUI'); if (!ui) return;
+    let b = document.getElementById('emoBtn');
+    if (!b) { b = document.createElement('button'); b.id = 'emoBtn'; b.setAttribute('aria-label', 'Send a reaction'); b.textContent = '😀'; b.onclick = () => H2H.emoMenu(); ui.appendChild(b); }
+    b.hidden = false;
+  },
+  hideEmo() { for (const id of ['emoBtn', 'emoBar']) { const e = document.getElementById(id); if (e) e.remove(); } },
+  emoMenu() {
+    let bar = document.getElementById('emoBar');
+    if (bar) { bar.remove(); return; }
+    bar = document.createElement('div'); bar.id = 'emoBar';
+    bar.innerHTML = H2H.EMOTES.map((e, i) => `<button onclick="H2H.sendEmote(${i})">${e}</button>`).join('');
+    document.getElementById('gameUI').appendChild(bar);
+  },
+  sendEmote(i) {
+    const bar = document.getElementById('emoBar'); if (bar) bar.remove();
+    const now = Date.now(); if (!H2H.s || now - (H2H._emoT || 0) < 1200) return;
+    H2H._emoT = now;
+    H2H.send({ t: 'emote', e: i });
+    H2H.showEmote(i, true);
+  },
+  showEmote(i, mine) {
+    const e = H2H.EMOTES[i | 0], ui = document.getElementById('gameUI'); if (!e || !ui || !G) return;
+    const team = mine ? G.user : G.opp;
+    const d = document.createElement('div'); d.className = 'emofly ' + (mine ? 'mine' : 'theirs');
+    d.innerHTML = `<span>${e}</span><b>${esc(team ? team.abbr : '')}</b>`;
+    ui.appendChild(d); setTimeout(() => d.remove(), 2300);
+    if (!mine) vibrate(25);
   },
   // the watching phone is idle (waiting on the other side): say so if it takes a while
   idleCheck() {
