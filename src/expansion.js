@@ -122,7 +122,7 @@ function runExpansion() {      // called from finishResign, before the college d
       from.roster = from.roster.filter(x => x !== cand.id);
       for (const k in from.depth) from.depth[k] = (from.depth[k] || []).filter(x => x !== cand.id);
       if (from.returners) for (const k in from.returners) if (from.returners[k] === cand.id) from.returners[k] = null;
-      cand.teamId = nt.abbr; nt.roster.push(cand.id); assignJersey(nt, cand); cand.acquired = { season: S.season, from: from.abbr, how: 'expansion draft' };
+      cand.teamId = nt.abbr; nt.roster.push(cand.id); assignJersey(nt, cand); cand.acquired = { season: S.season, from: from.abbr, how: 'expansion draft' }; MORALE.arrive(cand, nt, 'expansion draft', from);
       pool.splice(pool.indexOf(cand.id), 1);
       taken.push({ p: cand, from: from.abbr, to: nt.abbr });
       refreshDepth(from);

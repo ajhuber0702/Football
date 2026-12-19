@@ -428,8 +428,10 @@ function ledger(t, amount, label) {
 }
 function signPlayer(t, p, salary, years, bonus, initial) {
   if (p.teamId) { const old = S.teams[p.teamId]; old.roster = old.roster.filter(x => x !== p.id); }
+  const wasProspect = p.prospect, fromT = p.teamId && p.teamId !== t.abbr ? S.teams[p.teamId] : null;
   p.teamId = t.abbr; p.prospect = false; p.injury = p.injury || 0;
   p.contract = { salary: m05(salary), yearsLeft: years, signingBonus: m2(bonus || 0) };
+  if (!initial) { if (!wasProspect) p.morale = Math.max(p.morale, 62); MORALE.arrive(p, t, wasProspect ? 'draft' : 'sign', fromT); }
   assignJersey(t, p);
   t.roster.push(p.id);
   if (bonus > 0 && !initial) ledger(t, -bonus, 'Signing bonus: ' + playerName(p, true));
@@ -441,7 +443,7 @@ function releasePlayer(t, p) {
   const dead = deadCapFor(p);
   for (let i = 0; i < dead.length; i++) t.deadCap[i] = m2(t.deadCap[i] + dead[i]);
   t.roster = t.roster.filter(x => x !== p.id);
-  p.teamId = null; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; p.offers = 0;
+  p.lastTeam = t.abbr; p.teamId = null; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 }; p.offers = 0;
   for (const pos in t.depth) t.depth[pos] = t.depth[pos].filter(x => x !== p.id);
   if (t.roster.some(id => S.players[id].traits.includes('Leader')) === false && p.traits.includes('Leader'))
     for (const id of t.roster) MORALE.add(S.players[id], -10, `Lost a team leader (${playerName(p, true)})`);
@@ -506,7 +508,7 @@ function makeOffer(t, p, salary, years, bonus, isResign, isExtend) {
       return { result: 'accept', msg: `${playerName(p, true)} signed the extension!` };
     }
     if (isResign) { p.contract = { salary, yearsLeft: years, signingBonus: bonus }; if (bonus) ledger(t, -bonus, 'Re-sign bonus: ' + playerName(p, true)); p.expiring = false; }
-    else { signPlayer(t, p, salary, years, bonus); p.morale = Math.max(p.morale, 66); p.tradeReq = 0; p.lowWeeks = 0; p.moodLog = []; }
+    else signPlayer(t, p, salary, years, bonus);
     MORALE.add(p, salary >= asking ? 6 : 3, isResign ? 'Re-signed' : 'Signed a new deal');
     if (t.abbr === S.user && typeof GM !== 'undefined') GM.note(isResign ? 'resign' : 'sign', { asking, salary });
     addNews(`${cityLabel(t)} ${isResign ? 're-signed' : 'signed'} ${p.pos} ${playerName(p)} (${years} yr, ${fmtM(salary)}/yr).`);
@@ -683,6 +685,8 @@ function upgradeSpecialTeams() {
    offseason development, contract asks, and very unhappy players ask to be traded. */
 const MORALE = {
   MID: 65,
+  // small per-player counters are only stored when they matter (saves stay small in a 32-team league)
+  setf(p, k, v) { if (v) p[k] = v; else delete p[k]; },
   // why lines kept for the player card (your team only, last 6)
   note(p, d, why) {
     if (!d || !p || p.teamId !== S.user) return;
@@ -717,21 +721,31 @@ const MORALE = {
     for (const p of ps) {
       let d = team; const whys = [];
       if (team) whys.push([team, why]);
+      const exp = MORALE.expects(p);
       if (p.injury > 0) { d -= 1; whys.push([-1, 'Hurt and sitting out']); }
-      else if (st.has(p.id)) { d += 0.5; }
-      else if (p.ovr >= 65 && p.age >= 24 && worstStarter[p.pos] != null && p.ovr >= worstStarter[p.pos] - 2) { d -= 2; whys.push([-2, 'Wants more snaps']); }
+      else if (st.has(p.id)) {
+        d += exp === 'backup' ? 1.5 : 0.5; if (exp === 'backup' && (p.gsRun || 0) < 3) whys.push([1.5, 'Loving the bigger role']);
+        MORALE.setf(p, 'gsRun', Math.min(99, (p.gsRun || 0) + 1)); delete p.benchRun; if (p.gsRun >= 6 && exp !== 'starter') MORALE.setExpect(p, 'starter');
+      } else {
+        MORALE.setf(p, 'benchRun', Math.min(99, (p.benchRun || 0) + 1)); delete p.gsRun;
+        if (exp === 'starter' && p.ovr >= 60) { const x = p.benchRun <= 3 ? -3 : -2; d += x; whys.push([x, p.benchRun <= 3 ? 'Lost his starting job' : 'Wants his starting job back']); if (p.benchRun >= 10) MORALE.setExpect(p, null); }
+        else if (exp !== 'backup' && p.ovr >= 65 && p.age >= 24 && worstStarter[p.pos] != null && p.ovr >= worstStarter[p.pos] - 2) { d -= 2; whys.push([-2, 'Wants more snaps']); }
+        if (p.benchRun >= 14 && exp !== 'starter' && exp !== 'backup') MORALE.setExpect(p, 'backup');   // he's settled into the role
+      }
       if (p.ovr >= 72 && (p.contract.yearsLeft || 0) >= 1 && p.contract.salary < 0.6 * marketValue(p)) { d -= 1; whys.push([-1, 'Feels underpaid']); }
       if (leader && p.morale < 50 && !p.traits.includes('Leader')) { d += 1; whys.push([1, 'A team leader picked him up']); }
       if (motiv[OFF_POS.includes(p.pos) ? 'O' : 'D'] && p.morale < 60) { d += 1; whys.push([1, 'His coordinator keeps him going']); }
       if (p.tradeReq && !p.onBlock) { d -= 1; whys.push([-1, 'Still waiting on his trade request']); }
+      // veterans take it in stride, young players swing more
+      d *= MORALE.steadiness(p);
       // the locker room and time: drift toward the team's mood and toward the middle
       d += (avg - p.morale) * 0.06 + (MORALE.MID - p.morale) * 0.04;
       p.morale = clamp(Math.round(p.morale + d), 0, 100);
       if (t.abbr === S.user) for (const [x, w] of whys) MORALE.note(p, x, w);
       // trade requests: three straight games miserable
-      p.lowWeeks = p.morale < 25 ? (p.lowWeeks || 0) + 1 : 0;
+      MORALE.setf(p, 'lowWeeks', p.morale < 25 ? (p.lowWeeks || 0) + 1 : 0);
       if (!p.tradeReq && p.lowWeeks >= 3 && p.ovr >= 60 && !isPlayoff) { p.tradeReq = S.season; if (t.abbr === S.user) MORALE.note(p, 0.001, 'Asked to be traded'); }
-      else if (p.tradeReq && p.morale >= 45) p.tradeReq = 0;
+      else if (p.tradeReq && p.morale >= 45) delete p.tradeReq;
     }
   },
   // the user's locker room at a glance: mood, label and the players worth knowing about
@@ -742,6 +756,39 @@ const MORALE = {
     const happy = ps.filter(p => p.morale >= 85).length;
     return { m, label: MORALE.teamLabel(m), issues, happy, n: ps.length };
   },
+  // ---- where he comes from: his last stop shapes how he arrives and what he expects ----
+  // career role from games started per season (gp counts starts): starter ~9+ a year, backup under 4
+  careerRole(p) { const y = Math.max(1, p.yearsPro || 0), r = ((p.stats && p.stats.career && p.stats.career.gp) || 0) / y; return (p.yearsPro || 0) >= 2 && r >= 9 ? 'starter' : (p.yearsPro || 0) >= 3 && r < 4 ? 'backup' : null; },
+  // his most recent stretch: this season on the team he's leaving (once a few games are in), else last season
+  history(p, from) {
+    if (from && from.rec) { const g = (from.rec.w || 0) + (from.rec.l || 0) + (from.rec.t || 0); if (g >= 3) return { team: from.abbr, w: from.rec.w, l: from.rec.l, starter: (p.stats.season.gp || 0) >= 0.6 * g, season: S.season, now: true }; }
+    const q = p.prev; if (Array.isArray(q) && q[3]) return { team: q[0], season: q[1], starter: q[2] >= 0.5 * q[3], w: q[4], l: q[5] };
+    return null;
+  },
+  expects(p) { return p.expect === undefined ? MORALE.careerRole(p) : p.expect || null; },
+  setExpect(p, v) { v = v || null; if (v === MORALE.careerRole(p)) delete p.expect; else p.expect = v || 0; },
+  // every way onto a roster: trade, signing, draft, expansion draft
+  arrive(p, to, how, from) {
+    const before = p.morale, h = how === 'draft' ? null : MORALE.history(p, from), notes = [];
+    for (const k of ['moodLog', 'tradeReq', 'lowWeeks', 'gsRun', 'benchRun', 'arrival']) delete p[k];
+    if (how === 'draft') { p.morale = 72; MORALE.setExpect(p, null); notes.push([2, 'Drafted: thrilled to be here']); }
+    else {
+      const role = h ? (h.starter ? 'starter' : 'backup') : null;
+      if (h && h.l >= h.w + 3) notes.push([4, `Fresh start after ${h.w}–${h.l} in ${h.team}`]);
+      else if (h && h.starter && h.w >= h.l + 4) notes.push([-2, `Misses the winning team in ${h.team}`]);
+      if (role === 'backup') {
+        const worst = Math.min(...starterList(to).filter(x => x.pos === p.pos && x.id !== p.id).map(x => x.ovr), 99);
+        if (p.ovr >= worst - 1) notes.push([3, 'Sees a bigger role here']);
+      }
+      MORALE.setExpect(p, role === 'starter' || MORALE.careerRole(p) === 'starter' ? 'starter' : MORALE.careerRole(p) === 'backup' || (role === 'backup' && (p.yearsPro || 0) >= 4) ? 'backup' : null);
+      for (const [d, w] of notes) p.morale = clamp(Math.round(p.morale + d), 0, 100);
+    }
+    const from_ = how === 'draft' ? 'the draft' : from ? from.abbr : p.lastTeam ? p.lastTeam : 'free agency';
+    if (to.abbr === S.user) p.arrival = { how, from: from_, s: S.season, w: S.phase === 'REGULAR' ? S.week : 0, before: Math.round(before), after: p.morale, rec: h ? `${h.w}–${h.l}` : null, role: h ? (h.starter ? 'starter' : 'backup') : null, hteam: h ? h.team : null };
+    if (to.abbr === S.user) { MORALE.note(p, 0.001, how === 'trade' ? `Traded here from ${from_}` : how === 'draft' ? 'Drafted' : how === 'expansion draft' ? 'Taken in the expansion draft' : `Signed from ${from_}`); for (const [d, w] of notes) MORALE.note(p, d, w); }
+  },
+  // how much a game's events move him: veterans steady, rookies swing
+  steadiness(p) { const y = p.yearsPro || 0; return y >= 8 ? 0.7 : y >= 4 ? 0.85 : y <= 1 ? 1.2 : 1; },
   lastWhy(p) { const L = p.moodLog || []; for (let i = L.length - 1; i >= 0; i--) if (L[i].d < 0) return L[i].why; return null; },
   // the reason that fits his mood now: the latest good thing for happy players, the latest bad thing otherwise
   moodWhy(p) { const L = p.moodLog || [], up = p.morale >= 60 && !p.tradeReq; for (let i = L.length - 1; i >= 0; i--) if (up ? L[i].d > 0.01 : L[i].d < 0) return L[i].why; return null; },
@@ -1148,8 +1195,9 @@ function runOffseasonProcessing() {
     if (p.teamId === S.user && Math.abs(p.ovr - before) >= 3) report.progressed.push(`${playerName(p, true)} ${before} → ${p.ovr}`);
     if (p.teamId === S.user && p.ovr !== before) report.dev.push({ name: playerName(p, true), pos: p.pos, age: p.age + 1, before, after: p.ovr });
     p.age++; p.yearsPro++;
+    if (t) p.prev = [t.abbr, S.season, p.stats.season.gp || 0, (t.rec.w || 0) + (t.rec.l || 0) + (t.rec.t || 0), t.rec.w, t.rec.l];   // last season: team, season, starts, games, W, L
     p.stats.season = emptyStats(); p.injury = 0; p.offers = 0; p.spurned = 0;
-    p.morale = Math.round((p.morale + 70) / 2); p.lowWeeks = 0; if (p.moodLog) p.moodLog = p.moodLog.filter(x => x.s >= S.season);
+    p.morale = Math.round((p.morale + 70) / 2); delete p.lowWeeks; if (p.moodLog) { p.moodLog = p.moodLog.filter(x => x.s >= S.season); if (!p.moodLog.length) delete p.moodLog; }
   }
   // contracts
   for (const t of Object.values(S.teams)) {
@@ -1221,7 +1269,7 @@ function finishResign() {
       }
       // becomes free agent (no dead cap for expired deals)
       t.roster = t.roster.filter(x => x !== p.id);
-      p.teamId = null; p.expiring = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
+      p.lastTeam = t.abbr; p.teamId = null; p.expiring = false; p.contract = { salary: marketValue(p), yearsLeft: 0, signingBonus: 0 };
       for (const pos in t.depth) t.depth[pos] = t.depth[pos].filter(x => x !== p.id);
     }
     refreshDepth(t);

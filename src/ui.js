@@ -347,9 +347,23 @@ const UI = {
       <div class="list">${list.map(p => `<div class="prow" onclick="UI.closeSheet();UI.playerCard('${p.id}')"><span class="pos">${p.pos}</span><span class="grow"><b>${esc(playerName(p, true))}</b>${st.has(p.id) ? ' <span class="small muted">starter</span>' : ''}<span class="small muted" style="display:block">${p.tradeReq ? '<b class="neg">Wants a trade</b> · ' : ''}${MORALE.label(p.morale)}${MORALE.moodWhy(p) ? ' · ' + esc(MORALE.moodWhy(p)) : ''}</span></span><span class="moodpill" style="--c:${UI.moodColor(p.morale)}">${p.morale}</span></div>`).join('')}</div>
       <button class="btn primary big mt" onclick="UI.closeSheet()">Done</button>`);
   },
+  arrivalLine(p) {
+    const A = p.arrival, exp = MORALE.expects(p), bits = [];
+    if (A && A.how) {
+      const how = A.how === 'trade' ? `Traded from ${A.from}` : A.how === 'draft' ? 'Drafted' : A.how === 'expansion draft' ? `Expansion draft from ${A.from}` : A.from === 'free agency' ? 'Signed in free agency' : `Signed (last with ${A.from})`;
+      const past = A.role && A.hteam ? ` · was a ${A.role} on a ${A.rec} ${A.hteam} team` : '';
+      const mv = A.after !== A.before && A.how !== 'draft' ? ` · arrived ${A.before} → ${A.after}` : '';
+      bits.push(`${how} (S${A.s}${A.w ? ' wk ' + A.w : ''})${past}${mv}`);
+    }
+    const role = exp === 'starter' ? 'Expects to start' : exp === 'backup' ? 'Fine with a backup role' : null;
+    const st = (p.yearsPro || 0) >= 8 ? 'veteran: steady mood' : (p.yearsPro || 0) <= 1 ? 'young: mood swings more' : null;
+    const tags = [role, st].filter(Boolean);
+    return bits.length || tags.length ? `<div class="arrline">${bits.map(b => `<div>${esc(b)}</div>`).join('')}${tags.length ? `<div class="arrtags">${tags.map(x => `<span class="chip sm">${x}</span>`).join('')}</div>` : ''}</div>` : '';
+  },
   moodBlock(p) {
     const L = (p.moodLog || []).slice().reverse();
     return `<div class="moodblk"><div class="kv"><span>Morale</span><b style="color:${UI.moodColor(p.morale)}">${p.morale} · ${MORALE.label(p.morale)}</b></div>${UI.bar(p.morale, 100, UI.moodColor(p.morale))}
+      ${UI.arrivalLine(p)}
       ${p.tradeReq ? `<div class="warn small">He has asked to be traded. Put him on the trade block or deal him; his mood keeps sliding until you do.</div>` : ''}
       ${L.length ? `<div class="moodlog">${L.map(x => `<div><span class="${x.d > 0.01 ? 'pos-t' : x.d < -0.01 ? 'neg' : 'muted'}">${x.d > 0.01 ? '▲' : x.d < -0.01 ? '▼' : '•'}</span> ${esc(x.why)}${x.n > 1 ? ` <span class="muted">×${x.n}</span>` : ''} <span class="muted small">${x.w ? 'wk ' + x.w : ''}</span></div>`).join('')}</div>` : ''}
       <div class="small muted">In live games: ${(r => (r >= 0 ? '+' : '') + r.toFixed(1))(MORALE.ratingAdj(p.morale))} to his ratings</div></div>`;

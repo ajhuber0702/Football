@@ -252,8 +252,8 @@ function executeTrade(offer, A = S.user) {
     for (const k in from.depth) from.depth[k] = (from.depth[k] || []).filter(x => x !== p.id);
     if (from.returners) for (const k in from.returners) if (from.returners[k] === p.id) from.returners[k] = null;
     p.teamId = to.abbr; to.roster.push(p.id); assignJersey(to, p); p.onBlock = false;
-    p.morale = clamp(p.morale + (teamMode(to) === 'contend' ? 6 : -4) + ri(-4, 4) + (p.tradeReq ? 15 : 0), 20, 100); p.tradeReq = 0; p.lowWeeks = 0; p.moodLog = []; p.onBlock = false;
-    MORALE.note(p, 0.001, 'Traded here');
+    p.morale = clamp(p.morale + (teamMode(to) === 'contend' ? 6 : -4) + ri(-4, 4) + (p.tradeReq ? 15 : 0), 20, 100); p.onBlock = false;
+    MORALE.arrive(p, to, 'trade', from);
     p.acquired = { season: S.season, from: from.abbr, how: 'trade' };
   };
   offer.send.forEach(a => move(a, tb)); offer.recv.forEach(a => move(a, ta));
